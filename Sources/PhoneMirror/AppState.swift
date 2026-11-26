@@ -29,6 +29,17 @@ final class AppState: ObservableObject {
     @Published var mirroringInPocketMode = false // the running mirror keeps the phone's screen off
     @Published var macRouterIP: String?          // the Mac's Wi-Fi router (= phone on hotspot)
     @Published var quickShareStatus = QuickShareReceiver.Status.off
+    @Published var battery: PhoneBattery?        // read only while the menu is open
+    /// "Record the Phone's Screen" was clicked: every mirror records until "Stop Recording".
+    @Published var recordingWanted = false
+    @Published var recordingFile: URL?           // the file the running mirror records into
+    /// The newest screenshot or recording, for "Show in Finder" in the menu.
+    @Published var lastCapture: URL?
+    /// The phone's apps, once loaded ("Open an App"), for the phone they were read from.
+    @Published var phoneApps: (phone: String, apps: [PhoneApp])?
+    @Published var isLoadingApps = false
+    /// A newer version that phonemirror.in announced (see UpdateCheck.swift).
+    @Published var availableUpdate: NewVersion?
 
     // MARK: Saved settings (UserDefaults: the phone IP, UI choices and, since 1.4, the usage
     // count's random number and the days it last sent something; see UsageCount.swift)
@@ -53,6 +64,13 @@ final class AppState: ObservableObject {
     @Published var realKeyboard: Bool  { didSet { defaults.set(realKeyboard, forKey: "realKeyboard") } }
     @Published var audio: Bool         { didSet { defaults.set(audio, forKey: "audio") } }
     @Published var showFPS: Bool       { didSet { defaults.set(showFPS, forKey: "showFPS") } }
+    /// The mirror window stays above other windows. Applies at once (the mirror restarts).
+    @Published var alwaysOnTop: Bool {
+        didSet {
+            defaults.set(alwaysOnTop, forKey: "alwaysOnTop")
+            if isMirroring, alwaysOnTop != mirroringOnTop { restartMirror() }
+        }
+    }
     @Published var autoDisableWirelessOnQuit: Bool {
         didSet { defaults.set(autoDisableWirelessOnQuit, forKey: "autoDisableWirelessOnQuit") }
     }
@@ -66,6 +84,13 @@ final class AppState: ObservableObject {
     /// "Send anonymous usage count": on until the person switches it off.
     @Published var usageCountOn: Bool {
         didSet { usage.isOn = usageCountOn }
+    }
+    /// "Tell me about new versions": on until the person switches it off.
+    @Published var updateCheckOn: Bool {
+        didSet {
+            updates.isOn = updateCheckOn
+            if !updateCheckOn { availableUpdate = nil }
+        }
     }
 
     /// Last known phone IP on the home Wi-Fi (validated before saving AND before using).
@@ -96,6 +121,7 @@ final class AppState: ObservableObject {
     let scrcpy = ScrcpyRunner()
     let quickShare = QuickShareReceiver()
     let usage = UsageCount()
+    let updates = UpdateCheck()
     var mirroredSerial: String?
     private var refreshTimer: Timer?
     /// Checks once an hour whether today's "opened" count still has to go (the app often runs for days).
@@ -108,9 +134,14 @@ final class AppState: ObservableObject {
     /// The connection check that is running right now, if any (see AppState+Quality.swift).
     var qualityCheck: (link: ConnectionQuality.Link, task: Task<ConnectionQuality, Never>)?
     /// What the running mirror was started with (used for the automatic retry).
-    private var currentLaunch: (settings: StreamSettings, target: Device, usedTweaks: Bool, startedAt: Date)?
+    private var currentLaunch: (settings: StreamSettings, target: Device, usedTweaks: Bool, startedAt: Date,
+                                startApp: String?)?
     /// Set while the app itself is starting the mirror again: what to start once the old one has ended.
-    private var relaunchAfterStop: (settings: StreamSettings, target: Device)?
+    private var relaunchAfterStop: (settings: StreamSettings, target: Device, startApp: String?)?
+    /// The running mirror's window stays on top.
+    private var mirroringOnTop = false
+    /// When the battery was last read (it is read at most every 10 seconds; AppState+Phone.swift).
+    var batteryReadAt: Date?
     /// Watches the phone while it is mirrored in Pocket mode (see `startPocketGuard`).
     private var pocketGuard: Task<Void, Never>?
     /// When the phone was woken again after its power button was pressed in Pocket mode.
@@ -136,9 +167,11 @@ final class AppState: ObservableObject {
         realKeyboard = defaults.bool(forKey: "realKeyboard")
         audio = defaults.bool(forKey: "audio")
         showFPS = defaults.bool(forKey: "showFPS")
+        alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
         autoDisableWirelessOnQuit = defaults.object(forKey: "autoDisableWirelessOnQuit") as? Bool ?? true
         quickShareOn = defaults.bool(forKey: "quickShareReceive")
         usageCountOn = usage.isOn
+        updateCheckOn = updates.isOn
     }
 
     // MARK: Derived values for the menu
@@ -184,7 +217,8 @@ final class AppState: ObservableObject {
     }
 
     var menuBarSymbol: String {
-        isMirroring ? "iphone.radiowaves.left.and.right" : "smartphone"
+        if recordingFile != nil { return "record.circle" }
+        return isMirroring ? "iphone.radiowaves.left.and.right" : "smartphone"
     }
 
     // MARK: Startup and status refresh
@@ -203,7 +237,7 @@ final class AppState: ObservableObject {
         }
 
         Task {
-            await adb?.startServer()
+            await adb?.ensureOwnServer() // not a leftover from an earlier run or version (see ADB.swift)
             await refresh()
         }
         connectQuickShare()
@@ -212,7 +246,10 @@ final class AppState: ObservableObject {
         // The anonymous usage count: now, then once an hour in case the day has changed.
         usage.appStarted()
         let usageTimer = Timer(timeInterval: 3600, repeats: true) { _ in
-            Task { @MainActor in AppState.shared.usage.record(.opened) }
+            Task { @MainActor in
+                AppState.shared.usage.record(.opened)
+                await AppState.shared.checkForUpdateIfDue() // reads the file at most once a day
+            }
         }
         usageTimer.tolerance = 600
         RunLoop.main.add(usageTimer, forMode: .common)
@@ -220,6 +257,16 @@ final class AppState: ObservableObject {
 
         // New here? Show the three setup steps once.
         if isFirstLaunch { showSetup() }
+        // Someone who already used the app gets a thank-you once (new people get it later, after
+        // their first mirror; see ThankYouWindow.swift). A moment after launch, not in the way of it.
+        let firstLaunch = isFirstLaunch
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            ThankYouNote.showIfDue(.launch, isFirstLaunch: firstLaunch)
+            // A newer version? Looked for a little later, so it never competes with the start.
+            try? await Task.sleep(for: .seconds(13))
+            await checkForUpdateIfDue()
+        }
     }
 
     private func menuOpened() {
@@ -227,6 +274,7 @@ final class AppState: ObservableObject {
         Task {
             await refresh()
             checkQualityIfNeeded()
+            await readBatteryIfNeeded()
         }
         refreshTimer?.invalidate()
         // .common mode so the timer also fires while the menu is being shown.
@@ -234,6 +282,7 @@ final class AppState: ObservableObject {
             Task { @MainActor in
                 await AppState.shared.refresh()
                 AppState.shared.checkQualityIfNeeded()
+                await AppState.shared.readBatteryIfNeeded()
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -254,12 +303,15 @@ final class AppState: ObservableObject {
 
     // MARK: Mirror
 
-    func mirror() {
+    /// - startApp: open this app on the phone as the mirror starts ("Open an App").
+    func mirror(startApp: String? = nil) {
         guard !isMirroring, !isBusy else { return }
-        Task { await mirrorNow() }
+        Task { await mirrorNow(startApp: startApp) }
     }
 
-    private func mirrorNow() async {
+    private func mirrorNow(startApp: String?) async {
+        // A recording that was asked for but couldn't start must not carry over to the next mirror.
+        defer { if !isMirroring { recordingWanted = false } }
         guard let adb, scrcpyURL != nil else { return show(.toolsMissing) }
         busyMessage = "Looking for your phone…"
         defer { busyMessage = nil }
@@ -280,6 +332,18 @@ final class AppState: ObservableObject {
                 if target != nil { break }
             }
         }
+        // A phone paired without a cable is connected by adb itself, and adb only does that for
+        // phones this Mac has paired with (it checks). It needs a moment after it hears the
+        // phone's announcement, so wait briefly when one is on the network. The app never
+        // connects to an announced phone itself: any device on the Wi-Fi can announce one.
+        if target == nil, await adb.mdnsServices().contains(where: { $0.kind == .connect }) {
+            busyMessage = "Waiting for your phone…"
+            for _ in 0..<8 where target == nil {
+                try? await Task.sleep(for: .milliseconds(500))
+                found = await adb.devices()
+                target = pickDevice(from: found)
+            }
+        }
         devices = found
 
         guard let target else {
@@ -288,7 +352,8 @@ final class AppState: ObservableObject {
         }
 
         let settings = await streamSettings(for: target)
-        await launch(settings, on: target, safeMode: encoderTweaksRejected.contains(encoderKey(target)))
+        await launch(settings, on: target, safeMode: encoderTweaksRejected.contains(encoderKey(target)),
+                     startApp: startApp)
     }
 
     /// Last home Wi-Fi IP, and (if the last wireless connection was through the phone's
@@ -353,7 +418,9 @@ final class AppState: ObservableObject {
 
     /// Start scrcpy with the given settings.
     /// - safeMode: leave out the extra encoder options (used after the phone rejected them).
-    private func launch(_ settings: StreamSettings, on target: Device, safeMode: Bool) async {
+    /// - startApp: open this app on the phone as the mirror starts.
+    private func launch(_ settings: StreamSettings, on target: Device, safeMode: Bool,
+                        startApp: String? = nil) async {
         guard let adb, let scrcpyURL else { return show(.toolsMissing) }
 
         var encoder: String?
@@ -363,8 +430,11 @@ final class AppState: ObservableObject {
 
         var arguments = MirrorOptions.basics(serial: target.serial)
         arguments += settings.scrcpyArguments(hardwareEncoder: encoder, safeMode: safeMode)
+        let recording = recordingWanted ? Self.newCaptureFile(in: .moviesDirectory, prefix: "Phone Recording",
+                                                              ending: "mp4") : nil
         let options = MirrorOptions(pocketMode: pocketMode, stayAwake: stayAwake, realKeyboard: realKeyboard,
-                                    audio: audio, showFPS: showFPS, overWiFi: target.connection == .wifi)
+                                    audio: audio, showFPS: showFPS, overWiFi: target.connection == .wifi,
+                                    alwaysOnTop: alwaysOnTop, recordTo: recording?.path, startApp: startApp)
         arguments += options.arguments
 
         do {
@@ -383,13 +453,17 @@ final class AppState: ObservableObject {
                              })
             isMirroring = true
             mirroringInPocketMode = options.pocketMode
+            mirroringOnTop = options.alwaysOnTop
+            recordingFile = recording
             mirroredSerial = target.serial
             mirroringLabel = settings.label + (safeMode && settings.usesEncoderTweaks(hardwareEncoder: nil) ? " – basic mode" : "")
             lastError = nil
-            currentLaunch = (settings, target, !safeMode && settings.usesEncoderTweaks(hardwareEncoder: encoder), Date())
+            currentLaunch = (settings, target, !safeMode && settings.usesEncoderTweaks(hardwareEncoder: encoder), Date(),
+                             startApp)
             startPocketGuard(for: target)
             usage.record(.mirrored)
         } catch {
+            recordingWanted = false
             show(FriendlyError(title: "Couldn't start scrcpy.",
                                advice: "Try reinstalling it with: brew reinstall scrcpy",
                                details: error.localizedDescription))
@@ -399,6 +473,8 @@ final class AppState: ObservableObject {
     private func mirroringEnded(exitCode: Int32, output: String, stoppedByUser: Bool) {
         isMirroring = false
         mirroringInPocketMode = false
+        mirroringOnTop = false
+        finishRecording()
         mirroredSerial = nil
         mirroringLabel = nil
         fps = nil
@@ -410,7 +486,10 @@ final class AppState: ObservableObject {
         // The app stopped this mirror itself in order to start it again (see `restartMirror`).
         if let again = relaunchAfterStop {
             relaunchAfterStop = nil
-            Task { await launch(again.settings, on: again.target, safeMode: encoderTweaksRejected.contains(encoderKey(again.target))) }
+            Task {
+                await launch(again.settings, on: again.target,
+                             safeMode: encoderTweaksRejected.contains(encoderKey(again.target)), startApp: again.startApp)
+            }
             return
         }
 
@@ -422,25 +501,91 @@ final class AppState: ObservableObject {
                Date().timeIntervalSince(launched.startedAt) < 20,
                ScrcpyOutput.looksLikeEncoderError(output) {
                 encoderTweaksRejected.insert(encoderKey(launched.target))
-                Task { await launch(launched.settings, on: launched.target, safeMode: true) }
+                Task { await launch(launched.settings, on: launched.target, safeMode: true, startApp: launched.startApp) }
                 return
             }
+            recordingWanted = false
             show(.fromScrcpy(exitCode: exitCode, output: output))
         }
+        // The mirror is over (closed by the person or stopped): so is the recording. The next
+        // mirror doesn't record unless "Record the Phone's Screen" is clicked again.
+        recordingWanted = false
+        // It worked for a while and ended normally: a good moment for a first-time thank-you.
+        if stoppedByUser || exitCode == 0, let launched, Date().timeIntervalSince(launched.startedAt) >= 30 {
+            ThankYouNote.showIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch)
+        }
+        // A newer version found while mirroring waited until now, so it never interrupted.
+        presentUpdateIfDue()
         Task { await refresh() }
     }
 
     func stopMirroring() {
         relaunchAfterStop = nil
-        scrcpy.stop()
+        scrcpy.stop(grace: stopGrace)
     }
 
     /// Stops the running mirror and starts it again with the same preset and the options as they
     /// are now. The window closes and comes back about two seconds later.
-    func restartMirror() {
+    /// - startApp: open this app on the phone when the mirror is back.
+    func restartMirror(startApp: String? = nil) {
         guard isMirroring, let launched = currentLaunch else { return }
-        relaunchAfterStop = (launched.settings, launched.target)
-        scrcpy.stop()
+        relaunchAfterStop = (launched.settings, launched.target, startApp)
+        scrcpy.stop(grace: stopGrace)
+    }
+
+    /// A mirror that records gets longer to stop: scrcpy finishes writing the video file first.
+    private var stopGrace: TimeInterval { recordingFile == nil ? 3 : 15 }
+
+    // MARK: Recording
+
+    /// "Record the Phone's Screen": starts the mirror (or starts it again) with recording on.
+    func startRecording() {
+        guard !recordingWanted else { return }
+        recordingWanted = true
+        if isMirroring { restartMirror() } else { mirror() }
+    }
+
+    /// "Stop Recording": the video is saved and the mirror carries on without recording.
+    func stopRecording() {
+        guard recordingWanted else { return }
+        recordingWanted = false
+        restartMirror()
+    }
+
+    /// After a mirror that recorded: keep the video, or remove the file if nothing was written
+    /// into it (the mirror ended before the first picture arrived).
+    private func finishRecording() {
+        guard let file = recordingFile else { return }
+        recordingFile = nil
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+        if let size, size > 0 {
+            lastCapture = file
+        } else if size == 0 {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    /// A new, free file name like "Phone Recording 2026-11-26 at 14.03.12.mp4" in the given
+    /// folder ("… (2).mp4" if that is taken). The folder is created if it is missing.
+    static func newCaptureFile(in folder: FileManager.SearchPathDirectory, prefix: String, ending: String,
+                               now: Date = Date()) -> URL? {
+        guard let directory = FileManager.default.urls(for: folder, in: .userDomainMask).first else { return nil }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return freeCaptureFile(in: directory, prefix: prefix, ending: ending, now: now)
+    }
+
+    static func freeCaptureFile(in directory: URL, prefix: String, ending: String, now: Date = Date()) -> URL {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let base = "\(prefix) \(formatter.string(from: now))"
+        var candidate = directory.appendingPathComponent("\(base).\(ending)")
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = directory.appendingPathComponent("\(base) (\(number)).\(ending)")
+            number += 1
+        }
+        return candidate
     }
 
     // MARK: Pocket mode: the phone's own power button
@@ -497,6 +642,65 @@ final class AppState: ObservableObject {
         NSWorkspace.shared.open(Self.downloadPage)
     }
 
+    // MARK: New versions (UpdateCheck.swift)
+
+    /// Looks at phonemirror.in for a newer version (at most once a day) and, if there is one, shows
+    /// the update window at a calm moment.
+    func checkForUpdateIfDue() async {
+        switch await updates.check() {
+        case .newer(let version): availableUpdate = version
+        case .upToDate:           availableUpdate = nil
+        case .couldNotCheck, .notDue: break
+        }
+        presentUpdateIfDue()
+    }
+
+    /// Shows the update window by itself only when nothing else is going on: not while mirroring or
+    /// connecting, not over another of the app's windows, and not while "Later" is running.
+    func presentUpdateIfDue() {
+        guard let version = availableUpdate else { return }
+        let busy = isMirroring || isBusy || ThankYouWindowController.shared.isVisible
+            || UpdateWindowController.shared.isVisible
+        guard updates.mayPresent(version, busy: busy) else { return }
+        UpdateWindowController.shared.show(version, installed: Self.appVersion)
+    }
+
+    /// The "Update to …" line at the top of the menu: shows the window, "Later" or not.
+    func showUpdateWindow() {
+        guard let version = availableUpdate else { return }
+        UpdateWindowController.shared.show(version, installed: Self.appVersion)
+    }
+
+    func updateLater(_ version: NewVersion) {
+        updates.snooze(version)
+    }
+
+    /// "Check for Updates…": looks right now. If phonemirror.in can't be reached, the download page
+    /// opens in the browser instead, as it did before there was a check.
+    func checkForUpdatesNow() {
+        guard !isBusy else { return }
+        Task {
+            busyMessage = "Looking for a new version…"
+            let outcome = await updates.check(force: true)
+            busyMessage = nil
+            switch outcome {
+            case .newer(let version):
+                availableUpdate = version
+                showUpdateWindow()
+            case .upToDate:
+                availableUpdate = nil
+                FriendlyError.info("You have the newest version.", "Phone Mirror \(Self.appVersion) is the newest version there is.")
+            case .couldNotCheck, .notDue:
+                openDownloadPage()
+            }
+        }
+    }
+
+    /// Opens the "Pair Without Cable" window (Android 11+ wireless debugging with a QR code).
+    func showPairing() {
+        PairingWindowController.shared.show()
+    }
+
     /// Opens the "Getting Started" window (engine, USB debugging, cable).
     func showSetup() {
         SetupWindowController.shared.show()
@@ -546,7 +750,8 @@ final class AppState: ObservableObject {
     /// Called when the app quits: close the mirror window, and (if enabled)
     /// switch wireless debugging off. Runs synchronously with short timeouts.
     func cleanupForQuit() {
-        scrcpy.stopAndWait()
+        scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
+        finishRecording()
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
 
@@ -554,12 +759,11 @@ final class AppState: ObservableObject {
         let current = adb.devicesBlocking()
         guard current.contains(where: { $0.connection == .wifi }) else { return }
 
-        let ready = current.filter(\.isReady)
-        if let target = ready.first(where: { $0.connection == .wifi }) ?? ready.first(where: { $0.connection == .usb }) {
-            _ = adb.runBlocking(["-s", target.serial, "usb"])
-        }
-        for device in current where device.connection == .wifi {
-            _ = adb.runBlocking(["disconnect", device.serial])
+        let announced = ADB.parseMDNSServices(adb.runBlocking(["mdns", "services"], timeout: 3).stdout)
+        let paired = Set(announced.filter { $0.kind == .connect }.map { "\($0.ip):\($0.port)" })
+        let plan = Self.wirelessOffPlan(current, pairedAddresses: paired, savedIP: nil, port: wirelessPort)
+        for command in plan.phone.map(\.arguments) + plan.disconnect {
+            _ = adb.runBlocking(command)
         }
     }
 }

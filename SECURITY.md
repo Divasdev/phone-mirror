@@ -1,0 +1,60 @@
+# Security
+
+Phone Mirror can see and control a phone, so I take reports about its security seriously.
+
+## Reporting a problem
+
+Please don't open a public issue for a security problem. Instead, either:
+
+- use **Report a vulnerability** on this repository's **Security** tab (only I can see it), or
+- email **contact@phonemirror.in**.
+
+Say what you found, which version (menu bar icon → the version line), and how to see it happen.
+I build Phone Mirror on my own, so I can't promise a team's response times, but I read every report
+and will tell you what I'm doing about it. When it's fixed I'll credit you, if you want that.
+
+Problems inside scrcpy or adb themselves belong with their projects:
+[scrcpy](https://github.com/Genymobile/scrcpy/security) and the
+[Android Open Source Project](https://source.android.com/docs/security/overview/updates-resources#report-issues).
+
+## Supported versions
+
+Only the newest version on [phonemirror.in/download](https://www.phonemirror.in/download/) gets fixes.
+There is no automatic updater, on purpose: the menu's **Check for Updates…** opens that page.
+
+## In scope
+
+- The Mac app (this repository's `Sources/`), including the Quick Share receiver, which is the only part
+  that listens on the network (only while "Receive with Quick Share" is ticked).
+- The download (`Phone-Mirror.dmg`) and the website, phonemirror.in.
+
+## How it is built to be safe
+
+- adb, scrcpy and ping are started as programs with a list of arguments, never through a shell, and only
+  from trusted places: the app's own `Contents/Helpers` (used only while the app's code signature is
+  intact, checked at launch) or Homebrew, and `/sbin/ping`.
+- Every address it connects to must be a private home-network address. Wireless pairing only completes with
+  a phone that knows the secret in the QR code or the code it shows; the app never connects to a phone just
+  because something on the network announced one.
+- What another device sends (Quick Share messages, file names, adb and scrcpy output) is treated as
+  untrusted: sizes are capped, names are cleaned, connections are limited per device and per minute, and
+  nothing is saved before the person clicks Accept. These readers are fuzz-tested
+  (`Tests/PhoneMirrorTests/SecurityTests.swift`).
+- No file is ever replaced or deleted; received files get macOS's quarantine mark.
+- Hardened runtime, no entitlements, no URL schemes. The only internet requests are the anonymous usage
+  count and a daily read of phonemirror.in/version.json (no cookies, no redirects, size-capped, checked
+  strictly, no address taken from it); both can be switched off. Nothing is ever downloaded or installed by
+  the app itself.
+- The engine is downloaded from GitHub (scrcpy) and Google (adb) and checked against pinned SHA-256
+  fingerprints before it goes into the app; adb keeps Google's own signature.
+
+## Checking your download
+
+The download page shows the file's SHA-256 fingerprint. In Terminal:
+
+```
+shasum -a 256 ~/Downloads/Phone-Mirror.dmg
+```
+
+It must match the page exactly. The app is not notarized by Apple (see the download page for why and how
+to open it); never install a copy of Phone Mirror from anywhere other than phonemirror.in or this repository.

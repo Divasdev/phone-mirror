@@ -11,12 +11,19 @@ It also shows the site's own "not found" page. Only the standard library is used
 import gzip
 import http.server
 import io
+import json
 import os
 import pathlib
 import re
 import sys
 
 SITE = pathlib.Path(__file__).resolve().parent.parent / "dist" / "site"
+
+# The security headers the live site sends (vercel.json), sent here too, so that a page which the
+# Content-Security-Policy would break is noticed on this Mac, before it goes online.
+_VERCEL = json.loads((pathlib.Path(__file__).resolve().parent.parent / "vercel.json").read_text())
+SECURITY_HEADERS = [(h["key"], h["value"]) for rule in _VERCEL.get("headers", []) if rule["source"] == "/(.*)"
+                    for h in rule["headers"]]
 
 # Text is sent compressed, the way every real web host does it, so that sizes and speeds
 # measured here are close to what visitors will get.
@@ -95,6 +102,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Accept-Ranges", "bytes")   # tells browsers that parts can be asked for
         self.send_header("Cache-Control", "no-cache")  # always ask again, so an edited page shows at once
+        for key, value in SECURITY_HEADERS:
+            # On this Mac the site is plain http, so "upgrade to https" would break every file.
+            value = value.replace("; upgrade-insecure-requests", "")
+            self.send_header(key, value)
         super().end_headers()
 
     def copyfile(self, source, outputfile):

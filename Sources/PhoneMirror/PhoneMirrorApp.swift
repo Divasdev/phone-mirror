@@ -12,14 +12,16 @@ struct PhoneMirrorApp: App {
             MenuContent()
                 .environmentObject(state)
         } label: {
-            // With "Show FPS" on, the live frame rate appears next to the icon.
-            if state.showFPS, state.isMirroring, let fps = state.fps {
-                HStack(spacing: 3) {
-                    Image(systemName: state.menuBarSymbol)
+            // With "Show FPS" on, the live frame rate appears next to the icon. A newer version adds
+            // a small arrow, which stays until the update is installed (or the check is switched off).
+            HStack(spacing: 3) {
+                Image(systemName: state.menuBarSymbol)
+                if state.showFPS, state.isMirroring, let fps = state.fps {
                     Text("\(fps.fps)")
                 }
-            } else {
-                Image(systemName: state.menuBarSymbol)
+                if state.availableUpdate != nil {
+                    Image(systemName: "arrow.down.circle.fill")
+                }
             }
         }
         .menuBarExtraStyle(.menu) // a normal dropdown menu
@@ -48,10 +50,22 @@ struct MenuContent: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
+        // --- A newer version: first thing in the menu, until it is installed ---
+        if let update = state.availableUpdate {
+            Button("⬆️ Update to Phone Mirror \(update.version)…") { state.showUpdateWindow() }
+            Divider()
+        }
+
         // --- Status ---
         Text(state.statusText)
+        if let battery = state.battery {
+            Text(battery.menuLine)
+        }
         if let mirroring = state.mirroringLine {
             Text(mirroring)
+        }
+        if let recording = state.recordingFile {
+            Text("🔴 Recording into Movies: \(recording.lastPathComponent)")
         }
         if state.mirroringInPocketMode {
             Text("🌙 Pocket mode: the phone’s screen is off. Don’t press its power button.")
@@ -95,7 +109,31 @@ struct MenuContent: View {
 
         Divider()
 
+        // --- The phone's screen and apps ---
+        Button("Take Screenshot") { state.takeScreenshot() }
+            .keyboardShortcut("s")
+            .disabled(state.adb == nil || state.isBusy)
+        if state.recordingWanted {
+            Button("Stop Recording") { state.stopRecording() }
+                .keyboardShortcut("r")
+        } else {
+            Button("Record the Phone’s Screen") { state.startRecording() }
+                .keyboardShortcut("r")
+                .disabled(!state.toolsFound || state.isBusy)
+        }
+        if let capture = state.lastCapture {
+            Button("Show “\(capture.lastPathComponent)” in Finder") { state.showLastCapture() }
+        }
+        Menu("Open an App on the Phone") {
+            AppsMenu()
+        }
+        .disabled(!state.toolsFound)
+
+        Divider()
+
         // --- Wireless ---
+        Button("Pair Without Cable (Android 11+)…") { state.showPairing() }
+            .disabled(state.adb == nil)
         Button("Go Wireless (home Wi-Fi)") { state.goWireless() }
             .disabled(!state.hasUSBDevice || state.isBusy)
         Menu("Hotspot Mode (direct link)") {
@@ -135,6 +173,7 @@ struct MenuContent: View {
 
         // --- Options (checkmarks) ---
         Toggle("Pocket mode (phone screen off, use it from the Mac)", isOn: $state.pocketMode)
+        Toggle("Mirror window always on top", isOn: $state.alwaysOnTop)
         Toggle("Stay awake while charging", isOn: $state.stayAwake)
         Toggle("Real keyboard mode", isOn: $state.realKeyboard)
         Toggle("Audio", isOn: $state.audio)
@@ -148,10 +187,13 @@ struct MenuContent: View {
             set: { state.setLaunchAtLogin($0) }))
         // Once a day: "a copy of Phone Mirror was used", the app and macOS version. See UsageCount.swift.
         Toggle("Send anonymous usage count", isOn: $state.usageCountOn)
+        // Once a day: reads phonemirror.in/version.json, sends nothing about you. See UpdateCheck.swift.
+        Toggle("Tell me about new versions", isOn: $state.updateCheckOn)
 
         Divider()
 
         Button("Getting Started…") { state.showSetup() }
+        Button("A Note from Divas…") { ThankYouWindowController.shared.show() }
         if state.lastError != nil {
             Button("Show details of last error…") { state.showLastErrorDetails() }
         }
@@ -159,14 +201,49 @@ struct MenuContent: View {
 
         Divider()
 
-        // There is no updater, so the app doesn't know about a newer version. This opens the
-        // download page in the browser, where the newest version number is shown.
+        // Looks at phonemirror.in right now. Nothing is downloaded or installed by the app: the
+        // update window's button opens the download page in the browser.
         Text("Phone Mirror \(AppState.appVersion)")
-        Button("Check for Updates…") { state.openDownloadPage() }
+        Button("Check for Updates…") { state.checkForUpdatesNow() }
+            .disabled(state.isBusy)
 
         Divider()
 
         Button("Quit Phone Mirror") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+}
+
+/// "Open an App on the Phone": the phone's apps, once they have been loaded. Loading is a
+/// click, not automatic, because it asks the phone for every app's name (a few seconds).
+struct AppsMenu: View {
+    @EnvironmentObject private var state: AppState
+
+    var body: some View {
+        if state.isLoadingApps {
+            Text("⏳ Reading the phone’s apps…")
+        } else if let apps = state.appsForCurrentPhone {
+            let installed = apps.filter { !$0.builtIn }
+            let builtIn = apps.filter(\.builtIn)
+            ForEach(installed) { app in
+                Button(app.name) { state.openApp(app) }
+            }
+            if !builtIn.isEmpty {
+                if !installed.isEmpty { Divider() }
+                Menu("Came with the phone") {
+                    ForEach(builtIn) { app in
+                        Button(app.name) { state.openApp(app) }
+                    }
+                }
+            }
+            Divider()
+            Text(state.isMirroring ? "The app opens in the mirror." : "The mirror starts with the app on screen.")
+            Button("Read the List Again") { state.loadApps() }
+        } else if state.currentPhone == nil {
+            Text("Connect your phone first.")
+        } else {
+            Button("Load the Phone’s Apps") { state.loadApps() }
+            Text("Takes a few seconds; the list stays until you quit.")
+        }
     }
 }

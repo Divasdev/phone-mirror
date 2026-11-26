@@ -42,6 +42,10 @@ if [ "$ENGINE" = "bundled" ]; then
     cp Vendor/engine/scrcpy-server Vendor/engine/scrcpy.png Vendor/engine/disconnected.png \
        "$APP/Contents/Resources/Engine/"
     cp Vendor/engine/LICENSE "$APP/Contents/Resources/Engine/LICENSE-scrcpy.txt"
+    if [ -f Vendor/engine/NOTICE-adb.txt ]; then # Google's licence notices for adb (Platform-Tools)
+        cp Vendor/engine/NOTICE-adb.txt "$APP/Contents/Resources/Engine/NOTICE-adb.txt"
+    fi
+    cp Vendor/engine/VERSION "$APP/Contents/Resources/Engine/VERSION" # which scrcpy and adb, exactly
     cp Resources/THIRD-PARTY-NOTICES.txt "$APP/Contents/Resources/"
 fi
 

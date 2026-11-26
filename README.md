@@ -2,16 +2,17 @@
 
 A tiny macOS menu bar app that mirrors your Android phone using **scrcpy** + **adb**, with no Terminal needed.
 It can also receive files that the phone sends with **Quick Share**, with no cable and no setup on the phone.
-It uses only Apple frameworks: no third-party packages. Its only internet connection is an anonymous usage
-count once a day, which the menu can switch off (see "Usage count" below).
+It uses only Apple frameworks: no third-party packages. It goes online for two small things only, both of
+which the menu can switch off: an anonymous usage count once a day (see "Usage count" below) and a daily look
+at phonemirror.in for a newer version (see "Updating").
 
 ## Requirements
 - macOS 14+ on Apple Silicon
 - An Android phone with Developer options → **USB debugging** ON (Xiaomi/POCO: also **USB debugging
   (Security settings)**). The app's **Getting Started…** window walks through this.
-- Nothing else: the mirroring engine (scrcpy 5.0 + adb) is inside the app.
+- Nothing else: the mirroring engine (scrcpy 5.0.1 + adb 37.0.3) is inside the app.
 - To build it yourself you need the Command Line Tools (Xcode is **not** needed). `./build.sh` downloads the
-  official scrcpy release, checks its fingerprint and puts it in the app. `ENGINE=homebrew ./build.sh` makes a
+  official scrcpy release and Google's adb, checks their fingerprints and puts them in the app. `ENGINE=homebrew ./build.sh` makes a
   build that uses Homebrew's copies instead (`brew install scrcpy` and
   `brew install --cask android-platform-tools`); that is also the way back if the built-in engine misbehaves.
 
@@ -28,6 +29,16 @@ count once a day, which the menu can switch off (see "Usage count" below).
   | **Best (USB)** | scrcpy's own picture settings, capped at 60 fps | Cable |
 - **Pocket mode**: the phone's own screen goes dark while you use it from the Mac, so it can stay in a pocket
   or bag. See "Pocket mode" below.
+- **Pair Without Cable (Android 11+)**: the Mac shows a QR code, the phone's Wireless debugging screen scans
+  it, and the phone is connected over Wi-Fi without ever being plugged in. See "Pair without a cable" below.
+- **Take Screenshot** (full size, straight from the phone, onto the Desktop) and **Record the Phone's Screen**
+  (a video in the Movies folder). See "Screenshots and recordings" below.
+- **Open an App on the Phone**: the phone's apps in a submenu; pick one and it opens in the mirror.
+- **Mirror window always on top**, and the **phone's battery** (with a warning when it gets warm) in the menu.
+- **A Note from Divas**: a thank-you, shown once per Mac (to people who already used the app, the first time a
+  new version starts; to new people, after their first mirror that ran for a while; never at the very first
+  launch). The menu opens it again. Its buttons open an email to contact@phonemirror.in and the Mac's share menu
+  with the website's link; the app itself sends nothing.
 - **Phone Files (drag & drop)**: a small window that shows the phone's folders. Drag files in to send them to
   the phone, drag files out to copy them to the Mac. See "Copying files" below.
 - **Receive with Quick Share**: tick it in the menu and the Mac shows up in the Quick Share list of Android
@@ -109,6 +120,44 @@ everything after that is encrypted (AES-256-CBC) and signed (HMAC-SHA256). The c
 `QuickShare*.swift` files; the protocol is described in the notes of the open-source NearDrop project
 (https://github.com/grishka/NearDrop, public domain), which this was written from.
 
+## Pair without a cable (Android 11+)
+Menu bar icon → **Pair Without Cable (Android 11+)…** opens a window with a QR code. On the phone:
+Settings → Developer options → turn on **Wireless debugging** (tap Allow) → **Pair device with QR code**, and
+point the camera at the Mac's screen. A few seconds later the phone is connected, with no cable at all.
+
+- Phone and Mac must be on the same Wi-Fi (not a guest network). Developer options must be on (Getting
+  Started, step 2). Xiaomi, POCO and Redmi keep them under Settings → Additional settings.
+- No camera, or the code won't scan? Open "No camera… Use a pairing code" in the window, tap **Pair device
+  with pairing code** on the phone, and type the six digits. The Mac finds the phone by itself; if it
+  doesn't, type the "IP address & Port" the phone shows as well.
+- The pairing is remembered on both sides. Next time: turn on Wireless debugging on the phone and click
+  **Mirror Phone**; the Mac finds the phone by itself.
+- **Disconnect Wireless** (and "Auto-disable wireless when I quit") switches the phone's Wireless debugging
+  off again.
+- How it works: the QR code holds a name and a password the app makes up each time the window opens. The
+  phone announces itself on the Wi-Fi under that name; adb sees it (`adb mdns services`), the app runs `adb pair`
+  with the password, and adb connects to the phone by itself. This is Android's own encrypted wireless
+  debugging, the same as Android Studio uses. (Built on 2026-11-26 with adb 37.0.3; checked with a pretend
+  phone, not yet with a real one.)
+
+## Screenshots and recordings
+- **Take Screenshot** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
+  Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png"). It works with or without mirroring
+  and saves nothing on the phone. The first time, macOS may ask whether Phone Mirror may use the Desktop.
+- **Record the Phone's Screen** records the mirror into the Movies folder ("Phone Recording … .mp4"), with
+  the phone's sound when **Audio** is on. If the mirror is already running it closes and comes back in about
+  two seconds with recording on. While it records, the menu bar icon is a red-dot circle and the menu shows
+  the file name. **Stop Recording** saves the video and the mirror carries on; closing the mirror window also
+  ends the recording.
+- The menu's **Show "…" in Finder** opens the newest screenshot or recording.
+- Apps that hide their screen (banking apps, some video apps) come out black, as in the mirror itself.
+
+## Open an app on the phone
+Menu → **Open an App on the Phone** → **Load the Phone's Apps** reads the phone's app list (a few seconds;
+it's kept until you quit). Then pick an app: while mirroring it opens on the phone straight away, otherwise
+the mirror starts with that app on the screen. Apps that came with the phone (Camera, Settings, …) are in
+the "Came with the phone" submenu.
+
 ## Why these settings? (measured)
 Measured on a POCO X4 Pro (Snapdragon 695, Android 13) with `Tools/latency_bench.py`, over a 2.4 GHz home router:
 - The phone's **hardware encoder** (`c2.qti.avc.encoder`) is used. It can encode at most 1920×1088, so scrcpy's
@@ -177,9 +226,12 @@ signs it ad-hoc with the hardened runtime, and copies it to `/Applications` (or 
 ./release.sh               # → dist/Phone-Mirror.dmg, the file other people download
 Scripts/serve_site.sh      # builds the website and shows it at http://localhost:8080 (this Mac only)
 ```
-- `release.sh` builds the app with the engine inside: it downloads the official scrcpy release (which
-  includes adb), checks its SHA-256 fingerprint, and puts it in `Contents/Helpers`. To move to a newer scrcpy,
-  change the version and fingerprint at the top of `Scripts/fetch_engine.sh`.
+- `release.sh` builds the app with the engine inside: it downloads the official scrcpy release and Google's
+  own adb (Android SDK Platform-Tools, newer than the adb inside the scrcpy release), checks both SHA-256
+  fingerprints and adb's Google signature, and puts them in `Contents/Helpers`. To move to newer versions,
+  change the versions and fingerprints at the top of `Scripts/fetch_engine.sh` (it says where to find them).
+  `ADB_SOURCE=scrcpy ./build.sh` uses the adb that comes inside the scrcpy release instead, if a new adb
+  ever misbehaves.
 - The website is made for **phonemirror.in**. Its pages are in `website/pages/` (home, download, setup guide,
   privacy and security), the shared top and bottom in `website/layout.html`, the look in
   `website/static/assets/site.css`. `website/build.py` puts them together, fills in the version, size and
@@ -249,13 +301,30 @@ A request that fails is tried again later (at the next launch, or within an hour
   To see the owner's own copy, switch the dashboard to Test Mode.
 
 ## Updating
-There is no updater, on purpose. The menu shows the version of the copy
-that is running, and **Check for Updates…** opens the website's download page in the browser, where the
-newest version number is. To update: quit Phone Mirror, download again, drag into Applications, Replace.
-Settings are kept. Because the download is not notarized, macOS asks for "Open Anyway" once more.
+The app never downloads or installs anything by itself. Since 1.5 it **tells** people about a new version
+(`Sources/PhoneMirror/UpdateCheck.swift`):
 
-Releasing a new version: raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`,
-then `./release.sh`, `Scripts/publish_site.sh`, commit and push.
+- At most once a day (15 seconds after launch, then on the hourly timer) it reads
+  `https://www.phonemirror.in/version.json`: a plain GET with the User-Agent "PhoneMirror", no cookies, no
+  cache, redirects not followed, at most 16 KB. Nothing about the person or the Mac is sent.
+- The file is checked strictly (version format, build number, at most 8 news lines of 140 characters, plain
+  text only). No address is ever taken from it: the window's button opens the download page fixed in the app.
+- When its `build` is higher than the app's own `CFBundleVersion`, the app shows the **update window**: what is
+  new, one big Download button, and after the click the steps to quit, replace and reopen. It never opens in the
+  middle of a mirror (it waits until the mirror ends) or over another of the app's windows. **Later** keeps it
+  quiet for 3 days, for that version only. A version marked `"important": true` (a security fix) gets a firmer
+  orange note and **Remind Me Tomorrow** instead.
+- Until the update is installed, the menu bar icon carries a small arrow and the menu starts with
+  "⬆️ Update to Phone Mirror …". **Check for Updates…** looks right away (and opens the download page if the
+  site can't be reached). **Tell me about new versions** in the menu switches the daily look off.
+- Copies older than 1.5 have no check: their **Check for Updates…** opens the download page, which shows
+  "New in …" near the top.
+
+**Releasing a new version:** raise `CFBundleShortVersionString` and `CFBundleVersion` in
+`Resources/Info.plist`, write what is new in `website/whats-new.json` (the site build refuses to run if its
+version doesn't match; set `"important": true` only for a security fix), then `./release.sh`,
+`Scripts/publish_site.sh`, commit and push. `version.json` and the download page's "New in …" are made from
+that file, so the app, the page and the download always agree. People see the update window within a day.
 
 ## Uninstall
 1. Menu bar icon → turn off **Launch at login** → **Quit Phone Mirror**
@@ -272,6 +341,11 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/AppState.swift` | Status, saved settings, Mirror action, Auto preset, encoder fallback |
 | `Sources/PhoneMirror/AppState+Wireless.swift` | Go Wireless, Hotspot Mode, Disconnect Wireless |
 | `Sources/PhoneMirror/AppState+Quality.swift` | When and how the connection quality is measured |
+| `Sources/PhoneMirror/AppState+Phone.swift` | Take Screenshot, the battery line, Open an App |
+| `Sources/PhoneMirror/WirelessPairing.swift` | Pair Without Cable: the QR code, the pairing steps and its window |
+| `Sources/PhoneMirror/ThankYouWindow.swift` | "A Note from Divas": the thank-you, when it is shown, its window |
+| `Sources/PhoneMirror/UpdateCheck.swift` | The daily look for a new version, and the update window |
+| `website/whats-new.json` | What is new in the current version: the update window and the download page read it |
 | `Sources/PhoneMirror/StreamSettings.swift` | Presets → scrcpy options; parsing encoder lists and FPS lines |
 | `Sources/PhoneMirror/ConnectionQuality.swift` | Good/OK/Poor rules, ping parsing, safe `/sbin/ping` runner |
 | `Sources/PhoneMirror/MacNetwork.swift` | The Mac's Wi-Fi band and router address (read locally from macOS) |
@@ -291,17 +365,18 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/QuickShareWire.swift` | Quick Share: the small Protocol Buffers reader and writer |
 | `Sources/PhoneMirror/QuickShareWindow.swift` | Quick Share: the accept / progress / result card |
 | `Sources/PhoneMirror/AppState+QuickShare.swift` | Quick Share: the switch in the menu |
-| `Sources/PhoneMirror/Validation.swift` | Private-LAN IP, port, serial, encoder-name and phone-path checks |
+| `Sources/PhoneMirror/Validation.swift` | Private-LAN IP, port, serial, encoder-name, phone-path, app-name and pairing-code checks |
 | `Sources/PhoneMirror/UsageCount.swift` | The anonymous usage count (once a day, can be switched off) |
 | `Sources/PhoneMirror/FriendlyError.swift` | Plain-English error alerts and "Show Details" |
 | `Scripts/make_icon.swift` | Draws the app icon |
-| `Scripts/fetch_engine.sh` | Downloads the official scrcpy release and checks its fingerprint |
+| `Scripts/fetch_engine.sh` | Downloads the official scrcpy release and Google's adb, and checks their fingerprints |
 | `release.sh` | Builds the download for other people (`dist/Phone-Mirror.dmg`) |
 | `website/` | The website for phonemirror.in: pages, layout, styles, and `build.py` that assembles them |
 | `Scripts/serve_site.sh` | Builds the website and serves it on localhost |
 | `Scripts/tell_search_engines.sh` | After a push: tells Bing and the other IndexNow search engines that the pages changed |
 | `Resources/THIRD-PARTY-NOTICES.txt` | Credits and licences for scrcpy and adb, shipped inside the download |
-| `Tests/PhoneMirrorTests/` | Checks that run on the Mac without a phone (`swift test`) |
+| `Tests/PhoneMirrorTests/` | Checks that run on the Mac without a phone (`swift test`); `SecurityTests.swift` is the fuzzing |
+| `SECURITY.md` | How to report a security problem, and how the app is built to be safe |
 | `Tools/latency_bench.py` | Developer tool: measures latency/jitter of scrcpy settings on a real phone |
 | `Tools/quickshare_fake_phone.py` | Developer tool: a pretend Android phone that sends with Quick Share, written separately from the app (Python, Google's own message definitions) |
 | `website/make_images.py` | Makes the small and WebP copies of the site's pictures (needs Pillow) |
@@ -311,7 +386,8 @@ defaults delete in.phonemirror.app
 **"Phone not found"**
 - Plug in the cable, unlock the phone, and check for an "Allow USB debugging?" popup.
 - For Wi-Fi: Mac and phone must be on the *same* network (not a guest network). After the phone restarts,
-  wireless mode is off, so plug in once and click **Go Wireless** (or **Connect via Hotspot**) again.
+  wireless mode is off, so plug in once and click **Go Wireless** (or **Connect via Hotspot**) again. A phone
+  paired without a cable: turn on **Wireless debugging** on the phone again.
 - Try a different cable/port. Some cables are charge-only.
 
 **Hotspot Mode won't connect**
@@ -336,6 +412,12 @@ defaults delete in.phonemirror.app
 - System Settings → Privacy & Security → **Local Network**: Phone Mirror must be switched on.
 - If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.
 
+**Pair Without Cable doesn't find the phone**
+- Phone and Mac on the same Wi-Fi, not a guest network. Some routers block the announcements phones use to
+  be found: then use the pairing code and type the "IP address & Port" the phone shows.
+- System Settings → Privacy & Security → **Local Network**: Phone Mirror must be switched on.
+- Android 10 or older has no Wireless debugging: use the cable once and **Go Wireless**.
+
 **A file won't copy**
 - The bottom of the Phone Files window says why; **Details…** lists every file that failed.
 - "macOS blocked that folder": System Settings → Privacy & Security → Files and Folders → allow Phone Mirror.
@@ -357,6 +439,8 @@ python3 Tools/latency_bench.py -s <serial or ip:5555> --only cbr4,cbr4_800 --rep
 ```
 
 ## Security notes
+To report a security problem, see `SECURITY.md` (privately, by email or GitHub's "Report a vulnerability").
+
 - adb, scrcpy and ping are started with `Process` + an arguments array (no shell), from verified paths only:
   for adb/scrcpy the app's own `Contents/Helpers` or Homebrew, for ping the SIP-protected `/sbin`.
 - The copies inside the app are only used while the app is exactly as it was signed. At launch macOS checks
@@ -364,8 +448,9 @@ python3 Tools/latency_bench.py -s <serial or ip:5555> --only cbr4,cbr4_800 --rep
   are refused. The built-in adb keeps Google's own signature.
 - Every IP (saved address, hotspot router, ping target) must be a private LAN address (10.x, 172.16–31.x,
   192.168.x); port 5555 or 1024–65535.
-- Its only internet request is the anonymous usage count (below). Other than that, the only network traffic
-  it starts itself is a short ping to the phone while the menu is open. Wi-Fi band and router address are read locally from macOS; network names are never
+- Its only internet requests are the anonymous usage count and the daily look for a new version (both
+  described above, both can be switched off). Other than that, the only network traffic it starts itself is a
+  short ping to the phone while the menu is open. Wi-Fi band and router address are read locally from macOS; network names are never
   read.
 - It opens a network port in one case only: while **Receive with Quick Share** is ticked (off by default).
   Then it announces the Mac's name on the local network and listens on one port. Only devices on the same
@@ -376,13 +461,37 @@ python3 Tools/latency_bench.py -s <serial or ip:5555> --only cbr4,cbr4_800 --rep
   six devices are served at a time.
 - Settings (phone IP + UI choices) live in UserDefaults; nothing else is written to disk, apart from the
   files you copy yourself or accept from Quick Share, which go only where you drop them or to your Downloads
-  folder.
+  folder, and the screenshots and recordings you ask for (Desktop, Movies). A screenshot or recording never
+  replaces a file: it gets a free name. The phone's app list and battery are kept in memory only.
+- Pair Without Cable: the QR code's name and password are made up fresh (system random numbers) each time
+  the window opens and are never saved. Only phones at a private home-network address are paired or connected
+  to, and the 6-digit code is checked before adb gets it. The pairing itself is adb's own (its key stays in
+  `~/.android`, as always).
+- Pair Without Cable never connects to a phone just because something on the Wi-Fi announced one (any
+  device can announce): adb connects to paired phones by itself and checks that this Mac paired with them,
+  and after a pairing the app only helps at the address that proved it knew the pairing secret.
+- Quick Share lets in at most 5 connections a minute from one device (a phone uses one per share) and 6 at
+  a time, and a share that is called off before anyone answered leaves no card behind, so nobody can flood the
+  Mac with "wants to send you…" cards. There is no shared limit for all devices together, on purpose: a
+  device with many addresses could use it up and lock your own phone out.
+- Everything that reads another device's bytes or text is fuzz-tested (`Tests/PhoneMirrorTests/SecurityTests.swift`):
+  tens of thousands of random and damaged Quick Share messages, encrypted messages, key exchanges, file
+  names, and adb and scrcpy outputs, with fixed seeds so every run is the same. Nothing may crash, and
+  nothing odd may get through.
+- The website sends security headers (`vercel.json`): a Content-Security-Policy that allows only the site's
+  own scripts, no framing by other sites, `nosniff`, a strict referrer policy and no access to camera,
+  microphone or location. `website/serve.py` sends the same headers, so a page the policy would break shows
+  up locally first. `/.well-known/security.txt` says where to report problems.
+- Opening an app sends the phone one fixed command with the app's package name, which must look exactly like
+  one (letters, digits, "_" and dots), so nothing else can be slipped in. Screenshots use `screencap`, which
+  sends the picture to the Mac and saves nothing on the phone.
 - Phone Files stays inside the phone's shared storage (`/sdcard`): every path is checked before adb gets it.
   It lists and copies through adb's file service, so no shell runs on the phone and a strange file name can't
   act as a command. It never replaces or deletes a file, on either side.
 - **Wireless debugging lets anyone on the same network try to connect to your phone.** Use it only on your
   home Wi-Fi or your own hotspot and click **Disconnect Wireless** when done (or keep "Auto-disable wireless when
-  I quit" on). If connecting fails, the app switches wireless debugging back off.
+  I quit" on). If connecting fails, the app switches wireless debugging back off. (Android 11's paired Wireless
+  debugging is safer, because a computer needs the pairing first, but the same advice holds.)
 
 ## Licence
 Phone Mirror's own code and its website are released under the MIT License: see `LICENSE`.
@@ -390,7 +499,8 @@ Copyright (c) 2026 Divas Sharma.
 
 That licence does not cover the things in this repository that other people made. They keep their own:
 - **scrcpy** and **adb**, which are inside the download (`public/download/Phone-Mirror.dmg`): Apache License
-  2.0. Their notices are in `Resources/THIRD-PARTY-NOTICES.txt` and inside the app.
+  2.0. Their notices are in `Resources/THIRD-PARTY-NOTICES.txt` and inside the app (with Google's own
+  notices for adb, `NOTICE-adb.txt`).
 - The **Instrument Serif** font used by the website: SIL Open Font License
   (`website/static/assets/fonts/OFL.txt`).
 - The **music and sound effect in the launch film** (`film-720p.mp4`): from Mixkit, under Mixkit's free

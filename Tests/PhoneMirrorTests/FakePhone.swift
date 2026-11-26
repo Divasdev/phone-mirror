@@ -2,7 +2,8 @@ import Foundation
 @testable import PhoneMirror
 
 /// A pretend phone for the tests: a small script that answers the adb file commands
-/// (`ls`, `push`, `pull`) from a folder on the Mac. No real phone is touched.
+/// (`ls`, `push`, `pull`) from a folder on the Mac, and the few others the app uses (pairing,
+/// screenshots, battery, opening an app). No real phone is touched.
 struct FakePhone {
     let root: URL
     let serial = "FAKE123"
@@ -45,6 +46,31 @@ struct FakePhone {
         else { try? FileManager.default.removeItem(at: flag) }
     }
 
+    /// Writes a small file next to the script that tells it how to behave, e.g.
+    /// set("mdns.txt", "…") for what `adb mdns services` lists, set("pair-secret.txt", "123456").
+    func set(_ name: String, _ contents: String) throws {
+        try contents.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8)
+    }
+
+    func set(_ name: String, data: Data) throws {
+        try data.write(to: root.appendingPathComponent(name))
+    }
+
+    func has(_ name: String) -> Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path)
+    }
+
+    /// Every adb command the pretend phone received (its arguments without `-s <serial>`), one per line.
+    var calls: [String] {
+        ((try? String(contentsOf: root.appendingPathComponent("calls.txt"), encoding: .utf8)) ?? "")
+            .split(separator: "\n").map(String.init)
+    }
+
+    /// Every `adb shell …` command the pretend phone received, one per line.
+    var shellLog: String {
+        (try? String(contentsOf: root.appendingPathComponent("shell-log.txt"), encoding: .utf8)) ?? ""
+    }
+
     /// A fresh empty folder on the Mac side.
     func macFolder(_ name: String) throws -> URL {
         let url = root.appendingPathComponent(name)
@@ -68,6 +94,16 @@ struct FakePhone {
         sys.stderr.write("adb: error: " + message + "\n")
         sys.exit(1)
 
+    def flag(name):
+        return os.path.exists(os.path.join(here, name))
+
+    def touch(name):
+        open(os.path.join(here, name), "w").close()
+
+    def text(name):
+        path = os.path.join(here, name)
+        return open(path).read() if os.path.exists(path) else None
+
     def local(path):
         if path != "/sdcard" and not path.startswith("/sdcard/"):
             fail("bad path " + path)
@@ -77,10 +113,62 @@ struct FakePhone {
     if args[:1] == ["-s"]:
         args = args[2:]
     command, rest = args[0], args[1:]
+    with open(os.path.join(here, "calls.txt"), "a") as log:
+        log.write(" ".join(args) + "\n")
 
     if command == "devices":
         print("List of devices attached")
-        print("FAKE123 device usb:1-1 product:fake model:Fake_Phone device:fake transport_id:1")
+        if not flag("no-usb"):
+            print("FAKE123 device usb:1-1 product:fake model:Fake_Phone device:fake transport_id:1")
+        if flag("connected"):
+            print("adb-FAKE123-AbCdEf._adb-tls-connect._tcp device product:fake model:Fake_Phone device:fake transport_id:2")
+    elif command == "start-server":
+        touch("server-running")
+    elif command == "kill-server":
+        if flag("server-running"):
+            os.remove(os.path.join(here, "server-running"))
+    elif command == "server-status":
+        if not flag("server-running"):
+            sys.stderr.write("* daemon not running; starting now at tcp:5037\n* daemon started successfully\n")
+            touch("server-running")
+        print('version: "37.0.3"')
+        print('executable_absolute_path: "%s"' % ((text("server-path.txt") or "/opt/homebrew/bin/adb").strip()))
+    elif command == "mdns" and rest == ["services"]:
+        print("List of discovered mdns services")
+        sys.stdout.write(text("mdns.txt") or "")
+    elif command == "pair":
+        target, secret = rest[0], rest[1]
+        if secret == (text("pair-secret.txt") or "").strip():
+            touch("paired")
+            print("Successfully paired to %s [guid=adb-FAKE123-AbCdEf]" % target)
+        else:
+            print("Failed: Wrong password or connection was dropped.")
+            sys.exit(1)
+    elif command == "connect":
+        if flag("paired"):
+            touch("connected")
+            print("connected to " + rest[0])
+        else:
+            print("failed to connect to " + rest[0])
+    elif command == "exec-out" and rest == ["screencap", "-p"]:
+        sys.stdout.buffer.write(open(os.path.join(here, "screen.bin"), "rb").read())
+    elif command == "shell":
+        line = " ".join(rest)
+        with open(os.path.join(here, "shell-log.txt"), "a") as log:
+            log.write(line + "\n")
+        if line == "dumpsys battery":
+            print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n"
+                  "  level: 76\n  scale: 100\n  temperature: 312")
+        elif rest[:2] == ["monkey", "-p"]:
+            if rest[2] == "com.example.notes":
+                print("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms")
+            else:
+                print("** No activities found to run, monkey aborted.")
+        elif line == "settings put global adb_wifi_enabled 0":
+            if flag("connected"):
+                os.remove(os.path.join(here, "connected"))
+        else:
+            fail("unknown shell command")
     elif command == "ls":
         folder = local(rest[0])
         if os.path.isdir(folder):

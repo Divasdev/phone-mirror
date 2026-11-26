@@ -11,7 +11,7 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
   <div class="wrap mid">
     <h1>Set up your phone</h1>
     <p class="lead">One setting on the phone, one tap on Allow, and your Android phone is mirrored on your Mac. It takes about two minutes, once.</p>
-    <p class="fine">You need a Mac with Apple Silicon on macOS 14 or later, an Android phone on Android 5 or newer, and a USB cable for the first connection.</p>
+    <p class="fine">You need a Mac with Apple Silicon on macOS 14 or later, an Android phone on Android 5 or newer, and a USB cable for the first connection. On Android 11 or newer you can <a class="textlink" href="#no-cable">pair without a cable</a> instead.</p>
   </div>
 </section>
 
@@ -104,21 +104,41 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
   </div>
 </section>
 
-<section class="tight">
+<section class="tight" id="no-cable">
   <div class="wrap mid center">
     <h2>Lose the cable</h2>
-    <p class="sub">Two things to try once the first mirror works.</p>
+    <p class="sub">On Android 11 or newer you never need one. On older phones, plug in once.</p>
     <div class="grid2">
+      <div class="card">
+        <h3>Pair without a cable</h3>
+        <p>Android 11 or newer. Unlock Developer options first (step one above), then choose <b>Pair Without Cable</b> in Phone Mirror's menu. It shows a QR code.</p>
+        <p>On the phone: Developer options → <b>Wireless debugging</b> → turn it on → <b>Pair device with QR code</b>, and point the camera at the Mac. No camera? Tap <b>Pair device with pairing code</b> and type the six digits on the Mac.</p>
+        <p>The pairing is remembered. Next time, turn on Wireless debugging on the phone and click Mirror Phone.</p>
+      </div>
       <div class="card">
         <h3>Go Wireless</h3>
         <p>With the cable still plugged in, choose <b>Go Wireless (home Wi-Fi)</b> in the menu. When it says it is ready, unplug the cable. Phone and Mac must be on the same Wi-Fi network.</p>
         <p>macOS may ask whether Phone Mirror may find devices on your local network. Choose Allow: that is how it reaches the phone.</p>
         <p>After the phone restarts, plug the cable in once and choose Go Wireless again.</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="tight">
+  <div class="wrap mid center">
+    <h2>More from the menu</h2>
+    <p class="sub">A few things worth knowing once the first mirror works.</p>
+    <div class="grid2">
       <div class="card">
         <h3>Pocket mode</h3>
         <p>Tick <b>Pocket mode</b> in the menu before you click Mirror Phone. The phone's own screen goes dark and it stays awake for you, so it can sit in your pocket or bag.</p>
         <p>Do not press the phone's power button while you mirror: that really puts it to sleep. If it happens, right-click in the mirror window to wake it and type your PIN on the Mac.</p>
+      </div>
+      <div class="card">
+        <h3>Screenshots, recordings, apps</h3>
+        <p><b>Take Screenshot</b> puts a full-size picture of the phone's screen on your Desktop. <b>Record the Phone's Screen</b> records the mirror into your Movies folder until you click Stop Recording.</p>
+        <p><b>Open an App on the Phone</b> lists the phone's apps once you load them; pick one and it opens in the mirror. Tick <b>Mirror window always on top</b> to keep the phone above your other windows.</p>
       </div>
     </div>
   </div>

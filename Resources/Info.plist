@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4</string>
+	<string>1.5</string>
 	<key>CFBundleVersion</key>
-	<string>9</string>
+	<string>13</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -27,11 +27,13 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_FC9F5ED42C8A._tcp</string>
+		<string>_adb-tls-pairing._tcp</string>
+		<string>_adb-tls-connect._tcp</string>
 	</array>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Phone Mirror uses your local network to reach your phone, and to receive files your phone sends with Quick Share.</string>
+	<string>Phone Mirror uses your local network to reach your phone, to pair with it without a cable, and to receive files your phone sends with Quick Share.</string>
 	<key>PMUsageCountAppID</key>
 	<string>3133BBB6-BD2E-4E80-B573-75676B4E6C1E</string>
 </dict>

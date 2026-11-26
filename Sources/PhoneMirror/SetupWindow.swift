@@ -165,11 +165,15 @@ struct SetupView: View {
                 .disabled(!guide.phone.isReady || !guide.engineFound)
             }
 
+            Text("No cable at hand? With Android 11 or newer, do step 2, then click “Pair Without Cable…” in the menu instead of step 3.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
             Divider()
             Text("Only want to send files from the phone to this Mac? Tick “Receive with Quick Share” in the menu. That needs none of these steps: no cable and no USB debugging.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Text("Once a day Phone Mirror sends an anonymous count, so I know how many people use it: the app and macOS version, nothing about you, your phone or your files. To stop it, untick “Send anonymous usage count” in the menu.")
+            Text("Once a day Phone Mirror sends an anonymous count, so I know how many people use it: the app and macOS version, nothing about you, your phone or your files. It also looks at phonemirror.in for a new version. Both can be switched off in the menu.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

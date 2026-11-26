@@ -104,7 +104,11 @@ private final class Setup {
     #expect(setup.defaults.dictionary(forKey: UsageCount.sentKey) == nil)
 
     usage.isOn = true
-    try? await Task.sleep(for: .milliseconds(50))
+    // Switching back on sends today's count in the background. Wait until it has gone, rather than
+    // a fixed time: while the other tests run alongside, 50 ms was sometimes not enough.
+    for _ in 0..<200 where setup.server.signals.count < 2 {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
     let secondUser = setup.server.signals.last?["clientUser"] as? String
     #expect(firstUser != nil && secondUser != nil && firstUser != secondUser)
 }

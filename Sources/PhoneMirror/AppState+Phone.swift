@@ -1,0 +1,155 @@
+import AppKit
+
+/// Things done with the phone itself, apart from mirroring: a screenshot, its battery, opening
+/// one of its apps. (Recording is part of mirroring, in AppState.swift.)
+extension AppState {
+
+    /// The phone these act on: the one being mirrored, otherwise the one "Mirror Phone" would pick.
+    var currentPhone: Device? {
+        if let serial = mirroredSerial {
+            return devices.first { $0.serial == serial }
+                ?? Device(serial: serial, state: "device", model: nil, connection: ADB.connectionType(for: serial))
+        }
+        return pickDevice(from: devices)
+    }
+
+    // MARK: Screenshot
+
+    /// "Take Screenshot": a full-size picture of the phone's screen, saved on the Desktop like
+    /// the Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png").
+    func takeScreenshot() {
+        guard !isBusy else { return }
+        Task { await takeScreenshotNow() }
+    }
+
+    private func takeScreenshotNow() async {
+        guard let adb else { return show(.toolsMissing) }
+        busyMessage = "Taking a screenshot…"
+        defer { busyMessage = nil }
+
+        devices = await adb.devices()
+        guard let phone = currentPhone else {
+            if devices.contains(where: { $0.state == "unauthorized" }) { return show(.unauthorized()) }
+            return show(.phoneNotFound())
+        }
+        guard let file = Self.newCaptureFile(in: .desktopDirectory, prefix: "Phone Screenshot", ending: "png") else {
+            return show(FriendlyError(title: "Couldn’t find your Desktop folder.", advice: "Nothing was saved."))
+        }
+        if let problem = await Self.saveScreenshot(adb: adb, serial: phone.serial, to: file) {
+            return show(problem)
+        }
+        lastCapture = file
+        NSSound(named: "Tink")?.play()
+    }
+
+    /// Writes the phone's screen into `file`. The file must not exist yet: it is created here, so
+    /// nothing is ever replaced. If anything goes wrong, the file is removed again.
+    /// Returns nil when the picture was saved.
+    static func saveScreenshot(adb: ADB, serial: String, to file: URL) async -> FriendlyError? {
+        let fd = open(file.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+        guard fd >= 0 else {
+            let problem = errno
+            let blocked = problem == EPERM || problem == EACCES
+            return FriendlyError(
+                title: "Couldn’t save the screenshot.",
+                advice: blocked
+                    ? "macOS didn’t let Phone Mirror use that folder. Allow it in System Settings → Privacy & Security → Files and Folders, then try again."
+                    : "Nothing was saved. Try again.",
+                details: String(cString: strerror(problem)))
+        }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        let failure = await adb.screenshot(serial: serial, into: handle)
+        close(fd)
+
+        // A real picture starts with the PNG signature. Anything else is a message from the phone.
+        let start = (try? FileHandle(forReadingFrom: file)).flatMap { reader -> Data? in
+            defer { try? reader.close() }
+            return try? reader.read(upToCount: 300)
+        } ?? Data()
+        if failure == nil, start.starts(with: ADB.pngSignature) { return nil }
+
+        try? FileManager.default.removeItem(at: file)
+        let phoneSaid = String(decoding: start, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return FriendlyError(
+            title: "Couldn’t take a screenshot.",
+            advice: "Unlock the phone and try again. Some apps (banking apps, for example) don’t allow screenshots of their screen.",
+            details: failure ?? (phoneSaid.isEmpty ? "The phone didn’t send a picture." : phoneSaid))
+    }
+
+    /// "Show … in Finder" for the newest screenshot or recording.
+    func showLastCapture() {
+        guard let lastCapture else { return }
+        guard FileManager.default.fileExists(atPath: lastCapture.path) else {
+            self.lastCapture = nil // moved or deleted in the meantime
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([lastCapture])
+    }
+
+    // MARK: Battery
+
+    /// Reads the phone's battery for the menu, at most every 10 seconds, only while the menu
+    /// is open (called from there). Read-only.
+    func readBatteryIfNeeded() async {
+        guard let adb, let phone = currentPhone else {
+            battery = nil
+            return
+        }
+        if let batteryReadAt, Date().timeIntervalSince(batteryReadAt) < 10 { return }
+        batteryReadAt = Date()
+        battery = await adb.battery(serial: phone.serial)
+    }
+
+    // MARK: Apps
+
+    /// The app list is kept per phone model, so the same phone over USB and over Wi-Fi shares it.
+    private func appListKey(_ phone: Device) -> String { phone.model ?? phone.serial }
+
+    /// The loaded app list, if it belongs to the phone that is connected now.
+    var appsForCurrentPhone: [PhoneApp]? {
+        guard let phone = currentPhone, let list = phoneApps, list.phone == appListKey(phone) else { return nil }
+        return list.apps
+    }
+
+    /// "Load the Phone’s Apps": asks the phone for its apps (`scrcpy --list-apps`, read-only).
+    /// The list is kept in memory only, for as long as the app runs.
+    func loadApps() {
+        guard !isLoadingApps else { return }
+        Task { await loadAppsNow() }
+    }
+
+    private func loadAppsNow() async {
+        guard let adb, let scrcpyURL else { return show(.toolsMissing) }
+        devices = await adb.devices()
+        guard let phone = currentPhone else { return show(.phoneNotFound()) }
+        isLoadingApps = true
+        defer { isLoadingApps = false }
+
+        // Reading every app's name takes the phone a few seconds.
+        let result = await ProcessRunner.run(scrcpyURL, ["-s", phone.serial, "--list-apps"],
+                                             environment: adb.environment, timeout: 90, outputLimit: 512 * 1024)
+        let apps = ScrcpyOutput.apps(in: result.combinedOutput)
+        guard !apps.isEmpty else {
+            return show(FriendlyError(title: "Couldn’t read the phone’s apps.",
+                                      advice: "Unlock the phone and try again.",
+                                      details: result.combinedOutput))
+        }
+        phoneApps = (appListKey(phone), apps)
+    }
+
+    /// Opens one of the phone's apps. While mirroring it opens right away on the phone; otherwise
+    /// the mirror starts with that app on the screen.
+    func openApp(_ app: PhoneApp) {
+        guard Validation.isSafePackageName(app.package) else { return }
+        guard isMirroring, let serial = mirroredSerial, let adb else {
+            return mirror(startApp: app.package)
+        }
+        Task {
+            // If the phone won't take it that way, start the mirror again with the app on screen
+            // (scrcpy's own way of opening an app).
+            if await adb.openApp(app.package, serial: serial) != nil {
+                restartMirror(startApp: app.package)
+            }
+        }
+    }
+}

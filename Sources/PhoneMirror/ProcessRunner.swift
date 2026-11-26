@@ -62,11 +62,11 @@ enum ProcessRunner {
     /// Async wrapper so the UI never freezes while a command runs.
     static func run(_ executable: URL, _ arguments: [String],
                     environment: [String: String], timeout: TimeInterval = 15,
-                    outputLimit: Int = 64 * 1024) async -> ProcessResult {
+                    outputLimit: Int = 64 * 1024, standardOutput: FileHandle? = nil) async -> ProcessResult {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = runBlocking(executable, arguments, environment: environment, timeout: timeout,
-                                         outputLimit: outputLimit)
+                                         outputLimit: outputLimit, standardOutput: standardOutput)
                 continuation.resume(returning: result)
             }
         }
@@ -75,9 +75,12 @@ enum ProcessRunner {
     /// Runs a command and waits for it (used on a background thread, or at quit time).
     /// - outputLimit: how much output to keep (the newest bytes). Raise it for long lists.
     /// - onStart: called with the running process, so a long copy can be cancelled.
+    /// - standardOutput: an open file to write the program's output into (a screenshot), instead
+    ///   of keeping it in memory. `stdout` of the result is then empty.
     static func runBlocking(_ executable: URL, _ arguments: [String],
                             environment: [String: String], timeout: TimeInterval,
                             outputLimit: Int = 64 * 1024,
+                            standardOutput: FileHandle? = nil,
                             onStart: ((Process) -> Void)? = nil) -> ProcessResult {
         let process = Process()
         process.executableURL = executable
@@ -86,14 +89,16 @@ enum ProcessRunner {
         process.standardInput = FileHandle.nullDevice
 
         let outPipe = Pipe(), errPipe = Pipe()
-        process.standardOutput = outPipe
+        process.standardOutput = standardOutput ?? outPipe
         process.standardError = errPipe
 
         // Read output as it arrives (so a chatty command can't fill the pipe and stall).
         let outBuffer = OutputBuffer(limit: outputLimit), errBuffer = OutputBuffer()
-        outPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty { handle.readabilityHandler = nil } else { outBuffer.append(chunk) }
+        if standardOutput == nil {
+            outPipe.fileHandleForReading.readabilityHandler = { handle in
+                let chunk = handle.availableData
+                if chunk.isEmpty { handle.readabilityHandler = nil } else { outBuffer.append(chunk) }
+            }
         }
         errPipe.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
@@ -129,7 +134,7 @@ enum ProcessRunner {
         // keep the pipe open after the command itself has exited.
         outPipe.fileHandleForReading.readabilityHandler = nil
         errPipe.fileHandleForReading.readabilityHandler = nil
-        drainNonBlocking(outPipe.fileHandleForReading, into: outBuffer)
+        if standardOutput == nil { drainNonBlocking(outPipe.fileHandleForReading, into: outBuffer) }
         drainNonBlocking(errPipe.fileHandleForReading, into: errBuffer)
 
         return ProcessResult(exitCode: process.terminationStatus,

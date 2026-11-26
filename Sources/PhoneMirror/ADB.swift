@@ -12,6 +12,61 @@ struct Device: Equatable {
     var isReady: Bool { state == "device" }
 }
 
+/// One phone that adb found on the local network with mDNS (Android 11+ wireless debugging).
+struct MDNSService: Equatable {
+    enum Kind { case pairing, connect }
+
+    let name: String   // e.g. "adb-R5CT123ABC-AbCdEf", or the name this app put in its QR code
+    let kind: Kind     // .pairing: the phone shows a pairing screen; .connect: ready to connect
+    let ip: String     // always a private home-network address (checked)
+    let port: Int
+}
+
+/// The phone's battery, from `dumpsys battery`.
+struct PhoneBattery: Equatable {
+    var percent: Int
+    var charging: Bool
+    var full: Bool
+    /// The battery's temperature in °C, if the phone said.
+    var temperature: Double?
+
+    /// From 40 °C a phone starts to slow itself down; worth knowing when it's in a bag.
+    var isWarm: Bool { (temperature ?? 0) >= 40 }
+
+    /// Reads lines like "  level: 76", "  scale: 100", "  status: 2", "  temperature: 312".
+    init?(dumpsys text: String) {
+        var values: [String: Int] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, let number = Int(parts[1]) { values[parts[0]] = number }
+        }
+        guard let level = values["level"] else { return nil }
+        let scale = values["scale"].flatMap { $0 > 0 ? $0 : nil } ?? 100
+        percent = max(0, min(100, Int((Double(level) * 100 / Double(scale)).rounded())))
+        // BatteryManager: 2 = charging, 5 = full.
+        charging = values["status"] == 2
+        full = values["status"] == 5
+        temperature = values["temperature"].map { Double($0) / 10 } // tenths of a degree
+    }
+
+    init(percent: Int, charging: Bool, full: Bool = false, temperature: Double? = nil) {
+        self.percent = percent
+        self.charging = charging
+        self.full = full
+        self.temperature = temperature
+    }
+
+    /// e.g. "🔋 Phone battery: 76%, charging" or "🪫 Phone battery: 12% · 🌡 warm (43 °C)"
+    var menuLine: String {
+        var text = (percent <= 15 && !charging ? "🪫" : "🔋") + " Phone battery: \(percent)%"
+        if full { text += ", full" } else if charging { text += ", charging" }
+        if isWarm, let temperature {
+            text += " · 🌡 warm (\(Int(temperature.rounded())) °C)"
+        }
+        return text
+    }
+}
+
 /// Small, safe wrapper around the adb program.
 /// Every call uses an arguments array — never a shell string.
 struct ADB {
@@ -34,6 +89,39 @@ struct ADB {
     /// Start the adb background server once, with its output sent nowhere.
     func startServer() async {
         _ = await run(["start-server"], timeout: 10)
+    }
+
+    /// Makes sure the adb background server is one this app started, now. Called at launch.
+    ///
+    /// The server keeps running after the app that started it has quit, and also after that app was
+    /// replaced by a new version. macOS only lets a server onto the local network on behalf of the app
+    /// that started it, so such a leftover can't find or reach phones on the Wi-Fi any more: "Pair
+    /// Without Cable" waits forever and Go Wireless says "No route to host" (seen 2026-11-26). So a
+    /// leftover of Phone Mirror's own adb is restarted. Another program's adb (Android Studio,
+    /// Homebrew) is left alone; Go Wireless and the pairing window restart it only if it fails.
+    func ensureOwnServer() async {
+        let status = await run(["server-status"], timeout: 10)
+        // No server was running: this call just started one, from this app.
+        if status.combinedOutput.contains("daemon started successfully") { return }
+        guard status.succeeded else { return await startServer() } // an adb too old to say: as before
+        guard let path = ADB.serverPath(status.stdout), ADB.isPhoneMirrorHelper(path, ours: executable.path) else { return }
+        _ = await run(["kill-server"], timeout: 10)
+        await startServer()
+    }
+
+    /// `executable_absolute_path: "/Applications/Phone Mirror.app/Contents/Helpers/adb"` from
+    /// `adb server-status`.
+    static func serverPath(_ text: String) -> String? {
+        for line in text.split(separator: "\n") where line.hasPrefix("executable_absolute_path:") {
+            let value = line.dropFirst("executable_absolute_path:".count).trimmingCharacters(in: .whitespaces)
+            return value.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+        }
+        return nil
+    }
+
+    /// Is this server program Phone Mirror's own adb (this copy, or another version of the app)?
+    static func isPhoneMirrorHelper(_ path: String, ours: String) -> Bool {
+        path == ours || path.hasSuffix("/Phone Mirror.app/Contents/Helpers/adb")
     }
 
     // MARK: Devices
@@ -97,6 +185,120 @@ struct ADB {
         case "Asleep", "Dozing":  return false
         default:                   return nil
         }
+    }
+
+    // MARK: Screenshot
+
+    /// Saves a full-size picture of the phone's screen into `file` (which must already be open
+    /// and empty). `adb exec-out screencap -p` sends the PNG straight to the Mac; nothing is
+    /// saved on the phone. Returns nil when it worked, otherwise what went wrong.
+    func screenshot(serial: String, into file: FileHandle) async -> String? {
+        guard Validation.isSafeSerial(serial) else { return "Refused: that phone name doesn't look right." }
+        let result = await ProcessRunner.run(executable, ["-s", serial, "exec-out", "screencap", "-p"],
+                                             environment: environment, timeout: 30, standardOutput: file)
+        if result.timedOut { return "The phone took too long to send the picture." }
+        return result.succeeded ? nil : (result.stderr.isEmpty ? "adb stopped with code \(result.exitCode)." : result.stderr)
+    }
+
+    /// The first eight bytes of every PNG picture.
+    static let pngSignature = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+
+    // MARK: Battery
+
+    /// The phone's battery (read-only: `dumpsys battery`). nil if the phone gave no answer.
+    func battery(serial: String) async -> PhoneBattery? {
+        guard Validation.isSafeSerial(serial) else { return nil }
+        return PhoneBattery(dumpsys: await run(["-s", serial, "shell", "dumpsys", "battery"], timeout: 5).stdout)
+    }
+
+    // MARK: Apps
+
+    /// Opens an app on the phone, the way its icon on the home screen would. The package name
+    /// is checked first, because the phone's shell reads this command.
+    /// Returns nil when it worked, otherwise what the phone said.
+    func openApp(_ package: String, serial: String) async -> String? {
+        guard Validation.isSafeSerial(serial), Validation.isSafePackageName(package) else {
+            return "Refused: that app name doesn't look right."
+        }
+        // `monkey` with one event only starts the app's main screen: nothing is tapped.
+        let result = await run(["-s", serial, "shell", "monkey", "-p", package,
+                                "-c", "android.intent.category.LAUNCHER", "1"], timeout: 10)
+        return ADB.appOpened(result.combinedOutput) && result.succeeded ? nil : result.combinedOutput
+    }
+
+    /// monkey prints "Events injected: 1" when it started the app, and "No activities found to
+    /// run, monkey aborted" when the app has no main screen.
+    static func appOpened(_ output: String) -> Bool {
+        output.contains("Events injected: 1") && !output.contains("aborted")
+    }
+
+    // MARK: Wireless debugging (Android 11+, no cable)
+
+    /// True for a phone connected through Android 11's "Wireless debugging" (paired, encrypted):
+    /// it shows up by name ("adb-…._adb-tls-connect._tcp") or at a port other than 5555. Go
+    /// Wireless and Hotspot Mode always use 5555.
+    static func isPairedWireless(_ serial: String) -> Bool {
+        if serial.contains("._adb-tls-connect._tcp") { return true }
+        if let hostPort = Validation.privateHostPort(serial) { return hostPort.port != 5555 }
+        return false
+    }
+
+    /// What adb has found on the local network: phones that are showing a pairing screen, and
+    /// phones that have wireless debugging on. adb looks for them by itself (mDNS).
+    func mdnsServices() async -> [MDNSService] {
+        ADB.parseMDNSServices(await run(["mdns", "services"], timeout: 5).stdout)
+    }
+
+    /// Reads `adb mdns services`:
+    ///   List of discovered mdns services
+    ///   adb-R5CT123ABC-AbCdEf	_adb-tls-connect._tcp	192.168.1.23:37017
+    ///   phone-mirror-k3j9x2qa	_adb-tls-pairing._tcp	192.168.1.23:41443
+    /// Lines with anything unexpected (a public address, an odd name) are left out.
+    static func parseMDNSServices(_ text: String) -> [MDNSService] {
+        var result: [MDNSService] = []
+        for line in text.split(separator: "\n") {
+            let fields = line.split(whereSeparator: { $0 == "\t" || $0 == " " }).map(String.init)
+            guard fields.count >= 3, let type = fields.first(where: { $0.hasPrefix("_adb-tls-") }) else { continue }
+            let kind: MDNSService.Kind
+            if type.hasPrefix("_adb-tls-pairing._tcp") { kind = .pairing }
+            else if type.hasPrefix("_adb-tls-connect._tcp") { kind = .connect }
+            else { continue }
+            let name = fields[0]
+            guard name != type, Validation.isSafeServiceName(name),
+                  let address = fields.last.flatMap(Validation.privateHostPort) else { continue }
+            result.append(MDNSService(name: name, kind: kind, ip: address.ip, port: address.port))
+        }
+        return result
+    }
+
+    /// `adb pair ip:port secret`: the secret is the phone's 6-digit code, or the password this app
+    /// put into its QR code. Everything is checked before adb sees it.
+    func pair(ip: String, port: Int, secret: String) async -> (ok: Bool, output: String) {
+        guard Validation.isPrivateLANIPv4(ip), Validation.isValidPort(port) else {
+            return (false, "Refused: \(ip):\(port) is not a private home-network address.")
+        }
+        guard Validation.isSafePairingSecret(secret) else { return (false, "Refused: that code doesn't look right.") }
+        let result = await run(["pair", "\(ip):\(port)", secret], timeout: 25)
+        return (ADB.pairingWorked(result.combinedOutput), result.combinedOutput)
+    }
+
+    /// "Successfully paired to 192.168.1.23:41443 [guid=adb-R5CT123ABC-AbCdEf]"
+    static func pairingWorked(_ output: String) -> Bool {
+        output.contains("Successfully paired")
+    }
+
+    /// The phone's name from adb's pairing message: "adb-R5CT123ABC-AbCdEf" (nil if missing).
+    static func pairedName(_ output: String) -> String? {
+        guard let start = output.range(of: "[guid=") else { return nil }
+        let name = String(output[start.upperBound...].prefix { $0 != "]" })
+        return Validation.isSafeServiceName(name) ? name : nil
+    }
+
+    /// The arguments that switch the phone's own "Wireless debugging" setting off (it's the
+    /// same switch the person turned on to pair). Sent over that wireless connection, so the
+    /// connection ends with it.
+    static func wirelessDebuggingOff(serial: String) -> [String] {
+        ["-s", serial, "shell", "settings", "put", "global", "adb_wifi_enabled", "0"]
     }
 
     // MARK: Wireless

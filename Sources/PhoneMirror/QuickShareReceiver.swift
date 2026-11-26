@@ -40,6 +40,12 @@ final class QuickShareReceiver: @unchecked Sendable {
     private let queue = DispatchQueue(label: "phonemirror.quickshare", qos: .userInitiated)
     private var listener: NWListener?
     private var connections: [UUID: QuickShareInbound] = [:]
+    /// A phone connects once per share. More than that from one device is someone trying to flood
+    /// the Mac with "wants to send you…" cards. (There is deliberately no limit for all devices
+    /// together: a device with several addresses could use it up and lock everyone else out. What
+    /// bounds the cards on screen is `maxConnections` and that an unanswered share which is called
+    /// off leaves no card behind.)
+    private var budget = ConnectionBudget(perDevicePerMinute: 5)
 
     /// The port the listener got (nil until it is ready). Used by the tests.
     var port: UInt16? {
@@ -108,7 +114,8 @@ final class QuickShareReceiver: @unchecked Sendable {
     // MARK: On the queue
 
     private func accept(_ connection: NWConnection, options: Options) {
-        guard connections.count < Self.maxConnections else { return connection.cancel() }
+        guard connections.count < Self.maxConnections,
+              budget.allow(ConnectionBudget.device(connection.endpoint)) else { return connection.cancel() }
         let ownPrefixes = LocalPeer.ownIPv6Prefixes()
         let events = QuickShareInbound.Events(
             ask: { [weak self] share in
@@ -213,5 +220,33 @@ enum LocalPeer {
             if bytes.count == 16 { prefixes.insert(Data(bytes[0..<8])) }
         }
         return prefixes
+    }
+}
+
+/// How many connections one device may open per minute. Anything over that is dropped before a
+/// single byte is read. One device's flood never uses up another device's allowance.
+struct ConnectionBudget {
+    let perDevicePerMinute: Int
+    private var recent: [String: [Date]] = [:]
+
+    init(perDevicePerMinute: Int) {
+        self.perDevicePerMinute = perDevicePerMinute
+    }
+
+    mutating func allow(_ device: String, now: Date = Date()) -> Bool {
+        // Forget what is older than a minute (and devices with nothing left), so this stays small.
+        recent = recent.compactMapValues { times in
+            let kept = times.filter { now.timeIntervalSince($0) < 60 && $0 <= now }
+            return kept.isEmpty ? nil : kept
+        }
+        guard recent[device, default: []].count < perDevicePerMinute else { return false }
+        recent[device, default: []].append(now)
+        return true
+    }
+
+    /// The device's address without the port (a phone uses a new port for every connection).
+    static func device(_ endpoint: NWEndpoint) -> String {
+        if case .hostPort(let host, _) = endpoint { return "\(host)" }
+        return "\(endpoint)"
     }
 }

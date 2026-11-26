@@ -261,6 +261,8 @@ final class QuickSharePrompts {
         switch result {
         case .declined, .stopped:
             return close(id) // the person did this themselves: nothing to tell them
+        case .cancelledByPhone where card.phase == .asking:
+            return close(id) // called off before anyone answered: nothing happened, no card needed
         case .text(let text), .link(let text):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)

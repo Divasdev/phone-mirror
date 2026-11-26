@@ -183,12 +183,28 @@ def schema(about, body, facts, changed):
     return '<script type="application/ld+json">' + data.replace("</", "<\\/") + "</script>\n"
 
 
+def version_file(version, build_number):
+    """/version.json: what the app's "new version" window reads once a day. It is made from
+    website/whats-new.json and the app's own Info.plist, so it always describes the download that
+    is on the site. The app checks every value again; this only stops mistakes early."""
+    news = json.loads((SITE / "whats-new.json").read_text())
+    if news["version"] != version:
+        sys.exit(f"website/whats-new.json describes {news['version']}, but the app is {version}. "
+                 "Write what is new in this version there first.")
+    headline, lines = news["headline"].strip(), [line.strip() for line in news["news"]]
+    if not (0 < len(headline) <= 100) or not (0 < len(lines) <= 8) or any(not 0 < len(l) <= 140 for l in lines):
+        sys.exit("website/whats-new.json: headline up to 100 characters, 1 to 8 news lines of up to 140.")
+    return json.dumps({"version": version, "build": build_number, "important": bool(news.get("important", False)),
+                       "headline": headline, "news": lines}, ensure_ascii=False, indent=2) + "\n"
+
+
 def main():
     if not DMG.exists():
         sys.exit("Run ./release.sh first: dist/Phone-Mirror.dmg is not there yet.")
 
     with open(INFO, "rb") as file:
-        version = plistlib.load(file)["CFBundleShortVersionString"]
+        info = plistlib.load(file)
+    version, build_number = info["CFBundleShortVersionString"], int(info["CFBundleVersion"])
     data = DMG.read_bytes()
     facts = {
         "version": version,
@@ -200,6 +216,9 @@ def main():
         "year": time.strftime("%Y"),
         "build": time.strftime("%Y%m%d%H%M"),   # makes browsers fetch the fresh script after a rebuild
     }
+    # "New in …" on the download page, from the same file as the app's update window.
+    facts["whatsnew"] = "".join(f"<li>{html.escape(line)}</li>"
+                                for line in json.loads(version_file(version, build_number))["news"])
 
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -236,6 +255,7 @@ def main():
     (OUT / "download").mkdir(exist_ok=True)
     shutil.copy2(DMG, OUT / DOWNLOAD.lstrip("/"))
     (OUT / "download" / "SHA256SUMS.txt").write_text(f"{facts['sha256']}  Phone-Mirror.dmg\n")
+    (OUT / "version.json").write_text(version_file(version, build_number))
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
     (OUT / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

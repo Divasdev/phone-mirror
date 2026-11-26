@@ -83,6 +83,40 @@ enum Validation {
         return names.allSatisfy { isSafeFileName(String($0)) }
     }
 
+    /// An Android app's package name, e.g. "com.whatsapp" or "org.mozilla.firefox": two or more
+    /// parts joined by dots, each starting with a letter, made of letters, digits and "_".
+    /// Nothing else gets through, so a name can be handed to the phone's shell safely.
+    static func isSafePackageName(_ name: String) -> Bool {
+        guard name.utf8.count <= 255 else { return false }
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2 else { return false }
+        return parts.allSatisfy { part in
+            guard let first = part.unicodeScalars.first, first.isASCII, CharacterSet.letters.contains(first) else {
+                return false
+            }
+            return part.unicodeScalars.allSatisfy { $0.isASCII && ($0 == "_" || CharacterSet.alphanumerics.contains($0)) }
+        }
+    }
+
+    /// The six digits the phone shows under "Pair device with pairing code".
+    static func isPairingCode(_ code: String) -> Bool {
+        code.count == 6 && code.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    /// A secret handed to `adb pair`: the phone's 6-digit code, or the password this app put
+    /// into the QR code. Plain letters and digits only, never a leading "-".
+    static func isSafePairingSecret(_ secret: String) -> Bool {
+        (6...64).contains(secret.count) && secret.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+
+    /// The name a phone announces for wireless debugging, e.g. "adb-R5CT123ABC-AbCdEf".
+    static func isSafeServiceName(_ name: String) -> Bool {
+        guard !name.isEmpty, name.utf8.count <= 63, !name.hasPrefix("-") else { return false }
+        let allowed = CharacterSet(charactersIn:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        return name.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
     /// Video encoder names come from `scrcpy --list-encoders`, e.g. "c2.qti.avc.encoder".
     static func isSafeEncoderName(_ name: String) -> Bool {
         guard !name.isEmpty, name.count <= 100, !name.hasPrefix("-") else { return false }

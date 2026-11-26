@@ -19,8 +19,10 @@ Phone Mirror starts them for you; it does not change them.
    What it does: carries data between the Mac and the phone.
    Made by: the Android Open Source Project. https://android.googlesource.com/platform/packages/modules/adb
    Licence: Apache License 2.0.
-   This is the copy that ships inside the official scrcpy release, built and signed by Google
-   (Android SDK Platform-Tools).
+   This is Google's own build, unchanged and signed by Google. The download from phonemirror.in
+   takes it from Google's Android SDK Platform-Tools (newer than the copy inside the scrcpy
+   release), and Google's notices for it are in Engine/NOTICE-adb.txt, next to this file. The
+   exact versions of scrcpy and adb in this copy are in Engine/VERSION.
 
 Phone Mirror itself uses only Apple's system frameworks.
 

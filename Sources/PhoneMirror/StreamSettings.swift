@@ -116,6 +116,12 @@ struct MirrorOptions: Equatable {
     var audio = false
     var showFPS = false
     var overWiFi = false
+    /// The mirror window stays above other windows.
+    var alwaysOnTop = false
+    /// Record the mirror into this file (an .mp4 the app named, in the Movies folder).
+    var recordTo: String?
+    /// Open this app on the phone when the mirror starts (a checked package name).
+    var startApp: String?
 
     var arguments: [String] {
         var result: [String] = []
@@ -137,8 +143,21 @@ struct MirrorOptions: Equatable {
         // above the window: it only competes with the video for air time. Clicks, drags
         // and scrolling still work as before.
         if overWiFi     { result.append("--no-mouse-hover") }
+        if alwaysOnTop  { result.append("--always-on-top") }
+        // One argument each, never through a shell: a space in the path is just a space.
+        if let recordTo, recordTo.hasPrefix("/"), recordTo.hasSuffix(".mp4") { result.append("--record=\(recordTo)") }
+        if let startApp, Validation.isSafePackageName(startApp) { result.append("--start-app=\(startApp)") }
         return result
     }
+}
+
+/// One app on the phone, from `scrcpy --list-apps`.
+struct PhoneApp: Equatable, Identifiable {
+    let name: String      // what the phone's home screen calls it, e.g. "WhatsApp"
+    let package: String   // e.g. "com.whatsapp" (checked)
+    /// Came with the phone (Camera, Settings, …) rather than installed by the person.
+    let builtIn: Bool
+    var id: String { package }
 }
 
 /// Reading scrcpy's output.
@@ -171,6 +190,51 @@ enum ScrcpyOutput {
             skipped = Int(line[open.upperBound..<close.lowerBound]) ?? 0
         }
         return (fps, skipped)
+    }
+
+    /// Reads the list that `scrcpy --list-apps` prints:
+    ///   [server] INFO: List of apps:
+    ///    * Camera                         com.android.camera
+    ///    - WhatsApp                       com.whatsapp
+    ///    - A name of thirty letters or more
+    ///                                     com.example.longname
+    /// "*" marks apps that came with the phone. A name of 30 or more characters puts the package
+    /// on the next line. Sorted by name, apps the person installed first.
+    static func apps(in text: String) -> [PhoneApp] {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\r")) }
+        guard let start = lines.firstIndex(where: { $0.contains("List of apps:") }) else { return [] }
+
+        var apps: [PhoneApp] = []
+        var waiting: (name: String, builtIn: Bool)? // a long name whose package is on the next line
+        for line in lines[(start + 1)...] {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix(" * ") || line.hasPrefix(" - ") {
+                let builtIn = line.hasPrefix(" * ")
+                let rest = String(line.dropFirst(3))
+                // Short names: the name, at least two spaces, the package at the end of the line.
+                if let gap = rest.range(of: "  ", options: .backwards) {
+                    let package = rest[gap.upperBound...].trimmingCharacters(in: .whitespaces)
+                    let name = rest[..<gap.lowerBound].trimmingCharacters(in: .whitespaces)
+                    if Validation.isSafePackageName(package), !name.isEmpty {
+                        apps.append(PhoneApp(name: name, package: package, builtIn: builtIn))
+                        waiting = nil
+                        continue
+                    }
+                }
+                waiting = (rest.trimmingCharacters(in: .whitespaces), builtIn)
+            } else if let pending = waiting, line.hasPrefix("   "), Validation.isSafePackageName(trimmed) {
+                apps.append(PhoneApp(name: pending.name.isEmpty ? trimmed : pending.name,
+                                     package: trimmed, builtIn: pending.builtIn))
+                waiting = nil
+            } else if !trimmed.isEmpty {
+                break // the list has ended (scrcpy's next log line)
+            }
+        }
+        var seen = Set<String>()
+        return apps
+            .filter { seen.insert($0.package).inserted }
+            .sorted { ($0.builtIn ? 1 : 0, $0.name.lowercased()) < ($1.builtIn ? 1 : 0, $1.name.lowercased()) }
     }
 
     /// Does this output look like the phone's video encoder refused our settings?

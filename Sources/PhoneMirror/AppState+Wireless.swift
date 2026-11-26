@@ -178,15 +178,21 @@ extension AppState {
         busyMessage = "Turning off wireless debugging…"
         defer { busyMessage = nil }
 
-        // Stop mirroring first if it's running over Wi-Fi.
+        // Stop mirroring first if it's running over Wi-Fi, and wait until it has ended: a recording
+        // needs a few seconds to finish its video file before the connection goes.
         if let serial = mirroredSerial, ADB.connectionType(for: serial) == .wifi {
-            scrcpy.stop()
+            stopMirroring()
+            for _ in 0..<170 where isMirroring { try? await Task.sleep(for: .milliseconds(100)) }
         }
 
         let current = await adb.devices()
-        let ok = await Self.switchOffWireless(current, savedIP: savedIP, port: wirelessPort) { args in
-            await adb.run(args)
+        let paired = Set(await adb.mdnsServices().filter { $0.kind == .connect }.map { "\($0.ip):\($0.port)" })
+        let plan = Self.wirelessOffPlan(current, pairedAddresses: paired, savedIP: savedIP, port: wirelessPort)
+        var ok = false
+        for step in plan.phone {
+            if await adb.run(step.arguments).succeeded, step.counts { ok = true }
         }
+        for command in plan.disconnect { _ = await adb.run(command) }
         await refresh()
         quality = nil
 
@@ -196,24 +202,51 @@ extension AppState {
         }
     }
 
-    /// The "switch wireless off" steps:
-    ///  1. `adb -s <phone> usb`  → the phone stops listening on Wi-Fi (USB-only mode)
-    ///  2. `adb disconnect <ip:port>` for every Wi-Fi connection
-    /// Returns false if the phone couldn't be told to go USB-only.
-    private static func switchOffWireless(_ devices: [Device], savedIP: String?, port: Int,
-                                          run: ([String]) async -> ProcessResult) async -> Bool {
+    /// One command of the "switch wireless off" steps. `counts`: when it works, the phone has
+    /// really stopped listening (for "the phone couldn't be reached").
+    struct WirelessOffStep: Equatable {
+        let arguments: [String]
+        let counts: Bool
+    }
+
+    /// The "switch wireless off" steps, as adb commands:
+    ///  1. phones paired without a cable (Android 11+ "Wireless debugging"): switch that setting off
+    ///     on the phone, the same switch the person turned on to pair. A phone counts as paired when
+    ///     it shows up by name, or when adb's own list of announced phones (`pairedAddresses`, from
+    ///     `adb mdns services`) has its address. The port alone proves nothing: someone can put a
+    ///     phone into the classic mode on any port.
+    ///  2. the classic kind (Go Wireless, Hotspot Mode, or by hand): `adb -s <phone> usb`, so the
+    ///     phone stops listening on Wi-Fi. A Wi-Fi phone of unknown kind gets both commands.
+    ///  3. only when no Wi-Fi phone is ready at all: `adb usb` to the USB phone (in case it is
+    ///     listening). Never otherwise: it restarts adb on that phone, which would cut its mirror.
+    ///  4. `adb disconnect <serial>` for every Wi-Fi connection.
+    nonisolated static func wirelessOffPlan(_ devices: [Device], pairedAddresses: Set<String>, savedIP: String?,
+                                            port: Int) -> (phone: [WirelessOffStep], disconnect: [[String]]) {
         let ready = devices.filter(\.isReady)
-        let target = ready.first { $0.connection == .wifi } ?? ready.first { $0.connection == .usb }
-        var phoneSwitched = false
-        if let target {
-            phoneSwitched = await run(["-s", target.serial, "usb"]).succeeded
+        let wifi = ready.filter { $0.connection == .wifi }
+        var phone: [WirelessOffStep] = []
+        for device in wifi {
+            let named = device.serial.contains("._adb-tls-connect._tcp")
+            let classic = Validation.privateHostPort(device.serial)?.port == port
+            if named || pairedAddresses.contains(device.serial) {
+                phone.append(WirelessOffStep(arguments: ADB.wirelessDebuggingOff(serial: device.serial), counts: true))
+            } else if classic {
+                phone.append(WirelessOffStep(arguments: ["-s", device.serial, "usb"], counts: true))
+            } else {
+                // Unknown: switch both off. Only the classic one is trusted to count, so a failure
+                // there shows the "may still be listening" warning rather than hiding it.
+                phone.append(WirelessOffStep(arguments: ADB.wirelessDebuggingOff(serial: device.serial), counts: false))
+                phone.append(WirelessOffStep(arguments: ["-s", device.serial, "usb"], counts: true))
+            }
+        }
+        if wifi.isEmpty, let usb = ready.first(where: { $0.connection == .usb }) {
+            phone.append(WirelessOffStep(arguments: ["-s", usb.serial, "usb"], counts: true))
         }
 
         var toDisconnect = devices.filter { $0.connection == .wifi }.map(\.serial)
         if let ip = savedIP { toDisconnect.append("\(ip):\(port)") }
-        for serial in Set(toDisconnect) {
-            _ = await run(["disconnect", serial])
-        }
-        return phoneSwitched
+        var seen = Set<String>()
+        let disconnect = toDisconnect.filter { seen.insert($0).inserted }.map { ["disconnect", $0] }
+        return (phone, disconnect)
     }
 }

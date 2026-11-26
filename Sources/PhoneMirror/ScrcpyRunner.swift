@@ -77,24 +77,25 @@ final class ScrcpyRunner {
         self.process = process
     }
 
-    /// Ask scrcpy to close (like pressing Ctrl+C). If it hasn't quit
-    /// within 3 seconds, force it.
-    func stop() {
+    /// Ask scrcpy to close (like pressing Ctrl+C). If it hasn't quit within `grace` seconds,
+    /// force it. A recording needs longer: scrcpy finishes writing the video file first, and a
+    /// file it was forced away from doesn't play.
+    func stop(grace: TimeInterval = 3) {
         guard let process, process.isRunning else { return }
         stoppedByUser = true
         process.interrupt() // SIGINT: scrcpy shuts down cleanly on this
         let pid = process.processIdentifier
-        DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + grace) {
             if process.isRunning { kill(pid, SIGKILL) }
         }
     }
 
     /// Used when the app quits: stop and wait (briefly) until it's really gone.
-    func stopAndWait() {
+    func stopAndWait(grace: TimeInterval = 2) {
         guard let process, process.isRunning else { return }
         stoppedByUser = true
         process.interrupt()
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(grace)
         while process.isRunning && Date() < deadline { usleep(50_000) }
         if process.isRunning {
             kill(process.processIdentifier, SIGKILL)

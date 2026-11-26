@@ -192,6 +192,94 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     }
 }
 
+/// Pictures of the "Pair Without Cable" window:
+///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfThePairingWindow
+@MainActor
+@Test(.timeLimit(.minutes(1))) func pictureOfThePairingWindow() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    let states: [(String, WirelessPairing.Step)] = [
+        ("pairing-waiting.png", .looking),
+        ("pairing-connected.png", .connected("POCO X4 Pro")),
+        ("pairing-not-found.png", .pairedNotConnected),
+        ("pairing-failed.png", .failed("The phone didn’t accept the pairing. On the phone, go back and tap “Pair device with QR code” again, then click Try Again here.")),
+    ]
+    for (name, step) in states {
+        let pairing = WirelessPairing(adb: { nil }, step: step)
+        let host = NSHostingView(rootView: PairingView().environmentObject(pairing))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 600),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "Pair Without Cable"
+        window.isReleasedWhenClosed = false
+        window.appearance = pictureAppearance
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        host.layoutSubtreeIfNeeded()
+
+        try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        window.close()
+    }
+}
+
+/// Pictures of the update window: the news, the steps after "Download", and a security fix:
+///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheUpdateWindow
+@MainActor
+@Test(.timeLimit(.minutes(1))) func pictureOfTheUpdateWindow() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    let news = ["Pair Without Cable: scan a QR code once and never plug in again (Android 11 or newer)",
+                "Take Screenshot: the phone's screen on your Desktop, in one click",
+                "Record the Phone's Screen as a video",
+                "Open any of the phone's apps straight from the menu"]
+    let normal = NewVersion(version: "1.6", build: 12, important: false,
+                            headline: "Pair without a cable, take screenshots, record the screen, and more.", news: news)
+    let fix = NewVersion(version: "1.6.1", build: 13, important: true,
+                         headline: "A fix for Quick Share.", news: ["Quick Share checks what a phone sends more strictly"])
+    let states: [(String, UpdateWindowModel)] = [
+        ("update-news.png", UpdateWindowModel(version: normal, installed: "1.5")),
+        ("update-steps.png", UpdateWindowModel(version: normal, installed: "1.5", downloaded: true)),
+        ("update-important.png", UpdateWindowModel(version: fix, installed: "1.6")),
+    ]
+    for (name, model) in states {
+        let host = NSHostingView(rootView: UpdateView().environmentObject(model))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 520),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "Update Phone Mirror"
+        window.isReleasedWhenClosed = false
+        window.appearance = pictureAppearance
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        host.layoutSubtreeIfNeeded()
+        try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        window.close()
+    }
+}
+
+/// A picture of the thank-you note:
+///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheThankYouNote
+@MainActor
+@Test(.timeLimit(.minutes(1))) func pictureOfTheThankYouNote() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    let host = NSHostingView(rootView: ThankYouView())
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
+                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    window.title = "A Note from Divas"
+    window.isReleasedWhenClosed = false
+    window.appearance = pictureAppearance
+    window.contentView = host
+    window.setContentSize(host.fittingSize)
+    window.orderBack(nil)
+    try await Task.sleep(for: .milliseconds(300))
+    host.layoutSubtreeIfNeeded()
+    try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent("thank-you.png"))
+    window.close()
+}
+
 /// Pictures of the Quick Share card in its three main states, for the website:
 ///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheQuickShareCard
 @MainActor

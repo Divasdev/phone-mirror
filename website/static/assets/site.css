@@ -398,6 +398,9 @@ a.chip:hover { transform: translateY(-1px); }
 .note { padding: 20px 24px; border-radius: 18px; font-size: .97rem; margin-top: 18px; background: rgba(255, 244, 214, .72); border: 1px solid rgba(214, 158, 46, .32); }
 .note b { display: block; margin-bottom: 4px; }
 .note.calm { background: var(--glass); border-color: var(--edge); }
+.whatsnew ul { margin: 8px 0 0 20px; }
+.whatsnew li { margin-top: 4px; }
+.whatsnew p { margin-top: 10px; color: var(--muted); }
 
 /* one topic per card (security page) */
 .topics { display: grid; gap: 18px; }
