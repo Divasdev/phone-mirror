@@ -403,7 +403,7 @@ a.chip:hover { transform: translateY(-1px); }
 .whatsnew p { margin-top: 10px; color: var(--muted); }
 
 /* one topic per card (security page) */
-.topics { display: grid; gap: 18px; }
+.topics { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); } /* a wide table scrolls inside its card */
 .topic { padding: 32px 34px; }
 .topic > * + * { margin-top: 12px; }
 .topic p, .topic li, .topic td { color: var(--muted); }
@@ -418,6 +418,21 @@ a.chip:hover { transform: translateY(-1px); }
 .facts th { width: 30%; padding-right: 18px; font-weight: 600; color: var(--ink); }
 .facts tr:last-child th, .facts tr:last-child td { border-bottom: 0; padding-bottom: 0; }
 .facts .no { color: var(--green); font-weight: 650; }
+/* a table with two things side by side (the scrcpy page) */
+.compare-scroll { overflow-x: auto; }
+.compare { min-width: 540px; }
+.compare th, .compare td { padding-right: 18px; }
+.compare tbody th { width: 26%; }
+.compare thead th { width: auto; padding-top: 0; font-size: .9rem; color: var(--muted); }
+.compare td:last-child { color: var(--ink); }
+@media (max-width: 600px) { /* on a phone each row stacks: the topic, then "scrcpy: …", then "Phone Mirror: …" */
+  .compare { min-width: 0; }
+  .compare thead { display: none; }
+  .compare tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .compare tbody th, .compare td { display: block; width: auto; border: 0; padding: 3px 0; }
+  .compare td::before { content: attr(data-label) ":"; margin-right: .35em; font-weight: 600; color: var(--ink); }
+  .compare tr:last-child { border-bottom: 0; padding-bottom: 0; }
+}
 
 /* lists that open and close: questions, and the phone brands in the setup guide */
 .faq { max-width: 740px; margin: 34px auto 0; text-align: left; border-top: 1px solid var(--line); }

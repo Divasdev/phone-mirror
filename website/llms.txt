@@ -25,4 +25,16 @@ Facts about version {{version}}, the current one:
 - [Home]({{site_url}}/): what the app does, with questions and answers
 - [Download]({{site_url}}/download/): the download, what it needs, and the four steps to open it the first time
 - [Set up your phone]({{site_url}}/setup/): how to turn on USB debugging on Samsung, Xiaomi, POCO, Redmi, OnePlus, Oppo, Realme, Pixel and other phones, going wireless or pairing without a cable, screenshots and recordings, Pocket mode, Quick Share, and quick fixes
+- [Phone Mirror and scrcpy]({{site_url}}/scrcpy/): how Phone Mirror relates to scrcpy (it runs scrcpy for you, from the menu bar), a side-by-side comparison, and when plain scrcpy is the better choice
 - [Privacy and security]({{site_url}}/security/): what the app does and never does, why macOS warns the first time, how to check the download, and what USB debugging, wireless mode and Quick Share mean
+
+## Common questions
+
+- Is Phone Mirror a scrcpy GUI for Mac? In practice, yes: it is built on scrcpy and adb (both included) and runs scrcpy for you from the Mac's menu bar, with no Terminal. It adds Quick Share receiving, a file window, wireless pairing with a QR code, screenshots, recording and an app list. On Windows, Linux or Intel Macs, or for scrcpy's other options, plain scrcpy is the better choice.
+- How do I mirror an Android phone on a Mac? Download Phone Mirror from {{site_url}}/download/, drag it into Applications, turn on USB debugging on the phone once, plug the phone in, tap Allow, and click Mirror Phone in the menu bar. With Android 11 or newer, "Pair Without Cable" works with no cable at all.
+- Can I send files from Android to a Mac like AirDrop? Yes: tick "Receive with Quick Share" and the Mac appears in the phone's own Quick Share list on the same Wi-Fi. It works like AirDrop but does not use AirDrop.
+- Can I use WhatsApp or other phone apps on my Mac? Yes: the mirror shows the phone's real screen, so every app works in it, with the Mac's keyboard and pointer. Apps that block screen capture (some banking apps) show black.
+- Do I need to root the phone or install an app on it? No. One Android setting (USB debugging) is enough, and Quick Share receiving needs not even that.
+- Does it work on Windows, Intel Macs or with an iPhone? No. It is for Macs with Apple Silicon on macOS 14 or later, and Android phones.
+- What does "Apple could not verify 'scrcpy' (or 'adb') is free of malware" mean? scrcpy and adb are the open-source programs that mirror an Android phone and carry data to it; Phone Mirror carries both inside it. macOS shows the message for any program Apple has not checked. Allow it once in System Settings, Privacy & Security, Open Anyway. There is no need to switch off the Mac's protection.
+- Why doesn't my Android phone show up on my Mac? macOS does not read Android's file-sharing method (MTP), so the phone does not appear in Finder. With Phone Mirror: turn on USB debugging once, plug the phone in, unlock it and tap Allow; it then appears in Phone Mirror's menu and its files in the Phone Files window.

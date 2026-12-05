@@ -42,17 +42,29 @@ ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1, max-video-prev
 # Like everything on the site, it may only say what the app does today.
 SUMMARY = ("Phone Mirror is a Mac menu bar app for Android screen mirroring. It shows your Android phone's "
            "screen in a window on your Mac, over a USB cable or Wi-Fi, and you control the phone with the "
-           "Mac's keyboard and pointer.")
+           "Mac's keyboard and pointer. It also receives files from the phone with Quick Share, like AirDrop. "
+           "It is built on scrcpy, so it works like scrcpy for Mac without the Terminal.")
 FEATURES = [
     "Mirror an Android phone's screen in a window on the Mac, over a USB cable or Wi-Fi",
     "Control the phone with the Mac's keyboard and pointer, and copy and paste between the two",
-    "Receive files from the phone with Quick Share, with no cable and nothing installed on the phone",
+    "Pair without a cable on Android 11 or newer, with a QR code or a pairing code",
+    "Receive files from the phone with Quick Share, like AirDrop, with no cable and nothing installed on the phone",
     "Drag files and folders both ways between the Mac and the phone",
+    "Take screenshots of the phone and record its screen as a video",
+    "Open any of the phone's apps from the Mac's menu bar",
     "Pocket mode: the phone's own screen stays dark while you use it from the Mac",
     "Wireless over home Wi-Fi or the phone's own hotspot",
-    "Live frame rate and connection quality in the menu",
-    "No account, and the only thing sent is an anonymous usage count once a day, which can be switched off",
+    "Live frame rate, connection quality and the phone's battery in the menu",
+    "Built on scrcpy and adb, both included: nothing else to install",
+    "No account. It only goes online for an anonymous usage count and a daily look for a new version; "
+    "both can be switched off",
 ]
+# Other places that are about the same app and the same maker: they help search engines and AI
+# assistants see that these pages belong together. Only pages the owner controls or is listed on.
+REPOSITORY = "https://github.com/Divasdev/phone-mirror"
+APP_ELSEWHERE = [REPOSITORY, "https://www.producthunt.com/products/phone-mirror"]
+MAKER_ELSEWHERE = ["https://github.com/Divasdev"]
+FIRST_RELEASE = "2026-10-13"   # the day the site and the download went public
 
 
 def fill(text, values):
@@ -137,7 +149,8 @@ def schema(about, body, facts, changed):
         {"@type": "WebSite", "@id": site, "url": SITE_URL + "/", "name": "Phone Mirror",
          "alternateName": ["PhoneMirror", "phonemirror.in"], "description": SUMMARY, "inLanguage": "en",
          "publisher": {"@id": maker}},
-        {"@type": "Person", "@id": maker, "name": "Divas Sharma", "url": SITE_URL + "/"},
+        {"@type": "Person", "@id": maker, "name": "Divas Sharma", "url": SITE_URL + "/",
+         "sameAs": MAKER_ELSEWHERE},
         page,
     ]
 
@@ -154,6 +167,10 @@ def schema(about, body, facts, changed):
             "featureList": FEATURES, "image": SITE_URL + "/assets/icon.png",
             "screenshot": [SITE_URL + "/assets/phone-files.png", SITE_URL + "/assets/quick-share.png",
                            SITE_URL + "/assets/getting-started.png"],
+            "datePublished": FIRST_RELEASE, "dateModified": changed,
+            "releaseNotes": SITE_URL + "/download/#new", "sameAs": APP_ELSEWHERE,
+            "isBasedOn": {"@type": "SoftwareApplication", "name": "scrcpy",
+                          "url": "https://github.com/Genymobile/scrcpy"},
             "author": {"@id": maker}, "publisher": {"@id": maker}})
 
     asked = questions(body)

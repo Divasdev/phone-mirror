@@ -1,6 +1,6 @@
 <!--
 title: Android to Mac Screen Mirroring Setup | Phone Mirror
-description: Follow the Phone Mirror setup guide for Android-to-Mac screen mirroring. Check compatibility, permissions, and connection steps before you begin.
+description: Turn on USB debugging on Samsung, Xiaomi, POCO, Redmi, OnePlus, Oppo, Realme and Pixel phones, then mirror your Android phone on your Mac, with or without a cable.
 path: /setup/
 nav: setup
 crumb: Set up your phone
@@ -168,9 +168,10 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
     <h2>Quick fixes</h2>
     <p class="sub">If something goes wrong, it is usually one of these.</p>
     <div class="faq">
+      <details><summary>My Android phone doesn't show up on my Mac</summary><p>A Mac doesn't show Android phones in Finder the way it shows an iPhone: Android's way of sharing files over the cable (MTP) isn't built into macOS. With Phone Mirror, turn on USB debugging once (step one above), plug the phone in, unlock it and tap Allow. The phone then appears in Phone Mirror's menu, and its files in the Phone Files window. Still nothing? Try another cable, because some cables only charge.</p></details>
       <details><summary>The menu says “Phone not found”</summary><p>Unlock the phone and look for the Allow question on it. Try another cable or another port: some cables only charge and carry no data. Check that USB debugging is still on in Developer options.</p></details>
       <details><summary>I can see the phone but clicks and typing do nothing</summary><p>On Xiaomi, POCO and Redmi phones, turn on “USB debugging (Security settings)” in Developer options, then stop and start mirroring. On other phones, look in Developer options for a switch that mentions input or permission monitoring.</p></details>
-      <details><summary>Wireless stopped working</summary><p>Android switches wireless debugging off whenever the phone restarts. Plug the cable in once and choose Go Wireless again. Also check that both devices are on the same Wi-Fi and not on a guest network.</p></details>
+      <details><summary>Wireless stopped working</summary><p>Android switches wireless mode off when the phone restarts or joins another network. If you paired without a cable (Android 11 or newer), turn on Wireless debugging on the phone again: the pairing is remembered. Otherwise plug the cable in once and choose Go Wireless again. Also check that both devices are on the same Wi-Fi and not on a guest network.</p></details>
       <details><summary>It stutters over Wi-Fi</summary><p>Look at the Connection line in the menu. A crowded 2.4 GHz network is the usual cause. Use a 5 GHz network, or Hotspot Mode, which links the Mac to the phone directly. The cable is always the smoothest.</p></details>
       <details><summary>My Mac doesn't show up in Quick Share</summary><p>Check that Receive with Quick Share is ticked in Phone Mirror's menu, and that phone and Mac are on the same Wi-Fi. A guest network keeps devices apart, so it won't work there. The phone's own hotspot is not enough either: use a Wi-Fi network that both the phone and the Mac have joined. On the Mac, open System Settings → Privacy &amp; Security → Local Network and make sure Phone Mirror is switched on. If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.</p></details>
       <details><summary>The mirror window went black</summary><p>The phone went to sleep, usually because its power button was pressed. Right-click in the mirror window to wake it, then unlock with your PIN from the Mac's keyboard.</p></details>

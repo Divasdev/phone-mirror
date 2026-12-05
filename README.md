@@ -1,5 +1,17 @@
 # Phone Mirror
 
+**Your Android phone, on your Mac.** Mirror and control the phone from the menu bar, receive files from it
+with Quick Share (it works like AirDrop), and pair without a cable. Built on
+[scrcpy](https://github.com/Genymobile/scrcpy): scrcpy for Mac, without the Terminal.
+
+**[Download for Mac](https://www.phonemirror.in/download/)** · [Website](https://www.phonemirror.in) ·
+[Releases](https://github.com/Divasdev/phone-mirror/releases) · Macs with Apple Silicon, macOS 14 or later ·
+Android 5 or newer
+
+<img src="website/static/assets/quick-share.png" width="440" alt="Phone Mirror's Quick Share card on a Mac: a phone wants to send 3 files, with Decline and Accept buttons."> <img src="website/static/assets/phone-files.png" width="380" alt="Phone Mirror's Phone Files window, listing a phone's Download folder.">
+
+---
+
 A tiny macOS menu bar app that mirrors your Android phone using **scrcpy** + **adb**, with no Terminal needed.
 It can also receive files that the phone sends with **Quick Share**, with no cable and no setup on the phone.
 It uses only Apple frameworks: no third-party packages. It goes online for two small things only, both of
@@ -323,7 +335,8 @@ The app never downloads or installs anything by itself. Since 1.5 it **tells** p
 **Releasing a new version:** raise `CFBundleShortVersionString` and `CFBundleVersion` in
 `Resources/Info.plist`, write what is new in `website/whats-new.json` (the site build refuses to run if its
 version doesn't match; set `"important": true` only for a security fix), then `./release.sh`,
-`Scripts/publish_site.sh`, commit and push. `version.json` and the download page's "New in …" are made from
+`Scripts/publish_site.sh`, commit and push, then `Scripts/github_release.sh` (the same download and its
+fingerprint on GitHub Releases) and `Scripts/tell_search_engines.sh`. `version.json` and the download page's "New in …" are made from
 that file, so the app, the page and the download always agree. People see the update window within a day.
 
 ## Uninstall
@@ -373,6 +386,7 @@ defaults delete in.phonemirror.app
 | `release.sh` | Builds the download for other people (`dist/Phone-Mirror.dmg`) |
 | `website/` | The website for phonemirror.in: pages, layout, styles, and `build.py` that assembles them |
 | `Scripts/serve_site.sh` | Builds the website and serves it on localhost |
+| `Scripts/github_release.sh` | After a release: the download and its fingerprint on GitHub Releases too |
 | `Scripts/tell_search_engines.sh` | After a push: tells Bing and the other IndexNow search engines that the pages changed |
 | `Resources/THIRD-PARTY-NOTICES.txt` | Credits and licences for scrcpy and adb, shipped inside the download |
 | `Tests/PhoneMirrorTests/` | Checks that run on the Mac without a phone (`swift test`); `SecurityTests.swift` is the fuzzing |
