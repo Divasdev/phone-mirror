@@ -24,11 +24,40 @@ document.querySelectorAll("button[data-copy]").forEach(function (button) {
   });
 });
 
-// Phone Mirror is a Mac app: say so to people who open the download page on something else.
+// Phone Mirror is a Mac app. On a phone or tablet: offer to send the link to the Mac (and hide the
+// Mac download button in the hero). On any other computer: say it is a Mac app.
+var ua = navigator.userAgent;
+var onPhone = /Android|iPhone|iPad|iPod|Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 var notMac = document.querySelector("[data-not-mac]");
-if (notMac && !/Macintosh|Mac OS X/.test(navigator.userAgent)) {
+if (onPhone) {
+  document.documentElement.classList.add("on-phone");
+  document.querySelectorAll("[data-on-phone]").forEach(function (box) { box.classList.add("show"); });
+} else if (notMac && !/Macintosh|Mac OS X/.test(ua)) {
   notMac.classList.add("show");
 }
+
+var MAC_LINK = "https://www.phonemirror.in/download/";
+var MAC_TEXT = "Phone Mirror for my Mac: ";
+document.querySelectorAll("[data-send-link]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    if (navigator.share) {
+      navigator.share({ title: "Phone Mirror", text: MAC_TEXT, url: MAC_LINK }).catch(function () {});
+    } else {
+      window.location.href = "https://wa.me/?text=" + encodeURIComponent(MAC_TEXT + MAC_LINK);
+    }
+  });
+});
+document.querySelectorAll("[data-copy-link]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    var done = function () {
+      var before = button.textContent;
+      button.textContent = "Copied";
+      setTimeout(function () { button.textContent = before; }, 1600);
+    };
+    if (navigator.clipboard) { navigator.clipboard.writeText(MAC_LINK).then(done, function () {}); }
+    else { window.prompt("Copy this link:", MAC_LINK); }
+  });
+});
 
 // The top bar is large at the top of the page and gets a little smaller with every bit of
 // scrolling, until it is a small pill. --p goes from 0 (top) to 1 (scrolled SHRINK_OVER pixels);
