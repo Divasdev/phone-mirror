@@ -49,7 +49,7 @@ at phonemirror.in for a newer version (see "Updating").
 - **Mirror window always on top**, and the **phone's battery** (with a warning when it gets warm) in the menu.
 - **A Note from Divas**: a thank-you, shown once per Mac (to people who already used the app, the first time a
   new version starts; to new people, after their first mirror that ran for a while; never at the very first
-  launch). The menu opens it again. Its buttons open an email to contact@phonemirror.in and the Mac's share menu
+  launch). The menu opens it again. Its buttons open an email to contactphonemirror@gmail.com and the Mac's share menu
   with the website's link; the app itself sends nothing.
 - **Phone Files (drag & drop)**: a small window that shows the phone's folders. Drag files in to send them to
   the phone, drag files out to copy them to the Mac. See "Copying files" below.
