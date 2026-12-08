@@ -7,7 +7,7 @@ Phone Mirror can see and control a phone, so I take reports about its security s
 Please don't open a public issue for a security problem. Instead, either:
 
 - use **Report a vulnerability** on this repository's **Security** tab (only I can see it), or
-- email **contact@phonemirror.in**.
+- email **contactphonemirror@gmail.com**.
 
 Say what you found, which version (menu bar icon → the version line), and how to see it happen.
 I build Phone Mirror on my own, so I can't promise a team's response times, but I read every report
