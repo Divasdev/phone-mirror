@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 enum ThankYouNote {
     static let shownKey = "thankYouShown"
-    nonisolated static let contact = URL(string: "mailto:contact@phonemirror.in?subject=Phone%20Mirror")!
+    nonisolated static let contact = URL(string: "mailto:contactphonemirror@gmail.com?subject=Phone%20Mirror")!
     nonisolated static let website = URL(string: "https://www.phonemirror.in")!
 
     enum Moment {
