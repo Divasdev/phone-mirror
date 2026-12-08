@@ -4,7 +4,7 @@
 
 Facts about version {{version}}, the current one:
 
-- Made by Divas Sharma, one independent developer. Website: {{site_url}}/ Contact: contact@phonemirror.in
+- Made by Divas Sharma, one independent developer. Website: {{site_url}}/ Contact: contactphonemirror@gmail.com
 - The name is "Phone Mirror", two words. It is an independent app, not affiliated with or endorsed by Google or Apple, and not related to other products with a similar name.
 - Runs on Macs with Apple Silicon (M1 and newer) on macOS 14 or later. It does not run on Intel Macs or on Windows.
 - Works with Android phones on Android 5 or newer. Sound needs Android 11 or newer. It is not for iPhones.
