@@ -1,14 +1,10 @@
 {
   "_about": "What the app's update window says about the newest version. website/build.py turns this into /version.json, and refuses to build if \"version\" is not the version in Resources/Info.plist. Plain text only. headline: up to 100 characters; news: up to 8 lines of up to 140 characters. important: true only for a security fix (the app then uses firmer words).",
-  "version": "1.5",
+  "version": "1.5.1",
   "important": false,
-  "headline": "Pair without a cable, take screenshots, record the screen, and more.",
+  "headline": "A new contact address, so your messages reach me.",
   "news": [
-    "Pair Without Cable: scan a QR code once and never plug in again (Android 11 or newer)",
-    "Take Screenshot: the phone's screen on your Desktop, in one click",
-    "Record the Phone's Screen as a video",
-    "Open any of the phone's apps straight from the menu",
-    "Keep the mirror on top of your other windows, and see the phone's battery in the menu",
-    "The newest mirroring engine, and stronger protection on your Wi-Fi"
+    "“Write to Me” now opens an email to contactphonemirror@gmail.com. The old address no longer works.",
+    "Everything from 1.5 is still here: Pair Without Cable, screenshots, screen recording and Open an App"
   ]
 }
