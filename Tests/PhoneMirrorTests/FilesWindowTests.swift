@@ -170,11 +170,14 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
     _ = NSApplication.shared
     let states: [(String, SetupGuide)] = [
-        ("setup-waiting.png", SetupGuide(engineFound: true, engineLine: "scrcpy 5.0, included in the app", phone: .notFound)),
-        ("setup-ready.png", SetupGuide(engineFound: true, engineLine: "scrcpy 5.0, included in the app", phone: .ready("USB cable"))),
+        ("setup-choice.png", SetupGuide(engineFound: true, engineLine: "Included", phone: .notFound)),
+        ("setup-allow.png", SetupGuide(engineFound: true, engineLine: "Included", phone: .waitingForAllow)),
+        ("setup-waiting.png", SetupGuide(engineFound: true, engineLine: "scrcpy 5.0.1, included in the app", phone: .notFound)),
+        ("setup-ready.png", SetupGuide(engineFound: true, engineLine: "scrcpy 5.0.1, included in the app", phone: .ready("USB cable"))),
         ("setup-no-engine.png", SetupGuide(engineFound: false, engineLine: "Not found on this Mac", phone: .notFound)),
     ]
     for (name, guide) in states {
+        if guide.engineFound && name != "setup-choice.png" { guide.route = .usb }
         let host = NSHostingView(rootView: SetupView().environmentObject(guide))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 560),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -229,12 +232,7 @@ private func waitUntil(_ condition: () -> Bool) async throws {
 @Test(.timeLimit(.minutes(1))) func pictureOfTheUpdateWindow() async throws {
     guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
     _ = NSApplication.shared
-    let news = ["Pair Without Cable: scan a QR code once and never plug in again (Android 11 or newer)",
-                "Take Screenshot: the phone's screen on your Desktop, in one click",
-                "Record the Phone's Screen as a video",
-                "Open any of the phone's apps straight from the menu"]
-    let normal = NewVersion(version: "1.6", build: 12, important: false,
-                            headline: "Pair without a cable, take screenshots, record the screen, and more.", news: news)
+    let normal = try releaseFeed()
     let fix = NewVersion(version: "1.6.1", build: 13, important: true,
                          headline: "A fix for Quick Share.", news: ["Quick Share checks what a phone sends more strictly"])
     let states: [(String, UpdateWindowModel)] = [
@@ -345,4 +343,43 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     let image = try #require(context.makeImage())
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try png.write(to: file)
+}
+
+@MainActor
+@Test func pictureOfMenuAndSettings() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    let suite = "panel-snapshot-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults)
+    func capture<V: View>(_ view: V, _ name: String, settings: Bool = false) async throws {
+        let host = NSHostingView(rootView: view.environmentObject(state))
+        let window = NSWindow(contentRect: .zero, styleMask: settings ? [.titled, .closable] : [.borderless],
+                              backing: .buffered, defer: false)
+        window.title = "Phone Mirror Settings"
+        window.isReleasedWhenClosed = false
+        window.appearance = pictureAppearance
+        window.contentView = host
+        window.setContentSize(settings ? NSSize(width: 480, height: 570) : host.fittingSize)
+        window.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        host.layoutSubtreeIfNeeded()
+        try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        window.close()
+    }
+    try await capture(MenuContent(), "menu-idle.png")
+    state.devices = [Device(serial: "192.168.1.2:5555", state: "device", model: "Pixel 8", connection: .wifi)]
+    state.battery = PhoneBattery(percent: 78, charging: false)
+    state.quality = ConnectionQuality(link: .router, ping: .init(times: [7, 8, 9], sent: 3))
+    try await capture(MenuContent(), "menu.png")
+    state.recordingWanted = true
+    state.recordingFile = URL(fileURLWithPath: "/Movies/Phone Recording.mp4")
+    state.isMirroring = true
+    state.mirroringLabel = "Low latency"
+    try await capture(MenuContent(), "menu-record.png")
+    state.recordingWanted = false
+    state.recordingFile = nil
+    state.isMirroring = false
+    try await capture(PreferencesView(), "settings.png", settings: true)
 }

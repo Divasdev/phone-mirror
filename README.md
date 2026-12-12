@@ -15,13 +15,26 @@ Android 5 or newer
 A tiny macOS menu bar app that mirrors your Android phone using **scrcpy** + **adb**, with no Terminal needed.
 It can also receive files that the phone sends with **Quick Share**, with no cable and no setup on the phone.
 It uses only Apple frameworks: no third-party packages. It goes online for two small things only, both of
-which the menu can switch off: an anonymous usage count once a day (see "Usage count" below) and a daily look
+which you can switch off in Settings: an anonymous usage count once a day (see "Usage count" below) and a daily look
 at phonemirror.in for a newer version (see "Updating").
+
+## New in 1.6
+
+<img src="website/static/assets/menu-panel.png" width="348" alt="Phone Mirror panel with a connected Pixel 8"> <img src="website/static/assets/getting-started.png" width="390" alt="Wi-Fi, USB and Quick Share setup choices">
+
+Click the phone in the menu bar to mirror, open **Files**, take a **Screenshot**, **Record**, or open **Apps**.
+**Connect** holds pairing, wireless and hotspot controls, connection details and Getting Started.
+**Settings** holds mirroring options, privacy, updates, diagnostics and help. See [the agent guide](ROADMAP.md) for release checks and future ideas.
+
+- Change **Quality** without changing your audio preference. **Apply Now** restarts a running mirror on the same phone. You can also wait for your next session.
+- During recording, controls that could split the video are locked. Stop recording first to change mirror settings.
+- **Files** follows the phone being mirrored even when a second phone is plugged in.
+- Choose how long this Mac appears in **Quick Share**. A timer can end discovery while an accepted transfer finishes.
 
 ## Requirements
 - macOS 14+ on Apple Silicon
-- An Android phone with Developer options → **USB debugging** ON (Xiaomi/POCO: also **USB debugging
-  (Security settings)**). The app's **Getting Started…** window walks through this.
+- For cable mirroring, an Android phone with Developer options → **USB debugging** ON (Xiaomi/POCO: also **USB debugging
+  (Security settings)**). The app's **Getting Started…** window walks through this. For Wi-Fi pairing use Wireless debugging on Android 11 or newer. Quick Share needs neither.
 - Nothing else: the mirroring engine (scrcpy 5.0.1 + adb 37.0.3) is inside the app.
 - To build it yourself you need the Command Line Tools (Xcode is **not** needed). `./build.sh` downloads the
   official scrcpy release and Google's adb, checks their fingerprints and puts them in the app. `ENGINE=homebrew ./build.sh` makes a
@@ -43,20 +56,19 @@ at phonemirror.in for a newer version (see "Updating").
   or bag. See "Pocket mode" below.
 - **Pair Without Cable (Android 11+)**: the Mac shows a QR code, the phone's Wireless debugging screen scans
   it, and the phone is connected over Wi-Fi without ever being plugged in. See "Pair without a cable" below.
-- **Take Screenshot** (full size, straight from the phone, onto the Desktop) and **Record the Phone's Screen**
+- **Screenshot** (full size, straight from the phone, onto the Desktop) and **Record**
   (a video in the Movies folder). See "Screenshots and recordings" below.
-- **Open an App on the Phone**: the phone's apps in a submenu; pick one and it opens in the mirror.
-- **Mirror window always on top**, and the **phone's battery** (with a warning when it gets warm) in the menu.
+- **Apps**: the phone's apps in a submenu; pick one and it opens in the mirror.
+- **Settings → Mirror window always on top**, and the phone’s battery in the panel with a warning when it gets warm.
 - **A Note from Divas**: a thank-you, shown once per Mac (to people who already used the app, the first time a
   new version starts; to new people, after their first mirror that ran for a while; never at the very first
-  launch). The menu opens it again. Its buttons open an email to contactphonemirror@gmail.com and the Mac's share menu
+  launch). Settings opens it again. Its buttons open an email to contactphonemirror@gmail.com and the Mac's share menu
   with the website's link; the app itself sends nothing.
 - **Phone Files (drag & drop)**: a small window that shows the phone's folders. Drag files in to send them to
   the phone, drag files out to copy them to the Mac. See "Copying files" below.
-- **Receive with Quick Share**: tick it in the menu and the Mac shows up in the Quick Share list of Android
+- **Quick Share**: choose a visibility duration and the Mac shows up in the Quick Share list of Android
   phones on the same Wi-Fi. No cable, no USB debugging, no app on the phone. See "Quick Share" below.
-- **Getting Started**: three steps (engine, USB debugging, cable) with live ticks. Opens by itself the first
-  time the app runs, and from the menu any time.
+- **Getting Started**: choose Wi-Fi, USB with live guidance or receiving files only. Opens at first launch and from Connect any time.
 - **Go Wireless (home Wi-Fi)**, **Hotspot Mode (direct link)**, **Disconnect Wireless**.
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
   ping and jitter to the phone, a Good / OK / Poor label, and a tip when 2.4 GHz or lag is detected.
@@ -64,7 +76,7 @@ at phonemirror.in for a newer version (see "Updating").
 - If a phone's encoder rejects the low-latency encoder options, mirroring automatically restarts without them.
 
 ## Pocket mode
-Tick **Pocket mode (phone screen off, use it from the Mac)** in the menu, then click **Mirror Phone**. For a
+Tick **Pocket mode** in the menu, then click **Mirror Phone**. For a
 phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**) and unplug the cable.
 
 - The phone's screen goes dark as soon as mirroring starts. The mirror on the Mac keeps working.
@@ -86,7 +98,7 @@ phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**
 - Shortcuts in the mirror window: **⌥O** phone screen off, **⌥⇧O** phone screen on, **⌥P** power button.
 
 ## Copying files (drag and drop)
-Menu bar icon → **Phone Files (drag & drop)…** opens a window with the phone's shared storage (Downloads,
+Menu bar icon → **Files** opens a window with the phone's shared storage (Downloads,
 Camera, Screenshots, …). It works over the cable or Wi-Fi, with or without mirroring. The cable is much faster.
 
 | You want to… | Do this |
@@ -106,7 +118,7 @@ Camera, Screenshots, …). It works over the cable or Wi-Fi, with or without mir
   doesn't know which file is under the pointer. Use the Phone Files window for that.
 
 ## Quick Share (phone → Mac, no cable)
-Tick **Receive with Quick Share** in the menu. The line under it shows the name the Mac is visible under.
+Choose **10 minutes**, **1 hour**, **Until quit** or **Always** under Quick Share. The line under it shows the name the Mac is visible under.
 On the phone: **Share → Quick Share →** your Mac. A small card appears in the top-right corner of the Mac's
 screen; click **Accept** and the file is saved in Downloads.
 
@@ -115,7 +127,7 @@ screen; click **Accept** and the file is saved in Downloads.
   devices apart, so it won't work there.
 - It needs nothing on the phone: no USB debugging, no cable, and it works with a phone that has never been
   plugged in.
-- It is **off until you tick it**. While it is off the app does not listen on the network at all.
+- It starts **Off**. Only **Always** survives relaunch, including an existing enabled preference from 1.5. Timed expiry closes pending requests and lets accepted transfers finish. Choosing Off manually also stops active transfers.
 - **Nothing is saved until you click Accept**, for every share. The card shows who is sending, what, and a
   4-digit code; if the phone shows a code too, the two should match. The card never takes the keyboard away
   from the app you are typing in, and Return never accepts.
@@ -133,12 +145,11 @@ everything after that is encrypted (AES-256-CBC) and signed (HMAC-SHA256). The c
 (https://github.com/grishka/NearDrop, public domain), which this was written from.
 
 ## Pair without a cable (Android 11+)
-Menu bar icon → **Pair Without Cable (Android 11+)…** opens a window with a QR code. On the phone:
+Menu bar icon → **Connect → Pair Without Cable…** opens a window with a QR code. On the phone:
 Settings → Developer options → turn on **Wireless debugging** (tap Allow) → **Pair device with QR code**, and
 point the camera at the Mac's screen. A few seconds later the phone is connected, with no cable at all.
 
-- Phone and Mac must be on the same Wi-Fi (not a guest network). Developer options must be on (Getting
-  Started, step 2). Xiaomi, POCO and Redmi keep them under Settings → Additional settings.
+- Phone and Mac must be on the same Wi-Fi (not a guest network). Developer options must be on (see Getting Started). Xiaomi, POCO and Redmi keep them under Settings → Additional settings.
 - No camera, or the code won't scan? Open "No camera… Use a pairing code" in the window, tap **Pair device
   with pairing code** on the phone, and type the six digits. The Mac finds the phone by itself; if it
   doesn't, type the "IP address & Port" the phone shows as well.
@@ -153,19 +164,19 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
   phone, not yet with a real one.)
 
 ## Screenshots and recordings
-- **Take Screenshot** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
+- **Screenshot** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
   Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png"). It works with or without mirroring
   and saves nothing on the phone. The first time, macOS may ask whether Phone Mirror may use the Desktop.
-- **Record the Phone's Screen** records the mirror into the Movies folder ("Phone Recording … .mp4"), with
+- **Record** records the mirror into the Movies folder ("Phone Recording … .mp4"), with
   the phone's sound when **Audio** is on. If the mirror is already running it closes and comes back in about
   two seconds with recording on. While it records, the menu bar icon is a red-dot circle and the menu shows
-  the file name. **Stop Recording** saves the video and the mirror carries on; closing the mirror window also
+  the file name. **Stop** saves the video and the mirror carries on; closing the mirror window also
   ends the recording.
 - The menu's **Show "…" in Finder** opens the newest screenshot or recording.
 - Apps that hide their screen (banking apps, some video apps) come out black, as in the mirror itself.
 
 ## Open an app on the phone
-Menu → **Open an App on the Phone** → **Load the Phone's Apps** reads the phone's app list (a few seconds;
+Menu → **Apps** → **Load the Phone's Apps** reads the phone's app list (a few seconds;
 it's kept until you quit). Then pick an app: while mirroring it opens on the phone straight away, otherwise
 the mirror starts with that app on the screen. Apps that came with the phone (Camera, Settings, …) are in
 the "Came with the phone" submenu.
@@ -304,7 +315,7 @@ maker knows whether anyone uses it. At most once a day for each kind of event, o
 Each carries only the app version and build, the macOS version and the chip type, under a random number made
 on the Mac and hashed with SHA-256 before it is sent. Nothing about the person, phone, network, screen or files.
 A request that fails is tried again later (at the next launch, or within an hour), never in a loop.
-"Send anonymous usage count" in the menu switches it off and deletes the random number.
+"Send anonymous usage count" in Settings switches it off and deletes the random number.
 
 - The app ID goes in `Resources/Info.plist` (`PMUsageCountAppID`). Empty: nothing is ever sent.
 - `./build.sh` marks the copy it installs on this Mac as test data (`PMUsageCountTestMode`), so the owner's own
@@ -327,8 +338,8 @@ The app never downloads or installs anything by itself. Since 1.5 it **tells** p
   quiet for 3 days, for that version only. A version marked `"important": true` (a security fix) gets a firmer
   orange note and **Remind Me Tomorrow** instead.
 - Until the update is installed, the menu bar icon carries a small arrow and the menu starts with
-  "⬆️ Update to Phone Mirror …". **Check for Updates…** looks right away (and opens the download page if the
-  site can't be reached). **Tell me about new versions** in the menu switches the daily look off.
+  "Update to Phone Mirror …". **Settings → Check for Updates…** looks right away (and opens the download page if the
+  site can't be reached). **Tell me about new versions** in Settings switches the daily look off.
 - Copies older than 1.5 have no check: their **Check for Updates…** opens the download page, which shows
   "New in …" near the top.
 
@@ -350,7 +361,9 @@ defaults delete in.phonemirror.app
 ## Project layout
 | File | What it does |
 |---|---|
-| `Sources/PhoneMirror/PhoneMirrorApp.swift` | Menu bar icon and the dropdown menu |
+| `Sources/PhoneMirror/PhoneMirrorApp.swift` | Menu bar icon and panel visibility |
+| `Sources/PhoneMirror/MenuContent.swift` | Panel actions, connection controls, Quick Share and quality |
+| `Sources/PhoneMirror/PreferencesWindow.swift` | Settings and diagnostics |
 | `Sources/PhoneMirror/AppState.swift` | Status, saved settings, Mirror action, Auto preset, encoder fallback |
 | `Sources/PhoneMirror/AppState+Wireless.swift` | Go Wireless, Hotspot Mode, Disconnect Wireless |
 | `Sources/PhoneMirror/AppState+Quality.swift` | When and how the connection quality is measured |
@@ -414,14 +427,13 @@ defaults delete in.phonemirror.app
 - If it turns itself off, toggle it again after a reboot.
 
 **Lag or stutter**
-- Look at the **Connection** line in the menu. "Poor" or a 💡 tip means the network is the problem.
+- Look under **Connect**. "Poor" or a 5 GHz tip means the network is the problem.
 - Use the cable, or Hotspot Mode on 5 GHz, or a 5 GHz router network (see "Getting the lowest lag").
 - Keep the **Auto** or **Low latency** preset. Turn Audio off.
 - Turn on **Show FPS** to compare settings: steady ~60 fps with few "skipped" frames is smooth.
 
 **The Mac doesn't show up in the phone's Quick Share list**
-- Is **Receive with Quick Share** ticked, and does the line under it start with 📥? If it starts with ⚠️ it
-  says what is wrong.
+- Check that **Quick Share** visibility is still on and that the Mac’s name appears below it.
 - Phone and Mac on the same Wi-Fi, and not a guest network.
 - System Settings → Privacy & Security → **Local Network**: Phone Mirror must be switched on.
 - If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.
@@ -441,7 +453,7 @@ defaults delete in.phonemirror.app
 - Check System Settings → General → Login Items and allow Phone Mirror.
 
 **See the raw error**
-- Menu → **Show details of last error…** or **Show scrcpy output…** (kept in memory only).
+- Settings → **Last error details…** or **Show scrcpy output…** (kept in memory only).
 
 ## Measuring latency yourself (developer tool)
 `Tools/latency_bench.py` (Python standard library only) runs scrcpy's phone-side server with different settings,
@@ -466,7 +478,7 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
   described above, both can be switched off). Other than that, the only network traffic it starts itself is a
   short ping to the phone while the menu is open. Wi-Fi band and router address are read locally from macOS; network names are never
   read.
-- It opens a network port in one case only: while **Receive with Quick Share** is ticked (off by default).
+- It opens a network port in one case only: while **Quick Share** visibility is on (off by default).
   Then it announces the Mac's name on the local network and listens on one port. Only devices on the same
   local network are let in (private IPv4 ranges, link-local and private IPv6, or the Mac's own IPv6 network);
   everything else is dropped before a single message is read. What a device sends is treated as untrusted:

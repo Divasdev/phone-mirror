@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import PhoneMirror
+
+@MainActor
+@Test func streamChoicesAndDevicePinning() throws {
+    let suite = "panel-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(true, forKey: "quickShareReceive")
+    let state = AppState(defaults: defaults)
+    #expect(state.visibility == .always)
+    state.audio = true
+    for preset in QualityPreset.allCases {
+        state.preset = preset
+        #expect(state.audio && defaults.bool(forKey: "audio"))
+    }
+    state.recordingWanted = true
+    #expect(!state.canChangeStream)
+    state.recordingFile = URL(fileURLWithPath: "/test.mp4")
+    state.recordingWanted = false
+    #expect(!state.canChangeStream)
+    state.recordingFile = nil
+    #expect(state.canChangeStream)
+    let wifi = Device(serial: "192.168.1.2:5555", state: "device", model: "A", connection: .wifi)
+    let usb = Device(serial: "ABC", state: "device", model: "B", connection: .usb)
+    #expect(state.pickDevice(from: [wifi, usb]) == usb)
+    state.mirroredSerial = wifi.serial
+    #expect(state.pickDevice(from: [usb, wifi]) == wifi)
+    #expect(state.pickDevice(from: [usb]) == nil)
+}
+
+@Test func visibilityDurations() {
+    let now = Date()
+    #expect(ShareVisibility.tenMinutes.deadline(from: now) == now.addingTimeInterval(600))
+    #expect(ShareVisibility.hour.deadline(from: now) == now.addingTimeInterval(3600))
+    for choice in [ShareVisibility.off, .session, .always] {
+        #expect(choice.deadline(from: now) == nil)
+    }
+}
+
+func releaseFeed() throws -> NewVersion {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let info = try Data(contentsOf: root.appendingPathComponent("Resources/Info.plist"))
+    let plist = try #require(PropertyListSerialization.propertyList(from: info, format: nil) as? [String: Any])
+    let data = try Data(contentsOf: root.appendingPathComponent("website/whats-new.json"))
+    var news = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    news["build"] = Int(plist["CFBundleVersion"] as? String ?? "")
+    let version = try #require(NewVersion.parse(JSONSerialization.data(withJSONObject: news)))
+    #expect(version.version == plist["CFBundleShortVersionString"] as? String)
+    return version
+}
+
+@Test func releaseNotesFitTheAppPopup() throws {
+    let release = try releaseFeed()
+    #expect(release.build > 14)
+}
+
+@MainActor
+@Test func onlyAlwaysSurvivesRelaunchAndStaleTimersCannotStopNewSessions() throws {
+    let suite = "share-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    let now = Date()
+    #expect(state.visibility == .off)
+    state.setVisibility(.always)
+    #expect(AppState(defaults: defaults).visibility == .always)
+    state.setVisibility(.tenMinutes, now: now)
+    #expect(AppState(defaults: defaults).visibility == .off)
+    state.setVisibility(.hour, now: now)
+    state.expireVisibility(now: now.addingTimeInterval(600))
+    #expect(state.visibility == .hour)
+    state.expireVisibility(now: now.addingTimeInterval(3600))
+    #expect(state.visibility == .off && state.visibleUntil == nil)
+    state.setVisibility(.session)
+    state.expireVisibility(now: .distantFuture)
+    #expect(state.visibility == .session)
+    #expect(AppState(defaults: defaults).visibility == .off)
+    state.setVisibility(.off)
+}
+
+@MainActor
+@Test func publishedFeedOffersThePopupToOlderBuildsOnly() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let data = try Data(contentsOf: root.appendingPathComponent("public/version.json"))
+    let release = try releaseFeed()
+    let suite = "update-panel-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let previous = UpdateCheck(defaults: defaults, installedBuild: release.build - 1, fetch: { _ in data })
+    let result = await previous.check()
+    #expect(result == .newer(release))
+    #expect(previous.mayPresent(release, busy: false))
+    #expect(!previous.mayPresent(release, busy: true))
+    let current = UpdateCheck(defaults: defaults, installedBuild: release.build, fetch: { _ in data })
+    #expect(await current.check(force: true) == .upToDate)
+}

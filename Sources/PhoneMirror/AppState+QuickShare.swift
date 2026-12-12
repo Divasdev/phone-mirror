@@ -1,5 +1,22 @@
 import AppKit
 
+enum ShareVisibility: String, CaseIterable, Identifiable {
+    case off = "Off"
+    case tenMinutes = "10 minutes"
+    case hour = "1 hour"
+    case session = "Until quit"
+    case always = "Always"
+
+    var id: Self { self }
+    func deadline(from now: Date) -> Date? {
+        switch self {
+        case .tenMinutes: return now.addingTimeInterval(600)
+        case .hour: return now.addingTimeInterval(3600)
+        default: return nil
+        }
+    }
+}
+
 /// "Receive with Quick Share": the switch in the menu, and what happens when a phone sends
 /// something. The listening itself is in QuickShareReceiver.swift.
 extension AppState {
@@ -33,25 +50,25 @@ extension AppState {
 
     /// Starts or stops listening so that it matches the switch.
     func applyQuickShare() {
-        guard quickShareOn else { return quickShare.stop() }
-        guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
+        guard visibility != .off else { return quickShare.stop() }
+        guard let options = shareOptions() else {
             quickShareStatus = .failed("the Downloads folder wasn’t found")
             return
         }
-        quickShare.start(.init(name: QuickShareReceiver.macName(), saveFolder: downloads))
+        quickShare.start(options)
     }
 
     /// The line under the switch (nil while it is off).
     var quickShareLine: String? {
         switch quickShareStatus {
         case .off:
-            return quickShareOn ? "Quick Share: starting…" : nil
+            return visibility != .off ? "Quick Share: starting…" : nil
         case .starting:
             return "Quick Share: starting…"
         case .on(let name):
-            return "📥 Phones on this Wi-Fi see this Mac as “\(name)”"
+            return "Visible on this Wi-Fi as “\(name)”"
         case .failed(let reason):
-            return "⚠️ Quick Share isn’t working: \(reason)"
+            return "Quick Share isn’t working. \(reason)"
         }
     }
 }

@@ -231,6 +231,7 @@ section.tight { padding: 56px 0; }
 .shot { border-radius: 12px; box-shadow: var(--lift); border: 1px solid rgba(18, 19, 22, .08); }
 /* a picture of a small window: never shown larger than the window really is */
 .shot.card-shot { width: 440px; }
+.shot.panel-shot { width: min(348px, 100%); margin: 0 auto 14px; }
 /* marks a feature that is new in this version */
 .new { display: inline-block; margin-left: 6px; padding: 3px 10px; border-radius: 999px; background: var(--green); color: #fff; font-size: .72rem; font-weight: 650; line-height: 1.4; letter-spacing: .01em; vertical-align: .18em; }
 a.chip { text-decoration: none; transition: transform .18s ease; }

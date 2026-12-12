@@ -824,3 +824,42 @@ private struct PythonPhone {
         #expect(link.openableLink == nil)
     }
 }
+
+@MainActor
+@Test(.timeLimit(.minutes(1))) func visibilityExpiryAllowsAnAcceptedTransferToFinish() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let port = mac.port
+    let receiver = mac.receiver
+    let bytes = sampleData(12000)
+    try await Task.detached {
+        let phone = try PretendPhone(port: port)
+        let result = try phone.offer(files: [("accepted.txt", bytes)])
+        #expect(result == .accept)
+        receiver.expire()
+        #expect(receiver.port == nil)
+        try phone.sendFiles()
+        try phone.waitForGoodbye()
+    }.value
+    try await waitUntil { !mac.results.isEmpty }
+    #expect(mac.data("accepted.txt") == bytes)
+    #expect(mac.status == .off)
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(1))) func visibilityExpiryClosesUnansweredRequests() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    mac.answer = nil
+    let port = mac.port
+    let phone = Task.detached {
+        _ = try? PretendPhone(port: port).offer(files: [("pending.txt", sampleData(100))])
+    }
+    try await waitUntil { !mac.asked.isEmpty }
+    mac.receiver.expire()
+    await phone.value
+    try await waitUntil { !mac.results.isEmpty }
+    #expect(mac.results == [.declined])
+    #expect(mac.files.isEmpty)
+    #expect(mac.port == 0)
+}

@@ -1,10 +1,12 @@
 {
-  "_about": "What the app's update window says about the newest version. website/build.py turns this into /version.json, and refuses to build if \"version\" is not the version in Resources/Info.plist. Plain text only. headline: up to 100 characters; news: up to 8 lines of up to 140 characters. important: true only for a security fix (the app then uses firmer words).",
-  "version": "1.5.1",
+  "version": "1.6",
   "important": false,
-  "headline": "A new contact address, so your messages reach me.",
+  "headline": "A new menu bar panel and three ways to get started.",
   "news": [
-    "“Write to Me” now opens an email to contactphonemirror@gmail.com. The old address no longer works.",
-    "Everything from 1.5 is still here: Pair Without Cable, screenshots, screen recording and Open an App"
+    "Mirror, browse files, take a screenshot or record from one compact panel.",
+    "Choose Wi-Fi, USB or Quick Share when you open Getting Started.",
+    "Make your Mac visible in Quick Share for 10 minutes, an hour, until quit or always.",
+    "Find preferences in Settings. Changing quality keeps your audio choice.",
+    "Phone Files follows the mirrored phone. Recording locks controls that could split your video."
   ]
 }

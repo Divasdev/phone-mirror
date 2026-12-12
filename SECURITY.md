@@ -9,7 +9,7 @@ Please don't open a public issue for a security problem. Instead, either:
 - use **Report a vulnerability** on this repository's **Security** tab (only I can see it), or
 - email **contactphonemirror@gmail.com**.
 
-Say what you found, which version (menu bar icon → the version line), and how to see it happen.
+Say what you found, which version (menu bar icon → Settings → version), and how to see it happen.
 I build Phone Mirror on my own, so I can't promise a team's response times, but I read every report
 and will tell you what I'm doing about it. When it's fixed I'll credit you, if you want that.
 
@@ -20,12 +20,12 @@ Problems inside scrcpy or adb themselves belong with their projects:
 ## Supported versions
 
 Only the newest version on [phonemirror.in/download](https://www.phonemirror.in/download/) gets fixes.
-There is no automatic updater, on purpose: the menu's **Check for Updates…** opens that page.
+There is no automatic updater, on purpose: **Settings → Check for Updates…** checks the feed and offers a link when a newer build exists.
 
 ## In scope
 
 - The Mac app (this repository's `Sources/`), including the Quick Share receiver, which is the only part
-  that listens on the network (only while "Receive with Quick Share" is ticked).
+  that listens on the network (only while Quick Share visibility is on).
 - The download (`Phone-Mirror.dmg`) and the website, phonemirror.in.
 
 ## How it is built to be safe

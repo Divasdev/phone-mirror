@@ -82,11 +82,22 @@ final class QuickShareReceiver: @unchecked Sendable {
                     break
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in
-                self?.accept(connection, options: options)
+            listener.newConnectionHandler = { [weak self, weak listener] connection in
+                guard let self, let listener, self.listener === listener else { return connection.cancel() }
+                self.accept(connection, options: options)
             }
             self.listener = listener
             listener.start(queue: queue)
+        }
+    }
+
+    /// Expiry ends discovery and pending offers without interrupting an accepted transfer.
+    func expire() {
+        queue.async { [self] in
+            listener?.cancel()
+            listener = nil
+            for connection in Array(connections.values) { connection.stopUnlessAccepted() }
+            report(.off)
         }
     }
 

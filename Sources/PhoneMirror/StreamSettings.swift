@@ -15,19 +15,11 @@ enum QualityPreset: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .auto:       return "Auto (best for your connection)"
+        case .auto:       return "Auto"
         case .lowLatency: return "Low latency (Wi-Fi)"
         case .smooth:     return "Smooth (Wi-Fi)"
-        case .lowLag:     return "Data saver (weak Wi-Fi)"   // stored as "lowLag" for older settings
+        case .lowLag:     return "Data saver"   // stored as "lowLag" for older settings
         case .best:       return "Best (USB)"
-        }
-    }
-
-    /// Presets meant for Wi-Fi switch audio off when chosen (audio uses extra bandwidth).
-    var turnsAudioOff: Bool {
-        switch self {
-        case .lowLatency, .smooth, .lowLag: return true
-        case .auto, .best:                  return false
         }
     }
 }
@@ -69,7 +61,7 @@ struct StreamSettings {
                                        arguments: ["--max-size=1024", "--video-bit-rate=4M", "--max-fps=60"],
                                        codecOptions: cbr)
 
-    static let dataSaver = StreamSettings(label: "Data saver (weak Wi-Fi)",
+    static let dataSaver = StreamSettings(label: "Data saver",
                                           arguments: ["--max-size=800", "--video-bit-rate=2M", "--max-fps=30"],
                                           codecOptions: cbr)
 

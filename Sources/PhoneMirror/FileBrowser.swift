@@ -23,7 +23,7 @@ final class FileBrowser: ObservableObject {
 
     let transfers = FileTransfers()
 
-    /// Finds adb and the phone to use (the same choice as "Mirror Phone": USB first).
+    /// Finds adb and the phone to use (the running mirror, otherwise USB first).
     /// It can be replaced, so the window can be tested without a real phone.
     var findPhone: @MainActor () async -> (adb: ADB?, devices: [Device], phone: Device?) = {
         guard let adb = AppState.shared.adb else { return (nil, [], nil) }
@@ -72,6 +72,8 @@ final class FileBrowser: ObservableObject {
         let number = loadNumber
         let folder = folder
         isLoading = true
+        // Never accept a drop against the previous device while resolving a new one.
+        phone = nil
         Task {
             let found = await findPhone()
             var listing: FolderListing?
@@ -140,10 +142,16 @@ final class FileBrowser: ObservableObject {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
+        let destination = phone?.serial
         panel.prompt = "Send to Phone"
         panel.message = "Choose what to copy to “\(folder.title)” on your phone"
         let done: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            if response == .OK { self?.send(panel.urls) }
+            guard response == .OK, let self else { return }
+            guard self.phone?.serial == destination else {
+                self.resultLine = "The connection changed. Choose your files again."
+                return
+            }
+            self.send(panel.urls)
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: done) } else { panel.begin(completionHandler: done) }
     }

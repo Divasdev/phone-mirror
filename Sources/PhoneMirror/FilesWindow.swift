@@ -7,6 +7,10 @@ final class FilesWindowController: NSObject, NSWindowDelegate {
     static let shared = FilesWindowController()
     private var window: NSWindow?
 
+    func refreshIfVisible() {
+        if window?.isVisible == true { FileBrowser.shared.reload() }
+    }
+
     func show() {
         if window == nil {
             let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),

@@ -21,15 +21,15 @@ crumb: Privacy and security
         <h3>In short</h3>
         <table class="facts">
           <tr><th>Internet</th><td><span class="no">Only for two small things a day:</span> an anonymous count, and a look at phonemirror.in for a newer version. Everything else the app does stays between your phone and your Mac, over the cable or your own Wi-Fi. No crash reports, and nothing is ever downloaded or installed by itself.</td></tr>
-          <tr><th>New versions</th><td><span class="no">A look, nothing sent about you.</span> Once a day the app reads a small public file on phonemirror.in that says which version is the newest and what is new in it. The request carries nothing about you, your Mac or your phone (like any request, it comes from your internet address). If there is a newer version the app shows it and opens the download page when you click; you install it yourself, as always. To stop it, untick <b>Tell me about new versions</b> in the menu.</td></tr>
+          <tr><th>New versions</th><td><span class="no">A look, nothing sent about you.</span> Once a day the app reads a small public file on phonemirror.in that says which version is the newest and what is new in it. The request carries nothing about you, your Mac or your phone (like any request, it comes from your internet address). If there is a newer version the app shows it and opens the download page when you click; you install it yourself, as always. To stop it, untick <b>Tell me about new versions</b> in Settings.</td></tr>
           <tr><th>Account</th><td><span class="no">None.</span> No sign-up, no login, no email address.</td></tr>
-          <tr><th>Usage count</th><td><span class="no">Anonymous, and you can switch it off.</span> Once a day the app tells TelemetryDeck (a privacy-focused analytics service for apps) that a copy of Phone Mirror was opened, and whether it mirrored a phone or received a Quick Share that day. A new copy also says once that it is new. With it go only the app version, the macOS version and the chip type, under a random number made on your Mac and scrambled (hashed) before it is sent. No name, no email, nothing about your phone, your Wi-Fi, your screen or your files. Like every request on the internet it comes from your internet address; the app adds nothing that identifies you. To stop it, untick <b>Send anonymous usage count</b> in the menu: nothing more is sent and the random number is deleted.</td></tr>
+          <tr><th>Usage count</th><td><span class="no">Anonymous, and you can switch it off.</span> Once a day the app tells TelemetryDeck (a privacy-focused analytics service for apps) that a copy of Phone Mirror was opened, and whether it mirrored a phone or received a Quick Share that day. A new copy also says once that it is new. With it go only the app version, the macOS version and the chip type, under a random number made on your Mac and scrambled (hashed) before it is sent. No name, no email, nothing about your phone, your Wi-Fi, your screen or your files. Like every request on the internet it comes from your internet address; the app adds nothing that identifies you. To stop it, untick <b>Send anonymous usage count</b> in Settings: nothing more is sent and the random number is deleted.</td></tr>
           <tr><th>This website</th><td>Counts page visits with Vercel Web Analytics: the page, the site you came from, the country and city, and the kind of device and browser. No third-party cookies and nothing that identifies you. The anonymous value that tells one visitor from another is thrown away after a day. The Product Hunt badge and card on the home page are loaded from Product Hunt's servers, which can set their own cookie.</td></tr>
-          <tr><th>Your screen</th><td>Goes from the phone to your Mac and is shown in a window. Nothing is saved unless you click <b>Take Screenshot</b> or <b>Record the Phone's Screen</b>: then the picture goes to your Desktop, or the video to your Movies folder, and nowhere else. It is never sent anywhere.</td></tr>
+          <tr><th>Your screen</th><td>Goes from the phone to your Mac and is shown in a window. Nothing is saved unless you click <b>Screenshot</b> or <b>Record</b>: then the picture goes to your Desktop, or the video to your Movies folder, and nowhere else. It is never sent anywhere.</td></tr>
           <tr><th>Saved on your Mac</th><td>Your menu choices, your phone's address on your home network, so it can reconnect, and the usage count's random number with the days it last sent something. Files you accept go to your Downloads folder, and screenshots and recordings you take go to your Desktop and Movies folder. Nothing else.</td></tr>
           <tr><th>Left on your phone</th><td>Nothing. While you mirror, a small helper sits in the phone's temporary folder; it is removed when mirroring ends. No app is installed. If you pair without a cable, the phone remembers your Mac under Wireless debugging → Paired devices, where you can remove it.</td></tr>
           <tr><th>Your files</th><td>Copied only when you drag them, or when you click Accept on a Quick Share from your phone. Phone Mirror never replaces or deletes a file on either side.</td></tr>
-          <tr><th>Listening on your network</th><td>Only while you have ticked “Receive with Quick Share”, and only for devices on the same Wi-Fi. It is off until you switch it on.</td></tr>
+          <tr><th>Listening on your network</th><td>Only while Quick Share visibility is on, and only for devices on the same Wi-Fi. It is off until you switch it on.</td></tr>
         </table>
       </div>
 
@@ -81,17 +81,17 @@ crumb: Privacy and security
         <ul>
           <li>While wireless mode is on, the phone listens for your Mac on the network it is connected to. Use it on your home Wi-Fi or your own hotspot, not on public Wi-Fi.</li>
           <li>Phone Mirror only connects to addresses on a private home or office network. It refuses anything else.</li>
-          <li>The menu shows a warning for as long as wireless mode is on. <b>Disconnect Wireless</b> switches it off, and by default the app also switches it off when you quit.</li>
+          <li>The menu shows a warning for as long as wireless mode is on. <b>Connect → Disconnect Wireless</b> switches it off, and by default the app also switches it off when you quit.</li>
           <li>Restarting the phone switches Go Wireless's mode off by itself.</li>
-          <li><b>Pair Without Cable</b> (Android 11 or newer) uses Android's own Wireless debugging. The phone only lets in a computer it was paired with, through the QR code or the six-digit code it shows, and the connection is encrypted. Wireless debugging stays on until you click <b>Disconnect Wireless</b> or switch it off on the phone; Android also switches it off when the phone moves to another Wi-Fi network.</li>
+          <li><b>Pair Without Cable</b> (Android 11 or newer) uses Android's own Wireless debugging. The phone only lets in a computer it was paired with, through the QR code or the six-digit code it shows, and the connection is encrypted. Wireless debugging stays on until you click <b>Connect → Disconnect Wireless</b> or switch it off on the phone; Android also switches it off when the phone moves to another Wi-Fi network.</li>
         </ul>
       </div>
 
       <div class="card topic" id="quick-share">
         <h3>About receiving with Quick Share</h3>
         <ul>
-          <li>It is <b>off until you tick it</b> in the menu. While it is off, Phone Mirror does not listen on the network at all.</li>
-          <li>While it is on, your Mac's name is visible to devices on the same Wi-Fi, and they can ask to send you something. This is like AirDrop set to Everyone. Untick it on Wi-Fi you don't trust.</li>
+          <li>Quick Share is <b>off by default</b>. Choose 10 minutes, 1 hour, Until quit or Always in the menu bar. When time runs out, your Mac stops listening and closes pending requests. Transfers you accepted can finish.</li>
+          <li>While it is on, your Mac's name is visible to devices on the same Wi-Fi, and they can ask to send you something. This is like AirDrop set to Everyone. Choose Off on Wi-Fi you don’t trust.</li>
           <li>Only devices on the same local network can connect. Connections from the internet are refused.</li>
           <li><b>Nothing is saved until you click Accept</b>, for every single share. The card shows who is sending, what, and a four-digit code. If your phone shows a code too, the two should match.</li>
           <li>The transfer is encrypted between the phone and the Mac.</li>
@@ -107,7 +107,7 @@ crumb: Privacy and security
           <li><b>Find devices on your local network</b>: when you go wireless, pair without a cable, or switch on Quick Share. That is how the Mac and the phone reach each other.</li>
           <li><b>Accept incoming network connections</b>: only if your Mac's firewall is on and you switch on Quick Share.</li>
           <li><b>Access your Desktop, Documents or Downloads folder</b>: when you copy a file to or from one of them, or take a screenshot (it goes to the Desktop).</li>
-          <li><b>Open at login</b>: if you turn on “Launch at login” in the menu.</li>
+          <li><b>Open at login</b>: if you turn on “Launch at login” in Settings.</li>
         </ul>
       </div>
 

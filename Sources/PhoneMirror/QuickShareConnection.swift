@@ -166,6 +166,10 @@ final class QuickShareInbound: @unchecked Sendable {
         }
     }
 
+    func stopUnlessAccepted() {
+        if !accepted { stop() }
+    }
+
     /// Stop from this Mac (the Stop button, switching Quick Share off, or quitting).
     func stop() {
         guard stage != .closed else { return }

@@ -353,7 +353,7 @@ struct PairingView: View {
                     Text("1. Open Settings → Developer options.")
                     Text("2. Turn on “Wireless debugging” and tap Allow.")
                     Text("3. Tap “Pair device with QR code” and point the camera at this code.")
-                    Text("Xiaomi, POCO and Redmi: Developer options are under Settings → Additional settings. No Developer options at all? Open “Getting Started…” in the menu and do step 2 first.")
+                    Text("Xiaomi, POCO and Redmi: Developer options are under Settings → Additional settings. To reveal Developer options, tap Build number seven times in About phone (OS version on Xiaomi, POCO or Redmi).")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -368,7 +368,7 @@ struct PairingView: View {
                 codeEntry.padding(.top, 8)
             }
 
-            Text("Wireless debugging stays on until you switch it off on the phone or click “Disconnect Wireless” in the menu. The pairing is remembered: next time, turn on Wireless debugging on the phone and click “Mirror Phone”.")
+            Text("Wireless debugging stays on until you switch it off on the phone or choose Connect → Disconnect Wireless. The pairing is remembered: next time, turn on Wireless debugging on the phone and click “Mirror Phone”.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

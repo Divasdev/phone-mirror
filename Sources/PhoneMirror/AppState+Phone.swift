@@ -93,17 +93,24 @@ extension AppState {
     func readBatteryIfNeeded() async {
         guard let adb, let phone = currentPhone else {
             battery = nil
+            batterySerial = nil
             return
+        }
+        if batterySerial != phone.serial {
+            battery = nil
+            batteryReadAt = nil
+            batterySerial = phone.serial
         }
         if let batteryReadAt, Date().timeIntervalSince(batteryReadAt) < 10 { return }
         batteryReadAt = Date()
-        battery = await adb.battery(serial: phone.serial)
+        let reading = await adb.battery(serial: phone.serial)
+        if currentPhone?.serial == phone.serial { battery = reading }
     }
 
     // MARK: Apps
 
-    /// The app list is kept per phone model, so the same phone over USB and over Wi-Fi shares it.
-    private func appListKey(_ phone: Device) -> String { phone.model ?? phone.serial }
+    /// Keep different phones of the same model separate.
+    private func appListKey(_ phone: Device) -> String { phone.serial }
 
     /// The loaded app list, if it belongs to the phone that is connected now.
     var appsForCurrentPhone: [PhoneApp]? {
@@ -148,6 +155,10 @@ extension AppState {
             // If the phone won't take it that way, start the mirror again with the app on screen
             // (scrcpy's own way of opening an app).
             if await adb.openApp(app.package, serial: serial) != nil {
+                guard mirroredSerial == serial else { return }
+                guard !recordingActive else {
+                    return show(FriendlyError(title: "Couldn’t open this app.", advice: "Try again after recording to avoid splitting your video."))
+                }
                 restartMirror(startApp: app.package)
             }
         }

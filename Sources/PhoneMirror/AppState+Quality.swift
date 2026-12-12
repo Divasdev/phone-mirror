@@ -11,16 +11,21 @@ extension AppState {
             quality = nil // no phone connected, nothing to measure
             return
         }
+        if qualitySerial != target.serial { quality = nil }
         guard !isCheckingQuality else { return }
-        if let quality, quality.link == linkKind(for: target),
+        if let quality, qualitySerial == target.serial, quality.link == linkKind(for: target),
            Date().timeIntervalSince(quality.measuredAt) < 20 {
             return // still fresh
         }
         isCheckingQuality = true
         let check = Task { await measureQuality(for: target, pingCount: 12) }
-        qualityCheck = (linkKind(for: target), check)
+        qualityCheck = (target.serial, linkKind(for: target), check)
         Task {
-            quality = await check.value
+            let reading = await check.value
+            if currentPhone?.serial == target.serial {
+                qualitySerial = target.serial
+                quality = reading
+            }
             isCheckingQuality = false
             qualityCheck = nil
         }
@@ -28,16 +33,17 @@ extension AppState {
 
     /// A recent measurement (< 60 s old) for this phone, or a quick new one.
     func recentQuality(for target: Device) async -> ConnectionQuality? {
-        if let quality, quality.link == linkKind(for: target),
+        if let quality, qualitySerial == target.serial, quality.link == linkKind(for: target),
            Date().timeIntervalSince(quality.measuredAt) < 60 {
             return quality
         }
         // Opening the menu already started a check: wait for that one instead of pinging
         // the phone a second time (saves about a second before mirroring starts).
-        if let running = qualityCheck, running.link == linkKind(for: target) {
+        if let running = qualityCheck, running.serial == target.serial, running.link == linkKind(for: target) {
             return await running.task.value
         }
         let fresh = await measureQuality(for: target, pingCount: 8)
+        qualitySerial = target.serial
         quality = fresh
         return fresh
     }

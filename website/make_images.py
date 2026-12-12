@@ -18,7 +18,7 @@ from PIL import Image
 
 ASSETS = pathlib.Path(__file__).resolve().parent / "static" / "assets"
 
-SCREENSHOTS = ["phone-files.png", "getting-started.png", "quick-share.png"]
+SCREENSHOTS = ["menu-panel.png", "phone-files.png", "getting-started.png", "quick-share.png"]
 POSTERS = ["video/hero-loop-poster.jpg"]
 ICON_SIZES = [72, 208]
 

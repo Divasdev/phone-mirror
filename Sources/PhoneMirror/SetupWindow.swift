@@ -6,6 +6,9 @@ import SwiftUI
 final class SetupGuide: ObservableObject {
     static let shared = SetupGuide()
 
+    enum Route { case choose, usb, share }
+    @Published var route = Route.choose
+
     enum PhoneStatus: Equatable {
         case looking          // first check not finished yet
         case notFound
@@ -47,6 +50,13 @@ final class SetupGuide: ObservableObject {
     }
 
     func windowOpened() {
+        windowClosed()
+        route = .choose
+    }
+
+    func startUSB() {
+        route = .usb
+        phone = .looking
         describeEngine()
         check()
         timer?.invalidate()
@@ -67,7 +77,11 @@ final class SetupGuide: ObservableObject {
             phone = .notFound
             return
         }
-        Task { phone = PhoneStatus.from(await adb.devices()) }
+        Task {
+            let devices = await adb.devices()
+            guard route == .usb else { return }
+            phone = PhoneStatus.from(devices.filter { $0.connection == .usb })
+        }
     }
 
     /// e.g. "scrcpy 5.0, included in the app"
@@ -94,6 +108,7 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
     func show() {
+        SetupGuide.shared.windowOpened()
         if window == nil {
             let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 560),
                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -107,7 +122,6 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
         }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
-        SetupGuide.shared.windowOpened()
     }
 
     func close() {
@@ -119,92 +133,106 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// Three steps: the engine, the phone's setting, the cable.
 struct SetupView: View {
     @EnvironmentObject private var guide: SetupGuide
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Set up Phone Mirror").font(.title2.bold())
-                Text("Three steps. You only do this once.").foregroundStyle(.secondary)
+            if guide.route != .choose {
+                Button {
+                    guide.windowOpened()
+                } label: { Label("All options", systemImage: "chevron.left") }
+                .buttonStyle(.link)
             }
+            switch guide.route {
+            case .choose: choices
+            case .usb: usb
+            case .share: sharing
+            }
+            Spacer(minLength: 0)
+            Divider()
+            Text("Find Phone Mirror in the menu bar. In Settings, you can turn off anonymous usage counting and the daily update check.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(24)
+        .frame(width: 510, height: 440, alignment: .topLeading)
+    }
 
-            step(1, "The mirroring engine", done: guide.engineFound, problem: !guide.engineFound) {
-                Text(guide.engineLine)
-                if !guide.engineFound {
-                    Text("Open Terminal and run these two lines, then quit and reopen Phone Mirror:")
-                    Text("brew install scrcpy\nbrew install --cask android-platform-tools")
-                        .font(.system(.callout, design: .monospaced))
-                        .textSelection(.enabled)
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Set up Phone Mirror").font(.title.bold())
+            Text("How would you like to connect?").foregroundStyle(.secondary).padding(.bottom, 6)
+            choice("Connect with Wi-Fi", "Scan a QR code on Android 11 or newer.", "qrcode.viewfinder") {
+                SetupWindowController.shared.close()
+                AppState.shared.showPairing()
+            }.disabled(!guide.engineFound)
+            choice("Connect with USB", "Mirror and control your phone with a cable.", "cable.connector") {
+                guide.startUSB()
+            }.disabled(!guide.engineFound)
+            choice("Receive files only", "Use Quick Share without USB debugging.", "arrow.down.circle") {
+                guide.route = .share
+            }
+            if !guide.engineFound {
+                Button("Mirroring tools missing. Download Phone Mirror again…") { AppState.shared.openDownloadPage() }
+                    .buttonStyle(.link)
+            }
+        }
+    }
+
+    private func choice(_ title: String, _ detail: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.system(size: 23)).foregroundStyle(Color.accentColor).frame(width: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline)
+                    Text(detail).foregroundStyle(.secondary)
                 }
-            }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }.padding(10).contentShape(Rectangle())
+        }.buttonStyle(.bordered)
+    }
 
-            step(2, "On your phone: turn on USB debugging", done: guide.phone.debuggingIsOn) {
-                Text("1. Open Settings → About phone and tap “Build number” seven times.")
-                Text("2. Go back to Settings → System → Developer options and turn on “USB debugging”.")
-                Text("Xiaomi, POCO and Redmi: tap “OS version” instead of “Build number”, find Developer options under Additional settings, and also turn on “USB debugging (Security settings)” so the Mac can click and type.")
-                    .foregroundStyle(.secondary)
-            }
-
-            step(3, "Plug in the cable and tap “Allow”", done: guide.phone.isReady) {
-                Text("Connect the phone to this Mac with a USB cable and unlock it. Tick “Always allow from this computer”, then tap Allow.")
-                Text(phoneLine).fontWeight(.medium)
-            }
-
+    private var sharing: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Receive with Quick Share").font(.title.bold())
+            Text("Join the same Wi-Fi on your phone and Mac. Choose how long nearby phones can see this Mac.")
+            ShareControl().environmentObject(AppState.shared)
+            Text("On your phone, select a file and tap Share → Quick Share. Pick this Mac, check the code if shown and click Accept here.")
+            Text("Files go to Downloads. Text and links go to your clipboard.")
+                .foregroundStyle(.secondary)
             HStack {
-                Text("After this, “Go Wireless” in the menu lets you unplug the cable.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 12)
+                Spacer()
+                Button("Done") { SetupWindowController.shared.close() }.keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private var usb: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Connect with USB").font(.title.bold())
+            if guide.phone.isReady {
+                Label("Your phone is connected.", systemImage: "checkmark.circle.fill")
+                    .font(.headline).foregroundStyle(.green)
+                Text("You can use your Mac’s keyboard and pointer in the mirror. To go wireless later, choose Connect → Go Wireless before unplugging.")
                 Button("Mirror Phone") {
                     SetupWindowController.shared.close()
                     AppState.shared.mirror()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!guide.phone.isReady || !guide.engineFound)
+                }.controlSize(.large).keyboardShortcut(.defaultAction)
+            } else if guide.phone == .waitingForAllow {
+                Label("Allow this Mac on your phone", systemImage: "lock.open").font(.headline)
+                Text("Unlock your phone and tap Allow on the USB debugging prompt. Only choose “Always allow” on a Mac you trust.")
+            } else {
+                Text("1. Enable Developer options").font(.headline)
+                Text("Open Settings → About phone and tap Build number seven times. On Xiaomi, POCO or Redmi, tap OS version instead.")
+                Text("2. Turn on USB debugging and plug in").font(.headline)
+                Text("Open Settings → System → Developer options. On Xiaomi, POCO or Redmi, look in Additional settings and also enable USB debugging (Security settings) for clicks and typing.")
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Waiting for your phone. Use a data cable and unlock it.")
+                }.foregroundStyle(.secondary)
             }
-
-            Text("No cable at hand? With Android 11 or newer, do step 2, then click “Pair Without Cable…” in the menu instead of step 3.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-
-            Divider()
-            Text("Only want to send files from the phone to this Mac? Tick “Receive with Quick Share” in the menu. That needs none of these steps: no cable and no USB debugging.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Text("Once a day Phone Mirror sends an anonymous count, so I know how many people use it: the app and macOS version, nothing about you, your phone or your files. It also looks at phonemirror.in for a new version. Both can be switched off in the menu.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .padding(22)
-        .frame(width: 540)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var phoneLine: String {
-        switch guide.phone {
-        case .looking:         return "Looking for your phone…"
-        case .notFound:        return "Waiting for your phone… (some cables only charge: try another one if nothing happens)"
-        case .waitingForAllow: return "Almost there: tap “Allow” on your phone."
-        case .ready(let link): return "Your phone is connected (\(link))."
-        }
-    }
-
-    /// One numbered step with a tick when it's done.
-    private func step<Content: View>(_ number: Int, _ title: String, done: Bool, problem: Bool = false,
-                                     @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: done ? "checkmark.circle.fill"
-                                   : (problem ? "exclamationmark.triangle.fill" : "\(number).circle"))
-                .font(.title2)
-                .foregroundStyle(done ? Color.green : (problem ? Color.orange : Color.secondary))
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.headline)
-                content()
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
+            Text(guide.engineLine).font(.caption).foregroundStyle(.secondary)
+        }.fixedSize(horizontal: false, vertical: true)
     }
 }
