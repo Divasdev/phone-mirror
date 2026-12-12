@@ -45,7 +45,7 @@ SUMMARY = ("Phone Mirror is a Mac menu bar app for Android screen mirroring. It 
            "Mac's keyboard and pointer. It also receives files from the phone with Quick Share, like AirDrop. "
            "It is built on scrcpy, so it works like scrcpy for Mac without the Terminal.")
 FEATURES = [
-    "Menu bar panel with quick actions and separate Settings for mirroring, privacy and updates",
+    "Liquid Glass panel on macOS 26 and later with quick audio, window pinning and five quality presets",
     "Guided setup for USB, Wi-Fi or receiving files only",
     "Timed Quick Share visibility for ten minutes, an hour or until quit",
     "Mirror an Android phone's screen in a window on the Mac, over a USB cable or Wi-Fi",

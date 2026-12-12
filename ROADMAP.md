@@ -1,5 +1,11 @@
 # Phone Mirror agent guide
 
+## 1.6.1 · build 16
+
+- Keep the Control Center layout in MenuContent.swift and its materials in ControlGlass.swift. Use native Liquid Glass on macOS 26+, with the material fallback on 14 and 15. Respect Reduce Motion, Reduce Transparency and Increase Contrast.
+- The connection tile changes its label with the active link. Audio and pin share the Settings preferences and recording lock. Keep all five presets available and let long notices scroll.
+- For release screenshots, use the dark menu.png from the pictureOfMenuAndSettings test as website/static/assets/menu-panel.png and regenerate its WebP copy.
+
 ## 1.6 · build 15
 
 - Keep the menu bar panel small. Lead with the active phone, battery and connection, then Mirror or Stop, Files, Screenshot, Record, apps, Pocket mode, quality, Quick Share and Connect. Keep wireless, mobile data, heat and recording warnings visible. Refresh status only while the panel is open.

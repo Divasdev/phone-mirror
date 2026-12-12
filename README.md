@@ -18,12 +18,15 @@ It uses only Apple frameworks: no third-party packages. It goes online for two s
 which you can switch off in Settings: an anonymous usage count once a day (see "Usage count" below) and a daily look
 at phonemirror.in for a newer version (see "Updating").
 
-## New in 1.6
+## New in 1.6.1
+
+The panel uses Liquid Glass on macOS 26 and later and a frosted finish on macOS 14 and 15. It follows the Mac’s appearance and accessibility preferences.
+Click the speaker to toggle audio or the pin to keep the mirror on top. The pin restarts a running mirror.
 
 <img src="website/static/assets/menu-panel.png" width="348" alt="Phone Mirror panel with a connected Pixel 8"> <img src="website/static/assets/getting-started.png" width="390" alt="Wi-Fi, USB and Quick Share setup choices">
 
 Click the phone in the menu bar to mirror, open **Files**, take a **Screenshot**, **Record**, or open **Apps**.
-**Connect** holds pairing, wireless and hotspot controls, connection details and Getting Started.
+The top-left tile (**Connect**, **USB**, **Wi-Fi** or **Hotspot**) holds pairing, wireless and hotspot controls, connection details and Getting Started.
 **Settings** holds mirroring options, privacy, updates, diagnostics and help. See [the agent guide](ROADMAP.md) for release checks and future ideas.
 
 - Change **Quality** without changing your audio preference. **Apply Now** restarts a running mirror on the same phone. You can also wait for your next session.
@@ -145,7 +148,7 @@ everything after that is encrypted (AES-256-CBC) and signed (HMAC-SHA256). The c
 (https://github.com/grishka/NearDrop, public domain), which this was written from.
 
 ## Pair without a cable (Android 11+)
-Menu bar icon → **Connect → Pair Without Cable…** opens a window with a QR code. On the phone:
+Menu bar icon → **connection tile → Pair Without Cable…** opens a window with a QR code. On the phone:
 Settings → Developer options → turn on **Wireless debugging** (tap Allow) → **Pair device with QR code**, and
 point the camera at the Mac's screen. A few seconds later the phone is connected, with no cable at all.
 
@@ -337,7 +340,7 @@ The app never downloads or installs anything by itself. Since 1.5 it **tells** p
   middle of a mirror (it waits until the mirror ends) or over another of the app's windows. **Later** keeps it
   quiet for 3 days, for that version only. A version marked `"important": true` (a security fix) gets a firmer
   orange note and **Remind Me Tomorrow** instead.
-- Until the update is installed, the menu bar icon carries a small arrow and the menu starts with
+- Until the update is installed, the menu bar icon carries a small arrow and the panel shows
   "Update to Phone Mirror …". **Settings → Check for Updates…** looks right away (and opens the download page if the
   site can't be reached). **Tell me about new versions** in Settings switches the daily look off.
 - Copies older than 1.5 have no check: their **Check for Updates…** opens the download page, which shows
@@ -362,6 +365,7 @@ defaults delete in.phonemirror.app
 | File | What it does |
 |---|---|
 | `Sources/PhoneMirror/PhoneMirrorApp.swift` | Menu bar icon and panel visibility |
+| `Sources/PhoneMirror/ControlGlass.swift` | Native glass surfaces, accessibility and fallback materials |
 | `Sources/PhoneMirror/MenuContent.swift` | Panel actions, connection controls, Quick Share and quality |
 | `Sources/PhoneMirror/PreferencesWindow.swift` | Settings and diagnostics |
 | `Sources/PhoneMirror/AppState.swift` | Status, saved settings, Mirror action, Auto preset, encoder fallback |
@@ -427,7 +431,7 @@ defaults delete in.phonemirror.app
 - If it turns itself off, toggle it again after a reboot.
 
 **Lag or stutter**
-- Look under **Connect**. "Poor" or a 5 GHz tip means the network is the problem.
+- Click the connection tile. "Poor" or a 5 GHz tip means the network is the problem.
 - Use the cable, or Hotspot Mode on 5 GHz, or a 5 GHz router network (see "Getting the lowest lag").
 - Keep the **Auto** or **Low latency** preset. Turn Audio off.
 - Turn on **Show FPS** to compare settings: steady ~60 fps with few "skipped" frames is smooth.

@@ -352,7 +352,7 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     let suite = "panel-snapshot-\(UUID())"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
-    let state = AppState(defaults: defaults)
+    let state = AppState(defaults: defaults, shareOptions: { nil })
     func capture<V: View>(_ view: V, _ name: String, settings: Bool = false) async throws {
         let host = NSHostingView(rootView: view.environmentObject(state))
         let window = NSWindow(contentRect: .zero, styleMask: settings ? [.titled, .closable] : [.borderless],
@@ -362,22 +362,43 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
         window.appearance = pictureAppearance
         window.contentView = host
         window.setContentSize(settings ? NSSize(width: 480, height: 570) : host.fittingSize)
+        if !settings {
+            #expect(host.fittingSize.width <= 360)
+            #expect(host.fittingSize.height < 710)
+        }
         window.orderBack(nil)
         try await Task.sleep(for: .milliseconds(300))
         host.layoutSubtreeIfNeeded()
         try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
         window.close()
     }
-    try await capture(MenuContent(), "menu-idle.png")
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let icon = try #require(NSImage(contentsOf: root.appendingPathComponent("website/static/assets/icon.png")))
+    let panel = MenuContent(appIcon: icon)
+    try await capture(panel, "menu-idle.png")
     state.devices = [Device(serial: "192.168.1.2:5555", state: "device", model: "Pixel 8", connection: .wifi)]
     state.battery = PhoneBattery(percent: 78, charging: false)
     state.quality = ConnectionQuality(link: .router, ping: .init(times: [7, 8, 9], sent: 3))
-    try await capture(MenuContent(), "menu.png")
+    try await capture(panel, "menu.png")
+    state.audio = true
+    state.alwaysOnTop = true
+    state.preset = .smooth
+    state.setVisibility(.session)
+    state.quickShareStatus = .on(name: "Studio Mac")
+    try await capture(panel, "menu-active.png")
+    state.setVisibility(.off)
     state.recordingWanted = true
     state.recordingFile = URL(fileURLWithPath: "/Movies/Phone Recording.mp4")
     state.isMirroring = true
     state.mirroringLabel = "Low latency"
-    try await capture(MenuContent(), "menu-record.png")
+    try await capture(panel, "menu-record.png")
+    state.lastCapture = URL(fileURLWithPath: "/Desktop/Phone Screenshot.png")
+    state.setVisibility(.session)
+    state.quickShareStatus = .on(name: "Studio Mac")
+    state.battery = PhoneBattery(percent: 10, charging: false, temperature: 44)
+    state.availableUpdate = try releaseFeed()
+    try await capture(panel, "menu-busy.png")
+    state.setVisibility(.off)
     state.recordingWanted = false
     state.recordingFile = nil
     state.isMirroring = false

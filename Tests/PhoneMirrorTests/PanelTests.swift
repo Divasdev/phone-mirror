@@ -96,3 +96,10 @@ func releaseFeed() throws -> NewVersion {
     let current = UpdateCheck(defaults: defaults, installedBuild: release.build, fetch: { _ in data })
     #expect(await current.check(force: true) == .upToDate)
 }
+
+@Test func controlPanelOffersEveryQualityPresetExactlyOnce() {
+    let choices = QualityPreset.panelOrder
+    #expect(Set(choices) == Set(QualityPreset.allCases))
+    #expect(choices.count == QualityPreset.allCases.count)
+    #expect(Set(choices.map(\.shortTitle)).count == choices.count)
+}

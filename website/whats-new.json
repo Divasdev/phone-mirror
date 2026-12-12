@@ -1,12 +1,11 @@
 {
-  "version": "1.6",
+  "version": "1.6.1",
   "important": false,
-  "headline": "A new menu bar panel and three ways to get started.",
+  "headline": "A new Control Center look for Phone Mirror.",
   "news": [
-    "Mirror, browse files, take a screenshot or record from one compact panel.",
-    "Choose Wi-Fi, USB or Quick Share when you open Getting Started.",
-    "Make your Mac visible in Quick Share for 10 minutes, an hour, until quit or always.",
-    "Find preferences in Settings. Changing quality keeps your audio choice.",
-    "Phone Files follows the mirrored phone. Recording locks controls that could split your video."
+    "The menu bar panel uses Liquid Glass on macOS 26 and later, with a frosted design on macOS 14 and 15.",
+    "Start mirroring from the large Mirror Phone tile. Open Files, Screenshot, Record or Apps with a click.",
+    "Use the speaker and pin buttons to change audio and Always on Top without opening Settings.",
+    "Choose from five quality presets in one row. The panel follows your Mac’s light or dark appearance."
   ]
 }
