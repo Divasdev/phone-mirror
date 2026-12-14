@@ -53,7 +53,7 @@ struct AppsMenu: View {
 
     var body: some View {
         if state.isLoadingApps {
-            Text("⏳ Reading the phone’s apps…")
+            Text("Loading apps…")
         } else if let apps = state.appsForCurrentPhone {
             let installed = apps.filter { !$0.builtIn }
             let builtIn = apps.filter(\.builtIn)
@@ -62,7 +62,7 @@ struct AppsMenu: View {
             }
             if !builtIn.isEmpty {
                 if !installed.isEmpty { Divider() }
-                Menu("Came with the phone") {
+                Menu("System Apps") {
                     ForEach(builtIn) { app in
                         Button(app.name) { state.openApp(app) }
                     }
@@ -70,12 +70,12 @@ struct AppsMenu: View {
             }
             Divider()
             Text(state.isMirroring ? "The app opens in the mirror." : "The mirror starts with the app on screen.")
-            Button("Read the List Again") { state.loadApps() }
+            Button("Refresh Apps") { state.loadApps() }
         } else if state.currentPhone == nil {
             Text("Connect your phone first.")
         } else {
-            Button("Load the Phone’s Apps") { state.loadApps() }
-            Text("Takes a few seconds; the list stays until you quit.")
+            Button("Load Phone Apps") { state.loadApps() }
+            Text("The list loads once and stays until you quit.")
         }
     }
 }

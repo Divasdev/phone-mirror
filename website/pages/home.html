@@ -94,7 +94,7 @@ italic: yes
         <div class="art">
           <picture>
             <source srcset="/assets/quick-share.webp" type="image/webp">
-            <img class="shot card-shot" src="/assets/quick-share.png" width="880" height="396" loading="lazy" decoding="async"
+            <img class="shot card-shot" src="/assets/quick-share.png" width="868" height="472" loading="lazy" decoding="async"
                  alt="A small Quick Share card on the Mac: “Pixel 8” wants to send you 3 files, with a code to compare and the buttons Decline and Accept.">
           </picture>
         </div>
@@ -106,11 +106,11 @@ italic: yes
         <div class="art">
           <picture>
             <source srcset="/assets/menu-panel.webp" type="image/webp">
-            <img class="shot panel-shot" src="/assets/menu-panel.png" width="704" height="1140" loading="lazy" decoding="async"
+            <img class="shot panel-shot" src="/assets/menu-panel.png" width="684" height="898" loading="lazy" decoding="async"
                  alt="Phone Mirror panel with a connected Pixel 8, Mirror Phone, four actions, Pocket mode, Quality, Quick Share and Settings.">
           </picture>
         </div>
-        <p>Switch audio with the speaker, pin the mirror above other windows, or pick one of five quality presets. <a class="textlink" href="/download/#new">See what’s new</a></p>
+        <p>Turn on Phone audio, keep the mirror above other windows or choose from five video quality presets. <a class="textlink" href="/download/#new">See what’s new</a></p>
       </div>
 
       <div class="tile card span2">
@@ -126,13 +126,13 @@ italic: yes
       <div class="tile card span6 side">
         <div>
           <h3>Files, both ways</h3>
-          <p>Files opens the phone you’re mirroring, even if another is plugged in. Drag a file from Finder to send it to the phone. Drag one out to keep it on the Mac. Folders too.</p>
+          <p>Open Files and choose a folder in the sidebar. Files follows the phone you’re mirroring, even if another is plugged in. Drag a file from Finder to send it to the phone. Drag one out to keep it on the Mac. Folders too.</p>
           <p>Nothing is ever replaced or deleted. A taken name becomes “photo (2).jpg”.</p>
         </div>
         <div class="art">
           <picture>
             <source srcset="/assets/phone-files.webp" type="image/webp">
-            <img class="shot" src="/assets/phone-files.png" width="1320" height="904" loading="lazy" decoding="async"
+            <img class="shot" src="/assets/phone-files.png" width="1640" height="1044" loading="lazy" decoding="async"
                  alt="The Phone Files window listing a phone's Download folder with photos, a video, a PDF and two folders.">
           </picture>
         </div>
@@ -209,7 +209,7 @@ italic: yes
     <p class="sub">Nothing gets installed on the phone. The app walks you through it the first time.</p>
     <div class="strip glass">
       <div><div class="n">01</div><h3>Download the app</h3><p>Drag Phone Mirror into Applications. Everything it needs is inside.</p></div>
-      <div><div class="n">02</div><h3>Choose a connection</h3><p>Pick Wi-Fi or USB in Getting Started. Just sending files? Choose Receive files only.</p></div>
+      <div><div class="n">02</div><h3>Choose a connection</h3><p>Pick Wi-Fi or USB in Getting Started. Just sending files? Choose Receive with Quick Share.</p></div>
       <div><div class="n">03</div><h3>Click Mirror Phone</h3><p>Scan the pairing code on Android 11 or newer, or approve USB debugging over a cable.</p></div>
     </div>
     <p style="margin-top: 26px"><a class="textlink" href="/setup/">The full guide, with steps for your phone's brand</a></p>
@@ -263,7 +263,7 @@ italic: yes
       <details><summary>How does Quick Share to the Mac work?</summary><p>Quick Share is the sharing that is already built into Android. Choose a visibility duration for <b>Quick Share</b> in Phone Mirror's menu and your Mac shows up in the phone's Quick Share list while both are on the same Wi-Fi. Every share waits for you to click Accept on the Mac. It goes one way, from the phone to the Mac; to put files on the phone, use Phone Files. The <a href="/setup/#quick-share">setup guide</a> has the steps.</p></details>
       <details><summary>Can I send files from Android to a Mac like AirDrop?</summary><p>Yes. Phone Mirror doesn't use AirDrop, but it works like AirDrop: turn on <b>Quick Share</b> and your Mac shows up in the phone's Quick Share list. There is no cable and nothing to install on the phone. Both have to be on the same Wi-Fi. Click Accept on the Mac and the file is in your Downloads folder.</p></details>
       <details><summary>Which phones work?</summary><p>Android phones with Android 5 or newer; sound needs Android 11 or newer. I built and tested it with a POCO X4 Pro on Android 13. Xiaomi, POCO and Redmi phones need one extra switch, and the <a href="/setup/">setup guide</a> shows where it is.</p></details>
-      <details><summary>Does it work without a cable?</summary><p>Yes. On Android 11 or newer, click <b>Connect → Pair Without Cable</b> in the menu and scan the QR code from the phone's Wireless debugging screen: no cable at all. On older phones, plug the cable in once, click Go Wireless, then unplug; after the phone restarts you plug in once more. Either way, phone and Mac have to be on the same Wi-Fi, or the Mac can join the phone's hotspot.</p></details>
+      <details><summary>Does it work without a cable?</summary><p>Yes. On Android 11 or newer, click <b>Connect Phone → Pair over Wi-Fi</b> in the menu and scan the QR code from the phone's Wireless debugging screen: no cable at all. On older phones, plug the cable in once, click Go Wireless, then unplug; after the phone restarts you plug in once more. Either way, phone and Mac have to be on the same Wi-Fi, or the Mac can join the phone's hotspot.</p></details>
       <details><summary>Will there be lag?</summary><p>With a cable it feels close to using the phone. Over Wi-Fi it depends on your network: a 5 GHz network or Hotspot Mode is smooth, a busy 2.4 GHz router can stutter. The menu shows you the frame rate and the connection quality.</p></details>
       <details><summary>What does “Apple could not verify ‘scrcpy’ (or ‘adb’) is free of malware” mean?</summary><p>scrcpy and adb are the open-source programs that mirror an Android phone and carry data to it. Phone Mirror uses both, and many Android tools do. macOS shows this message for any program Apple hasn't checked; it doesn't mean the program is harmful. To allow it, open System Settings → Privacy &amp; Security, scroll to Security and click <b>Open Anyway</b> next to its name. You do it once, and you never need to switch off your Mac's protection. <a href="/download/#helpers">More on the download page</a>.</p></details>
       <details><summary>Why does my Mac warn me when I open it?</summary><p>Apple checks apps for developers who pay for its yearly programme, and I haven't. So macOS asks you to confirm before it runs. The <a href="/download/#install">download page</a> shows the four steps, and the <a href="/security/#warning">security page</a> explains how to check the download yourself.</p></details>
@@ -273,7 +273,7 @@ italic: yes
       <details><summary>Why is a screen black in the mirror?</summary><p>Android hides some screens from every kind of screen capture: app locks, password fields and payment screens in banking apps. Phone Mirror gets a black picture for those and cannot change that. The mouse and keyboard still reach the phone, so you can often type the PIN on the Mac without seeing it; otherwise do that one step on the phone.</p></details>
       <details><summary>Why does Return start a new line instead of sending my message?</summary><p>The phone treats the Mac's Return key like the Return key of any keyboard, and most chat apps then start a new line. Many have a setting for it. In WhatsApp it is Settings → Chats → “Enter is send”; in Telegram it is Settings → Chat Settings → “Send with Enter”.</p></details>
       <details><summary>Why does the picture go soft for a moment when I swipe?</summary><p>The phone squeezes its screen into video before sending it. When everything moves at once, as in a swipe between home screens, it has to drop detail for an instant, and the picture sharpens again as soon as it settles.</p></details>
-      <details><summary>How do I get a newer version?</summary><p>From version 1.5 on, Phone Mirror tells you when a new version is out, and <b>Settings → Check for Updates…</b> looks right away. It never installs anything by itself: download the new version from the <a href="/download/#update">download page</a> and drag it into Applications, choosing Replace. Your settings stay.</p></details>
+      <details><summary>How do I get a newer version?</summary><p>From version 1.5 on, Phone Mirror tells you when a new version is out, and <b>Settings → General → Check for Updates…</b> looks right away. It never installs anything by itself: download the new version from the <a href="/download/#update">download page</a> and drag it into Applications, choosing Replace. Your settings stay.</p></details>
       <details><summary>Something isn't working. Who do I ask?</summary><p>Write to <a href="mailto:contactphonemirror@gmail.com">contactphonemirror@gmail.com</a>. Say which phone you have and what the first line of the menu says. The <a href="/setup/#fixes">quick fixes</a> cover the usual problems.</p></details>
     </div>
   </div>

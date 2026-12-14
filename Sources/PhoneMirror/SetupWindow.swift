@@ -139,10 +139,9 @@ struct SetupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if guide.route != .choose {
-                Button {
-                    guide.windowOpened()
-                } label: { Label("All options", systemImage: "chevron.left") }
-                .buttonStyle(.link)
+                Button { guide.windowOpened() } label: {
+                    Label("Connection options", systemImage: "chevron.left")
+                }.buttonStyle(.link)
             }
             switch guide.route {
             case .choose: choices
@@ -151,27 +150,39 @@ struct SetupView: View {
             }
             Spacer(minLength: 0)
             Divider()
-            Text("Find Phone Mirror in the menu bar. In Settings, you can turn off anonymous usage counting and the daily update check.")
+            Label("Open Phone Mirror from the menu bar. You can turn off anonymous usage counts and daily update checks in Settings.",
+                  systemImage: "menubar.arrow.up.rectangle")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(24)
-        .frame(width: 510, height: 440, alignment: .topLeading)
+        .padding(26)
+        .frame(width: 514, height: 472, alignment: .topLeading)
+        .mirrorBackground()
     }
 
     private var choices: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Set up Phone Mirror").font(.title.bold())
-            Text("How would you like to connect?").foregroundStyle(.secondary).padding(.bottom, 6)
-            choice("Connect with Wi-Fi", "Scan a QR code on Android 11 or newer.", "qrcode.viewfinder") {
-                SetupWindowController.shared.close()
-                AppState.shared.showPairing()
-            }.disabled(!guide.engineFound)
-            choice("Connect with USB", "Mirror and control your phone with a cable.", "cable.connector") {
-                guide.startUSB()
-            }.disabled(!guide.engineFound)
-            choice("Receive files only", "Use Quick Share without USB debugging.", "arrow.down.circle") {
-                guide.route = .share
-            }
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 16) {
+                PhonePortrait(height: 62)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Connect your phone").font(.title.bold())
+                    Text("Control your Android phone from this Mac or just receive files.")
+                        .foregroundStyle(.secondary)
+                }
+            }.padding(.horizontal, 5)
+            VStack(spacing: 0) {
+                choice("Pair over Wi-Fi", "Scan a QR code on Android 11 or later.", "qrcode.viewfinder") {
+                    SetupWindowController.shared.close()
+                    AppState.shared.showPairing()
+                }.disabled(!guide.engineFound)
+                Divider().padding(.leading, 58)
+                choice("Use a USB cable", "Mirror with a wired connection.", "cable.connector") {
+                    guide.startUSB()
+                }.disabled(!guide.engineFound)
+                Divider().padding(.leading, 58)
+                choice("Receive with Quick Share", "Transfer files without USB debugging.", "arrow.down.circle") {
+                    guide.route = .share
+                }
+            }.mirrorGroup()
             if !guide.engineFound {
                 Button("Mirroring tools missing. Download Phone Mirror again…") { AppState.shared.openDownloadPage() }
                     .buttonStyle(.link)
@@ -182,25 +193,24 @@ struct SetupView: View {
     private func choice(_ title: String, _ detail: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 23)).foregroundStyle(Color.accentColor).frame(width: 32)
+                Image(systemName: icon).font(.system(size: 21, weight: .medium)).foregroundStyle(.blue).frame(width: 28)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline)
+                    Text(title).font(.system(size: 14, weight: .semibold))
                     Text(detail).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-            }.padding(10).contentShape(Rectangle())
-        }.buttonStyle(.bordered)
+                Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(.secondary)
+            }.padding(.horizontal, 16).frame(height: 69).contentShape(Rectangle())
+        }.buttonStyle(ControlPress())
     }
 
     private var sharing: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 15) {
             Text("Receive with Quick Share").font(.title.bold())
-            Text("Join the same Wi-Fi on your phone and Mac. Choose how long nearby phones can see this Mac.")
-            ShareControl().environmentObject(AppState.shared)
-            Text("On your phone, select a file and tap Share → Quick Share. Pick this Mac, check the code if shown and click Accept here.")
-            Text("Files go to Downloads. Text and links go to your clipboard.")
-                .foregroundStyle(.secondary)
+            GuideStep(1, "Join the same Wi-Fi on both devices. Choose how long this Mac stays visible.")
+            ShareControl().environmentObject(AppState.shared).padding(14).mirrorGroup()
+            GuideStep(2, "On your phone, select a file, tap Share → Quick Share and choose this Mac.")
+            GuideStep(3, "Check the code if shown, then click Accept. Files go to Downloads. Text and links go to the clipboard.")
             HStack {
                 Spacer()
                 Button("Done") { SetupWindowController.shared.close() }.keyboardShortcut(.defaultAction)
@@ -209,28 +219,37 @@ struct SetupView: View {
     }
 
     private var usb: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Text("Connect with USB").font(.title.bold())
             if guide.phone.isReady {
-                Label("Your phone is connected.", systemImage: "checkmark.circle.fill")
-                    .font(.headline).foregroundStyle(.green)
-                Text("You can use your Mac’s keyboard and pointer in the mirror. To go wireless later, choose Connect → Go Wireless before unplugging.")
+                HStack(spacing: 16) {
+                    PhonePortrait(height: 64)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Phone connected", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green)
+                        Text("Use your Mac’s keyboard and pointer to control the phone. To switch to Wi-Fi, click the phone name in the menu bar panel and choose Go Wireless before unplugging.")
+                    }
+                }.padding(18).mirrorGroup()
                 Button("Mirror Phone") {
                     SetupWindowController.shared.close()
                     AppState.shared.mirror()
-                }.controlSize(.large).keyboardShortcut(.defaultAction)
+                }.buttonStyle(MirrorButtonStyle()).keyboardShortcut(.defaultAction)
             } else if guide.phone == .waitingForAllow {
-                Label("Allow this Mac on your phone", systemImage: "lock.open").font(.headline)
-                Text("Unlock your phone and tap Allow on the USB debugging prompt. Only choose “Always allow” on a Mac you trust.")
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Allow this Mac on your phone", systemImage: "lock.open").font(.headline)
+                    Text("Unlock your phone and tap Allow on the USB debugging prompt. Only choose “Always allow” on a Mac you trust.")
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(18).mirrorGroup()
             } else {
-                Text("1. Enable Developer options").font(.headline)
-                Text("Open Settings → About phone and tap Build number seven times. On Xiaomi, POCO or Redmi, tap OS version instead.")
-                Text("2. Turn on USB debugging and plug in").font(.headline)
-                Text("Open Settings → System → Developer options. On Xiaomi, POCO or Redmi, look in Additional settings and also enable USB debugging (Security settings) for clicks and typing.")
+                VStack(alignment: .leading, spacing: 12) {
+                    GuideStep(1, "Open Settings → About phone and tap Build number seven times to reveal Developer options.")
+                    GuideStep(2, "Open System → Developer options and turn on USB debugging.")
+                    GuideStep(3, "Use a USB data cable to connect your phone to this Mac. Unlock the phone.")
+                }.padding(16).mirrorGroup()
+                Text("On Xiaomi, POCO or Redmi, tap OS version instead. Open Developer options under Additional settings and enable USB debugging (Security settings) for clicks and typing.")
+                    .font(.callout).foregroundStyle(.secondary)
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("Waiting for your phone. Use a data cable and unlock it.")
-                }.foregroundStyle(.secondary)
+                    Text("Waiting for your phone…").font(.headline)
+                }
             }
             Text(guide.engineLine).font(.caption).foregroundStyle(.secondary)
         }.fixedSize(horizontal: false, vertical: true)

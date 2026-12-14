@@ -122,7 +122,7 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     _ = NSApplication.shared
     let browser = browser(for: phone)
     let host = NSHostingView(rootView: FilesView().environmentObject(browser))
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 420),
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 490),
                           styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
     window.title = "Phone Files"
     window.isReleasedWhenClosed = false // ARC owns it; AppKit must not free it a second time
@@ -203,12 +203,14 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     _ = NSApplication.shared
     let states: [(String, WirelessPairing.Step)] = [
         ("pairing-waiting.png", .looking),
+        ("pairing-code.png", .looking),
         ("pairing-connected.png", .connected("POCO X4 Pro")),
         ("pairing-not-found.png", .pairedNotConnected),
         ("pairing-failed.png", .failed("The phone didn’t accept the pairing. On the phone, go back and tap “Pair device with QR code” again, then click Try Again here.")),
     ]
     for (name, step) in states {
         let pairing = WirelessPairing(adb: { nil }, step: step)
+        pairing.codeMode = name == "pairing-code.png"
         let host = NSHostingView(rootView: PairingView().environmentObject(pairing))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 600),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -329,6 +331,12 @@ private var pictureAppearance: NSAppearance? {
 @MainActor
 private func savePicture(of window: NSWindow, to file: URL) throws {
     let frame = try #require(window.contentView?.superview)
+    // Offscreen windows can defer creating the backing layer, especially in parallel runs.
+    if frame.layer == nil {
+        frame.wantsLayer = true
+        frame.layoutSubtreeIfNeeded()
+        frame.displayIfNeeded()
+    }
     let layer = try #require(frame.layer)
     let size = frame.bounds.size
     let context = try #require(CGContext(data: nil, width: Int(size.width * 2), height: Int(size.height * 2),
@@ -361,10 +369,10 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
         window.isReleasedWhenClosed = false
         window.appearance = pictureAppearance
         window.contentView = host
-        window.setContentSize(settings ? NSSize(width: 480, height: 570) : host.fittingSize)
+        window.setContentSize(settings ? NSSize(width: 500, height: 494) : host.fittingSize)
         if !settings {
             #expect(host.fittingSize.width <= 360)
-            #expect(host.fittingSize.height < 710)
+            #expect(host.fittingSize.height < 560)
         }
         window.orderBack(nil)
         try await Task.sleep(for: .milliseconds(300))
@@ -372,10 +380,13 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
         try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
         window.close()
     }
-    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    let icon = try #require(NSImage(contentsOf: root.appendingPathComponent("website/static/assets/icon.png")))
-    let panel = MenuContent(appIcon: icon)
+    let panel = MenuContent()
     try await capture(panel, "menu-idle.png")
+    state.devices = [Device(serial: "test", state: "unauthorized", model: nil, connection: .usb)]
+    try await capture(panel, "menu-allow.png")
+    state.devices = [Device(serial: "test", state: "device", model: "Samsung Galaxy S24 Ultra with a long custom name", connection: .usb)]
+    state.battery = PhoneBattery(percent: 100, charging: true)
+    try await capture(panel, "menu-usb.png")
     state.devices = [Device(serial: "192.168.1.2:5555", state: "device", model: "Pixel 8", connection: .wifi)]
     state.battery = PhoneBattery(percent: 78, charging: false)
     state.quality = ConnectionQuality(link: .router, ping: .init(times: [7, 8, 9], sent: 3))
@@ -390,7 +401,7 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.recordingWanted = true
     state.recordingFile = URL(fileURLWithPath: "/Movies/Phone Recording.mp4")
     state.isMirroring = true
-    state.mirroringLabel = "Low latency"
+    state.mirroringLabel = state.preset.title
     try await capture(panel, "menu-record.png")
     state.lastCapture = URL(fileURLWithPath: "/Desktop/Phone Screenshot.png")
     state.setVisibility(.session)
@@ -403,4 +414,6 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.recordingFile = nil
     state.isMirroring = false
     try await capture(PreferencesView(), "settings.png", settings: true)
+    try await capture(PreferencesView(page: .general), "settings-general.png", settings: true)
+    try await capture(PreferencesView(page: .help), "settings-help.png", settings: true)
 }

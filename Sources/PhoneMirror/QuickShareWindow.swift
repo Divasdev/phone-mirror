@@ -142,33 +142,34 @@ struct ShareCardView: View {
     @ObservedObject var card: ShareCard
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: card.symbol)
-                .font(.system(size: 28))
-                .foregroundStyle(tint)
-                .frame(width: 36)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(card.title).font(.headline)
-                Text(card.detail)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(4)
-                    .truncationMode(.middle)
-
-                if card.phase == .asking {
-                    Text("Code \(card.share.code). If your phone shows a code, it should be the same one.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: card.symbol).font(.system(size: 23, weight: .medium))
+                    .foregroundStyle(tint).frame(width: 44, height: 44)
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(card.title).font(.system(size: 15, weight: .semibold))
+                    Text(card.detail).foregroundStyle(.secondary).lineLimit(4).truncationMode(.middle)
                 }
-                if card.phase == .receiving {
-                    ProgressView(value: card.fraction)
-                    Text(card.progressLine).font(.callout).foregroundStyle(.secondary)
-                }
-                buttons.padding(.top, 4)
             }
-            .fixedSize(horizontal: false, vertical: true)
+            if card.phase == .asking {
+                HStack(spacing: 14) {
+                    Text(card.share.code).font(.system(size: 21, weight: .semibold, design: .monospaced))
+                        .tracking(2).fixedSize().accessibilityLabel("Code \(card.share.code)")
+                    Text("If your phone displays a code, check that it matches before accepting.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }.padding(13).mirrorGroup(radius: 12)
+            }
+            if card.phase == .receiving {
+                ProgressView(value: card.fraction)
+                Text(card.progressLine).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            buttons
         }
-        .padding(18)
-        .frame(width: 440, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(20)
+        .frame(width: 434, alignment: .leading)
+        .mirrorBackground()
     }
 
     @ViewBuilder private var buttons: some View {
@@ -179,7 +180,7 @@ struct ShareCardView: View {
                 Button("Decline") { card.onAnswer(false) }
                 // Deliberately not the default button: a stray press of Return must never
                 // accept a file.
-                Button("Accept") { card.onAnswer(true) }
+                Button("Accept") { card.onAnswer(true) }.buttonStyle(.borderedProminent)
             case .receiving:
                 Button("Stop") { card.onStop() }
             case .done:

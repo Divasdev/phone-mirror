@@ -1,10 +1,10 @@
 # Phone Mirror agent guide
 
-## 1.6.1 · build 16
+## 1.6.2 · build 17
 
-- Keep the Control Center layout in MenuContent.swift and its materials in ControlGlass.swift. Use native Liquid Glass on macOS 26+, with the material fallback on 14 and 15. Respect Reduce Motion, Reduce Transparency and Increase Contrast.
-- The connection tile changes its label with the active link. Audio and pin share the Settings preferences and recording lock. Keep all five presets available and let long notices scroll.
-- For release screenshots, use the dark menu.png from the pictureOfMenuAndSettings test as website/static/assets/menu-panel.png and regenerate its WebP copy.
+- Offer Connect Phone, Reconnect and Mirror, and Quick Share while disconnected. The connected phone name opens the connection menu. Keep the main action above the four shortcuts, labeled switches and inline choices.
+- Keep urgent notices in the panel and put secondary information under Session details when space is limited.
+- Use the dark menu screenshot and the light setup, Files and Quick Share screenshots from the picture tests on the website.
 
 ## 1.6 · build 15
 

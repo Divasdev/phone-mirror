@@ -1,12 +1,12 @@
 {
-  "version": "1.6.1",
-  "build": 16,
+  "version": "1.6.2",
+  "build": 17,
   "important": false,
-  "headline": "A new Control Center look for Phone Mirror.",
+  "headline": "A simpler way to connect, mirror and move files.",
   "news": [
-    "The menu bar panel uses Liquid Glass on macOS 26 and later, with a frosted design on macOS 14 and 15.",
-    "Start mirroring from the large Mirror Phone tile. Open Files, Screenshot, Record or Apps with a click.",
-    "Use the speaker and pin buttons to change audio and Always on Top without opening Settings.",
-    "Choose from five quality presets in one row. The panel follows your Mac’s light or dark appearance."
+    "The menu bar panel shows your phone, battery and connection above one Mirror Phone button.",
+    "Choose video quality and Quick Share visibility in the panel. Phone audio, Pocket mode and Always on top have labeled switches.",
+    "Setup walks you through USB or Wi-Fi pairing. Settings now groups mirroring, general options and help in separate tabs.",
+    "Jump to common folders in the Files sidebar and check the larger verification code when a Quick Share request arrives."
   ]
 }

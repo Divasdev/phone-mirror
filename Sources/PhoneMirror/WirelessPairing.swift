@@ -340,42 +340,62 @@ struct PairingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Pair without a cable").font(.title2.bold())
-                Text("For Android 11 or newer. The phone and this Mac must be on the same Wi-Fi.")
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(alignment: .top, spacing: 20) {
-                qrCode
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("On your phone:").font(.headline)
-                    Text("1. Open Settings → Developer options.")
-                    Text("2. Turn on “Wireless debugging” and tap Allow.")
-                    Text("3. Tap “Pair device with QR code” and point the camera at this code.")
-                    Text("Xiaomi, POCO and Redmi: Developer options are under Settings → Additional settings. To reveal Developer options, tap Build number seven times in About phone (OS version on Xiaomi, POCO or Redmi).")
-                        .font(.callout)
+            if case .connected(let name) = pairing.step {
+                success(name)
+            } else {
+                Text("Pair over Wi-Fi").font(.title.bold())
+                if !pairing.step.isOver {
+                    Text("Connect this Mac and your Android 11 or later phone to the same Wi-Fi.")
                         .foregroundStyle(.secondary)
+                    Picker("Pairing method", selection: $pairing.codeMode) {
+                        Text("QR code").tag(false)
+                        Text("Pairing code").tag(true)
+                    }.labelsHidden().pickerStyle(.segmented)
+                        .disabled(pairing.step != .looking)
+                    if pairing.codeMode {
+                        codeEntry.frame(maxWidth: .infinity, alignment: .leading).padding(16).mirrorGroup()
+                    } else {
+                        HStack(spacing: 20) {
+                            qrCode
+                            VStack(alignment: .leading, spacing: 14) {
+                                GuideStep(1, "Open Settings → Developer options on your phone.")
+                                GuideStep(2, "Turn on Wireless debugging and tap Allow.")
+                                GuideStep(3, "Tap Pair device with QR code and scan this code.")
+                            }
+                        }
+                    }
+                    Text("To reveal Developer options, tap Build number seven times in About phone. On Xiaomi, POCO or Redmi, tap OS version and look under Additional settings.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                status.frame(maxWidth: .infinity, alignment: .leading).padding(14).mirrorGroup()
             }
-
-            status
-
             Divider()
-
-            DisclosureGroup("No camera, or the code won’t scan? Use a pairing code", isExpanded: $pairing.codeMode) {
-                codeEntry.padding(.top, 8)
-            }
-
-            Text("Wireless debugging stays on until you switch it off on the phone or choose Connect → Disconnect Wireless. The pairing is remembered: next time, turn on Wireless debugging on the phone and click “Mirror Phone”.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Label("Wireless debugging stays on until you switch it off on your phone or click the phone name in Phone Mirror and choose Disconnect Wireless.",
+                  systemImage: "lock.shield")
+                .font(.callout).foregroundStyle(.secondary)
         }
-        .padding(22)
-        .frame(width: 580)
+        .padding(24)
+        .frame(width: 566)
         .fixedSize(horizontal: false, vertical: true)
+        .mirrorBackground()
+    }
+
+    private func success(_ name: String) -> some View {
+        VStack(spacing: 14) {
+            PhonePortrait(height: 86)
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "checkmark.circle.fill").font(.title)
+                        .foregroundStyle(.white, .green).offset(x: 10, y: 4)
+                }
+            Text("\(name) connected").font(.title.bold()).multilineTextAlignment(.center)
+            Text("This Mac remembers your phone. Next time, turn on Wireless debugging and choose Reconnect and Mirror from the menu bar.")
+                .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 370)
+            Button("Mirror Phone") {
+                PairingWindowController.shared.close()
+                AppState.shared.mirror()
+            }
+            .buttonStyle(MirrorButtonStyle()).keyboardShortcut(.defaultAction).frame(width: 220)
+        }.frame(maxWidth: .infinity).padding(.vertical, 14)
     }
 
     private var qrCode: some View {
@@ -387,7 +407,7 @@ struct PairingView: View {
                     .frame(width: 180, height: 180)
                     .accessibilityLabel("QR code for pairing")
             } else {
-                Text("The QR code couldn’t be drawn. Use a pairing code below.")
+                Text("The QR code couldn’t be drawn. Select Pairing code above.")
                     .frame(width: 180, height: 180)
             }
         }
@@ -404,21 +424,11 @@ struct PairingView: View {
             line("Pairing with your phone (\(ip))…", busy: true)
         case .connecting:
             line("Paired. Connecting…", busy: true)
-        case .connected(let name):
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title2)
-                Text("Connected to \(name), without a cable. 🎉")
-                    .fontWeight(.medium)
-                Spacer(minLength: 12)
-                Button("Mirror Phone") {
-                    PairingWindowController.shared.close()
-                    AppState.shared.mirror()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
+        case .connected:
+            EmptyView()
         case .pairedNotConnected:
             VStack(alignment: .leading, spacing: 8) {
-                line("Paired, but the Mac didn’t find the phone to connect to. Type the address shown under “IP address & Port” on the phone’s Wireless debugging screen:", icon: "exclamationmark.triangle.fill")
+                line("Paired, but the Mac couldn’t find your phone. Enter the IP address and port shown on the Wireless debugging screen.", icon: "exclamationmark.triangle.fill")
                 HStack {
                     TextField("192.168.1.23:37199", text: $pairing.typedAddress)
                         .textFieldStyle(.roundedBorder)
@@ -451,11 +461,11 @@ struct PairingView: View {
 
     private var codeEntry: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("On the phone, tap “Pair device with pairing code” instead. It shows six digits.")
+            Text("Open Developer options → Wireless debugging. Turn it on, tap Allow and choose Pair device with pairing code.")
             if let screen = pairing.codeScreen {
-                Text("Found your phone at \(screen.ip). Type the six digits:").fontWeight(.medium)
+                Text("Found your phone at \(screen.ip). Enter the six digits below.").fontWeight(.medium)
             } else {
-                Text("The Mac is looking for the phone. If it isn’t found, also type the “IP address & Port” the phone shows:")
+                Text("If your phone isn’t detected, enter the IP address and port shown with the code.")
                     .foregroundStyle(.secondary)
                 TextField("192.168.1.23:41443", text: $pairing.typedAddress)
                     .textFieldStyle(.roundedBorder)
@@ -463,6 +473,7 @@ struct PairingView: View {
             }
             HStack {
                 TextField("6-digit code", text: $pairing.typedCode)
+                    .accessibilityLabel("Six-digit pairing code")
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
                     .frame(width: 120)

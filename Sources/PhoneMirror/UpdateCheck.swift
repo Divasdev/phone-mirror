@@ -216,6 +216,7 @@ struct UpdateView: View {
             content(version)
                 .padding(26)
                 .frame(width: 520)
+                .mirrorBackground()
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -223,18 +224,9 @@ struct UpdateView: View {
     private func content(_ version: NewVersion) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 16) {
-                ZStack(alignment: .bottomTrailing) {
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable()
-                        .frame(width: 72, height: 72)
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 24))
-                        .foregroundStyle(.white, .green)
-                        .offset(x: 4, y: 4)
-                }
-                .accessibilityHidden(true)
+                PhonePortrait(height: 58)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: "Phone Mirror \(version.version) is here").font(.title.bold())
+                    Text(verbatim: "Phone Mirror \(version.version)").font(.title.bold())
                     Text(verbatim: version.headline).font(.title3).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -264,7 +256,7 @@ struct UpdateView: View {
     private func news(_ version: NewVersion) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 9) {
-                Text(verbatim: "You have \(model.installed). New in \(version.version):").font(.headline)
+                Text(verbatim: "What’s new since \(model.installed)").font(.headline)
                 ForEach(Array(version.news.enumerated()), id: \.offset) { _, line in
                     Label {
                         Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
@@ -272,8 +264,8 @@ struct UpdateView: View {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     }
                 }
-            }
-            Text("It takes about a minute, and your settings stay as they are.")
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(16).mirrorGroup()
+            Text("Your settings carry over when you update.")
                 .foregroundStyle(.secondary)
             HStack {
                 Button(version.important ? "Remind Me Tomorrow" : "Later") {
@@ -298,11 +290,13 @@ struct UpdateView: View {
     /// The second step, after "Download": how to put the new copy in place.
     private func steps(_ version: NewVersion) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("The download page is open in your browser. Then:").font(.headline)
-            Text("1. Click “Download for Mac” and open the file once it has arrived.")
-            Text("2. Quit Phone Mirror with the button below.")
-            Text("3. Drag the new Phone Mirror into Applications and click Replace.")
-            Text("4. Open it. macOS asks for “Open Anyway” once more, like the first time.")
+            Text("Finish the update").font(.headline)
+            VStack(alignment: .leading, spacing: 12) {
+                GuideStep(1, "Click Download for Mac in your browser and open the downloaded file.")
+                GuideStep(2, "Quit Phone Mirror using the button below.")
+                GuideStep(3, "Drag the new app into Applications and click Replace.")
+                GuideStep(4, "Open Phone Mirror. macOS may ask you to choose Open Anyway again.")
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(16).mirrorGroup()
             HStack {
                 Button("Back") { model.downloaded = false }
                     .controlSize(.large)

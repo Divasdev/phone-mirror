@@ -62,13 +62,10 @@ struct ThankYouView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 56, height: 56)
-                    .accessibilityHidden(true)
-                Text("Thank you 💛").font(.title.bold())
-            }
+            HStack(spacing: 12) {
+                Image(systemName: "heart.fill").font(.title).foregroundStyle(.pink)
+                Text("Thank you").font(.title.bold())
+            }.padding(.bottom, 4)
 
             Text("Thank you for using Phone Mirror. It truly means a lot to me.")
                 .font(.title3)
@@ -78,6 +75,7 @@ struct ThankYouView: View {
                 .font(.system(.title3, design: .serif).italic())
                 .padding(.top, 2)
 
+            Divider().padding(.top, 6)
             HStack {
                 Button("Write to Me") { NSWorkspace.shared.open(ThankYouNote.contact) }
                 ShareButton().fixedSize()
@@ -90,6 +88,7 @@ struct ThankYouView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(24)
         .frame(width: 460)
+        .mirrorBackground()
     }
 }
 

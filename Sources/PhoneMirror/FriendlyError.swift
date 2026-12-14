@@ -82,7 +82,7 @@ struct FriendlyError {
         }
         return FriendlyError(
             title: "Mirroring stopped unexpectedly.",
-            advice: "Try unplugging and replugging the cable, or choose “Low latency (Wi-Fi)” under Quality. Click “Show Details” to see scrcpy’s message.",
+            advice: "Try unplugging and replugging the cable, or choose “Low latency (Wi-Fi)” under Video quality. Click “Show Details” to see scrcpy’s message.",
             details: output)
     }
 

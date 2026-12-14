@@ -18,18 +18,17 @@ It uses only Apple frameworks: no third-party packages. It goes online for two s
 which you can switch off in Settings: an anonymous usage count once a day (see "Usage count" below) and a daily look
 at phonemirror.in for a newer version (see "Updating").
 
-## New in 1.6.1
+## New in 1.6.2
 
-The panel uses Liquid Glass on macOS 26 and later and a frosted finish on macOS 14 and 15. It follows the Mac’s appearance and accessibility preferences.
-Click the speaker to toggle audio or the pin to keep the mirror on top. The pin restarts a running mirror.
+Open the menu bar panel and choose **Connect Phone** for guided setup or **Reconnect and Mirror** for a previously paired phone. Once connected, click **Mirror Phone**. You can also receive files through **Quick Share** without connecting.
 
 <img src="website/static/assets/menu-panel.png" width="348" alt="Phone Mirror panel with a connected Pixel 8"> <img src="website/static/assets/getting-started.png" width="390" alt="Wi-Fi, USB and Quick Share setup choices">
 
 Click the phone in the menu bar to mirror, open **Files**, take a **Screenshot**, **Record**, or open **Apps**.
-The top-left tile (**Connect**, **USB**, **Wi-Fi** or **Hotspot**) holds pairing, wireless and hotspot controls, connection details and Getting Started.
+Click the phone name at the top of the panel for network details, pairing, wireless and hotspot controls. Use the labeled switches for **Phone audio**, **Pocket mode** and **Always on top**.
 **Settings** holds mirroring options, privacy, updates, diagnostics and help. See [the agent guide](ROADMAP.md) for release checks and future ideas.
 
-- Change **Quality** without changing your audio preference. **Apply Now** restarts a running mirror on the same phone. You can also wait for your next session.
+- Change **Video quality** without changing your audio preference. **Apply Now** restarts a running mirror on the same phone. You can also wait for your next session.
 - During recording, controls that could split the video are locked. Stop recording first to change mirror settings.
 - **Files** follows the phone being mirrored even when a second phone is plugged in.
 - Choose how long this Mac appears in **Quick Share**. A timer can end discovery while an accepted transfer finishes.
@@ -62,7 +61,7 @@ The top-left tile (**Connect**, **USB**, **Wi-Fi** or **Hotspot**) holds pairing
 - **Screenshot** (full size, straight from the phone, onto the Desktop) and **Record**
   (a video in the Movies folder). See "Screenshots and recordings" below.
 - **Apps**: the phone's apps in a submenu; pick one and it opens in the mirror.
-- **Settings → Mirror window always on top**, and the phone’s battery in the panel with a warning when it gets warm.
+- **Settings → Mirroring → Always on top**, and the phone’s battery in the panel with a warning when it gets warm.
 - **A Note from Divas**: a thank-you, shown once per Mac (to people who already used the app, the first time a
   new version starts; to new people, after their first mirror that ran for a while; never at the very first
   launch). Settings opens it again. Its buttons open an email to contactphonemirror@gmail.com and the Mac's share menu
@@ -108,7 +107,7 @@ Camera, Screenshots, …). It works over the cable or Wi-Fi, with or without mir
 |---|---|
 | Send files or folders **to the phone** | Drag them from Finder into the window. They land in the folder you are looking at; drop them on a folder row to put them inside that folder. Or click **Send Files…** |
 | Copy files or folders **to the Mac** | Drag rows out of the window to the Desktop, a Finder window or another app. Or select them and click **Save to Downloads** |
-| Look around | Double-click a folder, **‹** goes back, the folder button jumps to common places, **↻** (⌘R) reads the folder again |
+| Look around | Double-click a folder, **↑** goes up one level, the sidebar jumps to common places, **↻** (⌘R) reads the folder again |
 
 - **Nothing is ever replaced or deleted.** If a name is already taken, the copy is called `photo (2).jpg`.
 - **Stop** ends the running copy and removes the half-copied file.
@@ -148,12 +147,12 @@ everything after that is encrypted (AES-256-CBC) and signed (HMAC-SHA256). The c
 (https://github.com/grishka/NearDrop, public domain), which this was written from.
 
 ## Pair without a cable (Android 11+)
-Menu bar icon → **connection tile → Pair Without Cable…** opens a window with a QR code. On the phone:
+Menu bar icon → **Connect Phone → Pair over Wi-Fi** opens a window with a QR code. On the phone:
 Settings → Developer options → turn on **Wireless debugging** (tap Allow) → **Pair device with QR code**, and
 point the camera at the Mac's screen. A few seconds later the phone is connected, with no cable at all.
 
 - Phone and Mac must be on the same Wi-Fi (not a guest network). Developer options must be on (see Getting Started). Xiaomi, POCO and Redmi keep them under Settings → Additional settings.
-- No camera, or the code won't scan? Open "No camera… Use a pairing code" in the window, tap **Pair device
+- No camera, or the code won't scan? Choose **Pairing code** in the window, tap **Pair device
   with pairing code** on the phone, and type the six digits. The Mac finds the phone by itself; if it
   doesn't, type the "IP address & Port" the phone shows as well.
 - The pairing is remembered on both sides. Next time: turn on Wireless debugging on the phone and click
@@ -179,7 +178,7 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
 - Apps that hide their screen (banking apps, some video apps) come out black, as in the mirror itself.
 
 ## Open an app on the phone
-Menu → **Apps** → **Load the Phone's Apps** reads the phone's app list (a few seconds;
+Menu → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds;
 it's kept until you quit). Then pick an app: while mirroring it opens on the phone straight away, otherwise
 the mirror starts with that app on the screen. Apps that came with the phone (Camera, Settings, …) are in
 the "Came with the phone" submenu.
@@ -341,8 +340,8 @@ The app never downloads or installs anything by itself. Since 1.5 it **tells** p
   quiet for 3 days, for that version only. A version marked `"important": true` (a security fix) gets a firmer
   orange note and **Remind Me Tomorrow** instead.
 - Until the update is installed, the menu bar icon carries a small arrow and the panel shows
-  "Update to Phone Mirror …". **Settings → Check for Updates…** looks right away (and opens the download page if the
-  site can't be reached). **Tell me about new versions** in Settings switches the daily look off.
+  "Update to Phone Mirror …". **Settings → General → Check for Updates…** looks right away (and opens the download page if the
+  site can't be reached). **Notify me about updates** in Settings switches the daily look off.
 - Copies older than 1.5 have no check: their **Check for Updates…** opens the download page, which shows
   "New in …" near the top.
 
@@ -354,7 +353,7 @@ fingerprint on GitHub Releases) and `Scripts/tell_search_engines.sh`. `version.j
 that file, so the app, the page and the download always agree. People see the update window within a day.
 
 ## Uninstall
-1. Menu bar icon → turn off **Launch at login** → **Quit Phone Mirror**
+1. In **Settings → General**, turn off **Launch at login**, then choose **Quit** in the panel.
 2. Delete the app and its settings:
 ```bash
 rm -rf "/Applications/Phone Mirror.app"
@@ -431,7 +430,7 @@ defaults delete in.phonemirror.app
 - If it turns itself off, toggle it again after a reboot.
 
 **Lag or stutter**
-- Click the connection tile. "Poor" or a 5 GHz tip means the network is the problem.
+- Click the phone name. "Poor" or a 5 GHz tip means the network is the problem.
 - Use the cable, or Hotspot Mode on 5 GHz, or a 5 GHz router network (see "Getting the lowest lag").
 - Keep the **Auto** or **Low latency** preset. Turn Audio off.
 - Turn on **Show FPS** to compare settings: steady ~60 fps with few "skipped" frames is smooth.
@@ -457,7 +456,7 @@ defaults delete in.phonemirror.app
 - Check System Settings → General → Login Items and allow Phone Mirror.
 
 **See the raw error**
-- Settings → **Last error details…** or **Show scrcpy output…** (kept in memory only).
+- Settings → Help → **Last error details** or **Show scrcpy output** (kept in memory only).
 
 ## Measuring latency yourself (developer tool)
 `Tools/latency_bench.py` (Python standard library only) runs scrcpy's phone-side server with different settings,

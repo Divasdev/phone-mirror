@@ -13,14 +13,14 @@ final class FilesWindowController: NSObject, NSWindowDelegate {
 
     func show() {
         if window == nil {
-            let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 480),
+            let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 490),
                                      styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                      backing: .buffered, defer: false)
             window.title = "Phone Files"
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(
                 rootView: FilesView().environmentObject(FileBrowser.shared))
-            window.setContentSize(NSSize(width: 660, height: 480))
+            window.setContentSize(NSSize(width: 820, height: 490))
             window.center()
             window.delegate = self
             self.window = window
@@ -54,97 +54,132 @@ struct FilesView: View {
     @EnvironmentObject private var browser: FileBrowser
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
+        HStack(spacing: 0) {
+            sidebar
             Divider()
-            ZStack {
-                FileTable(browser: browser)
-                if let notice = browser.notice {
-                    Text(notice)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                        .padding(24)
-                        .allowsHitTesting(false)
-                } else if browser.isLoading && browser.files.isEmpty {
-                    ProgressView()
+            VStack(spacing: 0) {
+                topBar
+                Divider()
+                ZStack {
+                    FileTable(browser: browser)
+                    if let message = browser.notice {
+                        let lines = message.split(separator: "\n", maxSplits: 1)
+                        VStack(spacing: 8) {
+                            Image(systemName: browser.isConnected ? "folder" : "iphone.slash")
+                                .font(.system(size: 34)).foregroundStyle(.secondary)
+                            Text(String(lines.first ?? "")).font(.title3.weight(.semibold))
+                            if lines.count > 1 {
+                                Text(String(lines[1])).foregroundStyle(.secondary)
+                            }
+                        }
+                        .multilineTextAlignment(.center).padding(24).allowsHitTesting(false)
+                    } else if browser.isLoading && browser.files.isEmpty {
+                        ProgressView()
+                    }
+                }
+                Divider()
+                bottomBar
+            }
+            .overlay {
+                if browser.isDropTarget {
+                    Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false)
                 }
             }
-            Divider()
-            bottomBar
+            .onDrop(of: [.fileURL], isTargeted: $browser.isDropTarget, perform: receive)
         }
-        .frame(minWidth: 560, minHeight: 320)
-        .overlay {
-            if browser.isDropTarget {
-                Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false)
+        .frame(minWidth: 700, minHeight: 372)
+        .mirrorBackground()
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("On your phone").font(.callout.weight(.semibold))
+                .foregroundStyle(.secondary).padding(.leading, 9).padding(.bottom, 6)
+            ForEach(PhoneFolder.places, id: \.title) { place in
+                let selected = browser.folder == place.folder
+                Button { browser.open(place.folder) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: symbol(for: place.folder)).frame(width: 17).foregroundStyle(.blue)
+                        Text(place.title).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 9).frame(height: 32)
+                    .background(.blue.opacity(selected ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(ControlPress())
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            Spacer()
+            if !browser.linkLine.isEmpty {
+                Text(browser.linkLine).font(.callout).foregroundStyle(.secondary)
+                    .padding(.horizontal, 9)
             }
         }
-        // Catches drops that miss the list (for example on an empty folder's message).
-        .onDrop(of: [.fileURL], isTargeted: $browser.isDropTarget, perform: receive)
+        .padding(.vertical, 17).padding(.horizontal, 10).frame(width: 168)
+    }
+
+    private func symbol(for folder: PhoneFolder) -> String {
+        switch folder.title {
+        case "Download": return "arrow.down.circle"
+        case "Camera": return "camera"
+        case "Screenshots": return "viewfinder"
+        case "Pictures": return "photo"
+        case "Movies": return "film"
+        case "Documents": return "doc"
+        default: return "internaldrive"
+        }
     }
 
     private var topBar: some View {
-        HStack(spacing: 8) {
-            Button { browser.goUp() } label: { Image(systemName: "chevron.left") }
+        HStack(spacing: 10) {
+            Button { browser.goUp() } label: { Image(systemName: "chevron.up") }
                 .disabled(!browser.canGoUp)
-                .help("Go to the folder that contains this one")
-            Menu {
-                ForEach(PhoneFolder.places, id: \.title) { place in
-                    Button(place.title) { browser.open(place.folder) }
-                }
-            } label: {
-                Label(browser.folder.title, systemImage: "folder")
-            }
-            .fixedSize()
-            .help("Jump to a folder on your phone")
+                .accessibilityLabel("Parent folder").help("Go up one folder")
             Text(browser.folder.breadcrumb)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.head)
-            Spacer(minLength: 8)
-            if !browser.linkLine.isEmpty {
-                Text(browser.linkLine)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+                .font(.headline).lineLimit(1).truncationMode(.head)
+                .help(browser.folder.breadcrumb)
+            Spacer(minLength: 0)
             Button { browser.reload() } label: { Image(systemName: "arrow.clockwise") }
-                .keyboardShortcut("r")
-                .help("Read this folder again (⌘R)")
+                .keyboardShortcut("r").accessibilityLabel("Refresh").help("Refresh (⌘R)")
+            Button { browser.chooseFilesToSend(from: NSApp.keyWindow) } label: {
+                Label("Send Files…", systemImage: "arrow.up")
+            }.disabled(!browser.isConnected)
+            Button { browser.saveSelectionToDownloads() } label: {
+                Label("Save to Downloads", systemImage: "arrow.down")
+            }
+            .disabled(browser.selectedNames.isEmpty)
+            .help("Copy selected files to Downloads on this Mac")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14).frame(height: 54)
     }
 
     private var bottomBar: some View {
         HStack(spacing: 8) {
             if let activity = browser.activity {
                 ProgressView().controlSize(.small)
-                Text(activity)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                Text(activity).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Button("Stop") { browser.cancelTransfers() }
             } else {
-                Text(browser.resultLine
-                     ?? "Drag files in to send them to your phone, or out to copy them to your Mac.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                if browser.failureDetails != nil {
-                    Button("Details…") { browser.showFailureDetails() }
+                if let result = browser.resultLine {
+                    Text(result).lineLimit(2).truncationMode(.middle)
+                    if browser.failureDetails != nil {
+                        Button("Details…") { browser.showFailureDetails() }
+                    }
+                } else if !browser.selectedNames.isEmpty {
+                    Text("\(browser.selectedNames.count) selected")
+                } else if browser.notice == nil {
+                    Text("Drag files in to send or out to save on your Mac.")
+                }
+                Spacer()
+                if browser.notice == nil {
+                    Text(browser.files.count == 1 ? "1 item" : "\(browser.files.count) items")
                 }
             }
-            Spacer(minLength: 8)
-            if browser.activity != nil {
-                Button("Stop") { browser.cancelTransfers() }
-            }
-            Button("Send Files…") { browser.chooseFilesToSend(from: NSApp.keyWindow) }
-                .disabled(!browser.isConnected)
-            Button("Save to Downloads") { browser.saveSelectionToDownloads() }
-                .disabled(browser.selectedNames.isEmpty)
-                .help("Copy the selected files to this Mac’s Downloads folder")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .foregroundStyle(.secondary).font(.callout)
+        .padding(.horizontal, 14).frame(minHeight: 42)
     }
 
     /// Files dropped on the window: collect their locations, then copy them to the
@@ -192,8 +227,8 @@ struct FileTable: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let table = NSTableView()
         table.style = .fullWidth
-        table.rowHeight = 24
-        table.usesAlternatingRowBackgroundColors = true
+        table.rowHeight = 30
+        table.usesAlternatingRowBackgroundColors = false
         table.allowsMultipleSelection = true
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
 
