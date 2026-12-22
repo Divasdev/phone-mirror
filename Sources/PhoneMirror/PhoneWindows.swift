@@ -56,7 +56,7 @@ enum AppWindowShape: String, CaseIterable, Identifiable {
 enum PhoneWindowOptions {
     /// scrcpy options for an app in its own window.
     /// - audio: only one window can usefully play the phone's sound, so the caller decides.
-    static func app(_ app: PhoneApp, shape: AppWindowShape, realKeyboard: Bool, audio: Bool,
+    static func app(_ app: PhoneApp, shape: AppWindowShape, realKeyboard: Bool, gamepad: Bool = false, audio: Bool,
                     overWiFi: Bool, alwaysOnTop: Bool) -> [String] {
         guard Validation.isSafePackageName(app.package) else { return [] }
         var result = ["--new-display=\(shape.display)", "--start-app=\(app.package)",
@@ -66,6 +66,7 @@ enum PhoneWindowOptions {
                       "--keep-active",
                       "--window-height=\(shape.windowHeight)"]
         if realKeyboard { result.append("--keyboard=uhid") }
+        if gamepad { result.append("--gamepad=uhid") }
         if !audio { result.append("--no-audio") }
         if overWiFi { result.append("--no-mouse-hover") }
         if alwaysOnTop { result.append("--always-on-top") }
@@ -87,7 +88,7 @@ extension AppState {
         guard Validation.isSafePackageName(app.package), !isBusy else { return }
         guard !phoneWindows.contains(where: { $0.content == .app(app) }) else { return }
         openPhoneWindow(.app(app), opening: app.name) { [self] phone, soundIsFree in
-            PhoneWindowOptions.app(app, shape: appWindowShape, realKeyboard: realKeyboard,
+            PhoneWindowOptions.app(app, shape: appWindowShape, realKeyboard: realKeyboard, gamepad: gamepad,
                                    audio: audio && soundIsFree, overWiFi: phone.connection == .wifi,
                                    alwaysOnTop: alwaysOnTop)
         }

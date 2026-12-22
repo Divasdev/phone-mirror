@@ -69,6 +69,7 @@ struct PreferencesView: View {
                 setting("Always on top", "pin", $state.alwaysOnTop)
                 setting("Stay awake while charging", "bolt", $state.stayAwake)
                 setting("Real keyboard mode", "keyboard", $state.realKeyboard)
+                setting("Use the Mac’s game controller on the phone", "gamecontroller", $state.gamepad)
                 setting("Reconnect when the connection drops", "arrow.clockwise", $state.autoReconnect)
                 setting("Show frame rate in the menu bar", "speedometer", $state.showFPS)
             }.padding(.horizontal, 15).mirrorGroup().disabled(!state.canChangeStream)

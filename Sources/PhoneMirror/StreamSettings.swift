@@ -110,6 +110,8 @@ struct MirrorOptions: Equatable {
     var pocketMode = false
     var stayAwake = true
     var realKeyboard = false
+    /// Pass on game controllers that are connected to the Mac (the phone sees them as its own).
+    var gamepad = false
     var audio = false
     var showFPS = false
     var overWiFi = false
@@ -134,6 +136,7 @@ struct MirrorOptions: Equatable {
         }
         if stayAwake    { result.append("--stay-awake") } // only has an effect while charging
         if realKeyboard { result.append("--keyboard=uhid") }
+        if gamepad      { result.append("--gamepad=uhid") }
         if !audio       { result.append("--no-audio") }
         if showFPS      { result.append("--print-fps") }
         // Over Wi-Fi, don't send a message to the phone for every small mouse movement

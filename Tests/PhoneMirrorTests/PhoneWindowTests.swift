@@ -40,7 +40,7 @@ import Testing
     guard FileManager.default.isExecutableFile(atPath: scrcpy.path) else { return }
     let help = await ProcessRunner.run(scrcpy, ["--help"], environment: [:], outputLimit: 256 * 1024).combinedOutput
     let app = PhoneApp(name: "Chat", package: "com.example.chat", builtIn: false)
-    for option in PhoneWindowOptions.app(app, shape: .phone, realKeyboard: true, audio: false, overWiFi: true, alwaysOnTop: true)
+    for option in PhoneWindowOptions.app(app, shape: .phone, realKeyboard: true, gamepad: true, audio: false, overWiFi: true, alwaysOnTop: true)
         + CameraShot(facing: .back, recordTo: URL(fileURLWithPath: "/a.mp4")).arguments(alwaysOnTop: true) {
         let name = String(option.prefix { $0 != "=" })
         #expect(help.contains(name), "scrcpy doesn't know \(name)")
@@ -83,4 +83,12 @@ import Testing
     let window = PhoneWindow(content: .camera(CameraShot(facing: .back, recordTo: file)), serial: "A")
     #expect(window.recording == file && window.title == "Back Camera")
     #expect(FriendlyError.fromPhoneWindow(window, exitCode: 1, output: "Camera mirroring is not supported").advice.contains("Android 12"))
+}
+
+@Test func aGameControllerIsPassedOnOnlyWhenAskedFor() {
+    #expect(!MirrorOptions().arguments.contains { $0.hasPrefix("--gamepad") })
+    #expect(MirrorOptions(gamepad: true).arguments.contains("--gamepad=uhid"))
+    let game = PhoneApp(name: "Game", package: "com.example.game", builtIn: false)
+    #expect(PhoneWindowOptions.app(game, shape: .phone, realKeyboard: false, gamepad: true, audio: true, overWiFi: false,
+                                   alwaysOnTop: false).contains("--gamepad=uhid"))
 }

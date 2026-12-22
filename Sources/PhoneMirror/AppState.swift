@@ -83,6 +83,7 @@ final class AppState: ObservableObject {
             rememberPhoneSettings()
         }
     }
+    @Published var gamepad: Bool       { didSet { defaults.set(gamepad, forKey: "gamepad") } }
     @Published var showFPS: Bool       { didSet { defaults.set(showFPS, forKey: "showFPS") } }
     /// The mirror window stays above other windows. Applies at once (the mirror restarts).
     @Published var alwaysOnTop: Bool {
@@ -208,12 +209,12 @@ final class AppState: ObservableObject {
     private var relaunchAfterStop: (target: Device, startApp: String?)?
     struct StreamPreferences: Equatable {
         let preset: QualityPreset
-        let audio, stayAwake, realKeyboard, showFPS: Bool
+        let audio, stayAwake, realKeyboard, gamepad, showFPS: Bool
     }
     private var runningPreferences: StreamPreferences?
     private var preferences: StreamPreferences {
         StreamPreferences(preset: preset, audio: audio, stayAwake: stayAwake,
-                          realKeyboard: realKeyboard, showFPS: showFPS)
+                          realKeyboard: realKeyboard, gamepad: gamepad, showFPS: showFPS)
     }
     var needsApply: Bool { isMirroring && runningPreferences != preferences }
     var recordingActive: Bool { recordingWanted || recordingFile != nil }
@@ -259,6 +260,7 @@ final class AppState: ObservableObject {
         pocketMode = defaults.object(forKey: "pocketMode") as? Bool ?? defaults.bool(forKey: "turnScreenOff")
         stayAwake = defaults.object(forKey: "stayAwake") as? Bool ?? true
         realKeyboard = defaults.bool(forKey: "realKeyboard")
+        gamepad = defaults.bool(forKey: "gamepad")
         audio = defaults.bool(forKey: "audio")
         showFPS = defaults.bool(forKey: "showFPS")
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
@@ -537,7 +539,7 @@ final class AppState: ObservableObject {
         arguments += settings.scrcpyArguments(hardwareEncoder: encoder, safeMode: safeMode)
         let recording = recordingWanted ? Self.newCaptureFile(in: .moviesDirectory, prefix: "Phone Recording",
                                                               ending: "mp4") : nil
-        let options = MirrorOptions(pocketMode: pocketMode, stayAwake: stayAwake, realKeyboard: realKeyboard,
+        let options = MirrorOptions(pocketMode: pocketMode, stayAwake: stayAwake, realKeyboard: realKeyboard, gamepad: gamepad,
                                     audio: audio, showFPS: showFPS, overWiFi: target.connection == .wifi,
                                     alwaysOnTop: alwaysOnTop, recordTo: recording?.path, startApp: startApp)
         arguments += options.arguments

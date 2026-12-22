@@ -75,6 +75,9 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
   ping and jitter to the phone, a Good / OK / Poor label, and a tip when 2.4 GHz or lag is detected.
 - **Show FPS**: the live frame rate (from scrcpy's `--print-fps`) next to the menu bar icon and in the menu.
+- **Game controller**: Settings → Mirroring → *Use the Mac's game controller on the phone*. Connect the controller to the
+  Mac (Bluetooth or cable) and Android sees it as its own, in the mirror and in app windows. Click the window first.
+  Older Android versions may refuse it.
 - **Several phones**: when more than one is connected, pick one at the top of the panel. Each phone model keeps its own
   video quality, audio, Pocket mode and Always on top. (They are saved under a scrambled key, not the phone's name.)
 - **Toolbar**: Back, Home, Recent apps, volume, screenshot and record in a slim bar that follows the mirror window.
