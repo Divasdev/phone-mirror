@@ -18,3 +18,4 @@ xcuserdata/
 
 # Working notes for the AI assistant: kept on this Mac, not published
 CLAUDE.md
+__pycache__/
