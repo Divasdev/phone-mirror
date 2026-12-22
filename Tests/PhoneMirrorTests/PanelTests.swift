@@ -84,7 +84,13 @@ func releaseFeed() throws -> NewVersion {
 @Test func publishedFeedOffersThePopupToOlderBuildsOnly() async throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     let data = try Data(contentsOf: root.appendingPathComponent("public/version.json"))
-    let release = try releaseFeed()
+    // What is on the website right now. The sources may already describe the next version; if they
+    // describe this one, the two have to agree.
+    let release = try #require(NewVersion.parse(data))
+    var next = try releaseFeed()
+    #expect(next.build >= release.build)
+    next.package = release.package
+    if next.build == release.build { #expect(next == release) }
     let suite = "update-panel-tests-\(UUID())"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }

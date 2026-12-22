@@ -1,7 +1,7 @@
 # Phone Mirror
 
-**Your Android phone, on your Mac.** Mirror and control the phone from the menu bar, receive files from it
-with Quick Share (it works like AirDrop), and pair without a cable. Built on
+**Your Android phone, on your Mac.** Mirror and control the phone from the menu bar, open its apps in their
+own Mac windows, share files both ways with Quick Share (it works like AirDrop), and pair without a cable. Built on
 [scrcpy](https://github.com/Genymobile/scrcpy): scrcpy for Mac, without the Terminal.
 
 **[Download for Mac](https://www.phonemirror.in/download/)** · [Website](https://www.phonemirror.in) ·
@@ -13,19 +13,33 @@ Android 5 or newer
 ---
 
 A tiny macOS menu bar app that mirrors your Android phone using **scrcpy** + **adb**, with no Terminal needed.
-It can also receive files that the phone sends with **Quick Share**, with no cable and no setup on the phone.
-It uses only Apple frameworks: no third-party packages. It goes online for two small things only, both of
+It also sends files to the phone and receives them with **Quick Share**, with no cable and no setup on the phone.
+It uses only Apple frameworks: no third-party packages. By itself it goes online for two small things only, both of
 which you can switch off in Settings: an anonymous usage count once a day (see "Usage count" below) and a daily look
-at phonemirror.in for a newer version (see "Updating").
+at phonemirror.in for a newer version. That version is downloaded only when you click **Update Now** (see "Updating").
 
-## New in 1.6.2
+## New in 1.7
+
+Not released yet: the download on the website is still 1.6.2.
+
+- **Phone apps in their own Mac windows**, side by side. Pin up to five to the panel.
+- **Send to Phone**: files, a text or a link, with the phone's own Quick Share.
+- **Alerts**: the phone's notifications on the Mac. Off until you switch it on.
+- A **toolbar** next to the mirror, and **shortcuts** that work from every app (⌃⌥⌘ with M, S or R).
+- The phone's **camera** in a window, and the Mac's **game controller** on the phone.
+- A dropped connection **reconnects by itself**. With **several phones**, each keeps its own settings.
+- **Update Now** installs a new version with one click.
+
+Checked on the Mac with pretend phones so far. What still has to be tried on a real phone is in [ROADMAP.md](ROADMAP.md).
+
+## The basics
 
 Open the menu bar panel and choose **Connect Phone** for guided setup or **Reconnect and Mirror** for a previously paired phone. Once connected, click **Mirror Phone**. You can also receive files through **Quick Share** without connecting.
 
 <img src="website/static/assets/menu-panel.png" width="348" alt="Phone Mirror panel with a connected Pixel 8"> <img src="website/static/assets/getting-started.png" width="390" alt="Wi-Fi, USB and Quick Share setup choices">
 
-Click the phone in the menu bar to mirror, open **Files**, take a **Screenshot**, **Record**, or open **Apps**.
-Click the phone name at the top of the panel for network details, pairing, wireless and hotspot controls. Use the labeled switches for **Phone audio**, **Pocket mode** and **Always on top**.
+Click the phone in the menu bar to mirror, open **Files**, take a screenshot (**Capture**), **Record**, or open **Apps**.
+Click the phone name at the top of the panel for network details, pairing, wireless and hotspot controls. The round switches are **Audio**, **Pocket** mode, **On top**, **Toolbar** and **Alerts**.
 **Settings** holds mirroring options, privacy, updates, diagnostics and help. See [the agent guide](ROADMAP.md) for release checks and future ideas.
 
 - Change **Video quality** without changing your audio preference. **Apply Now** restarts a running mirror on the same phone. You can also wait for your next session.
@@ -58,7 +72,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
   or bag. See "Pocket mode" below.
 - **Pair Without Cable (Android 11+)**: the Mac shows a QR code, the phone's Wireless debugging screen scans
   it, and the phone is connected over Wi-Fi without ever being plugged in. See "Pair without a cable" below.
-- **Screenshot** (full size, straight from the phone, onto the Desktop) and **Record**
+- **Capture** (a screenshot, full size, straight from the phone, onto the Desktop) and **Record**
   (a video in the Movies folder). See "Screenshots and recordings" below.
 - **Apps**: pick one of the phone's apps and it opens in its own Mac window (or in the mirror).
 - **Settings → Mirroring → Always on top**, and the phone’s battery in the panel with a warning when it gets warm.
@@ -214,7 +228,7 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
   phone, not yet with a real one.)
 
 ## Screenshots and recordings
-- **Screenshot** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
+- **Capture** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
   Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png"). It works with or without mirroring
   and saves nothing on the phone. The first time, macOS may ask whether Phone Mirror may use the Desktop.
 - **Record** records the mirror into the Movies folder ("Phone Recording … .mp4"), with
@@ -580,7 +594,8 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
 - Every IP (saved address, hotspot router, ping target) must be a private LAN address (10.x, 172.16–31.x,
   192.168.x); port 5555 or 1024–65535.
 - Its only internet requests are the anonymous usage count and the daily look for a new version (both
-  described above, both can be switched off). Other than that, the only network traffic it starts itself is a
+  described above, both can be switched off), and the download after a click on **Update Now**, which is installed only
+  if the maker's signature on it is right (see "Updating"). Other than that, the only network traffic it starts itself is a
   short ping to the phone while the menu is open. Wi-Fi band and router address are read locally from macOS; network names are never
   read.
 - It opens a network port in one case only: while **Quick Share** visibility is on (off by default).

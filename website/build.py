@@ -42,7 +42,7 @@ ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1, max-video-prev
 # Like everything on the site, it may only say what the app does today.
 SUMMARY = ("Phone Mirror is a Mac menu bar app for Android screen mirroring. It shows your Android phone's "
            "screen in a window on your Mac, over a USB cable or Wi-Fi, and you control the phone with the "
-           "Mac's keyboard and pointer. It also receives files from the phone with Quick Share, like AirDrop. "
+           "Mac's keyboard and pointer. It opens phone apps in their own windows and shares files both ways with Quick Share, like AirDrop. "
            "It is built on scrcpy, so it works like scrcpy for Mac without the Terminal.")
 FEATURES = [
     "A compact menu bar panel with labeled switches, five video quality presets and Liquid Glass on macOS 26 and later",
@@ -52,9 +52,13 @@ FEATURES = [
     "Control the phone with the Mac's keyboard and pointer, and copy and paste between the two",
     "Pair without a cable on Android 11 or newer, with a QR code or a pairing code",
     "Receive files from the phone with Quick Share, like AirDrop, with no cable and nothing installed on the phone",
+    "Send files, a text or a link from the Mac to the phone with Quick Share",
     "Drag files and folders both ways between the Mac and the phone",
     "Take screenshots of the phone and record its screen as a video",
-    "Open any of the phone's apps from the Mac's menu bar",
+    "Open phone apps in their own Mac windows (Android 10 or newer) and pin the ones used most",
+    "Show the phone's notifications on the Mac, off until switched on (Android 11 or newer)",
+    "A toolbar next to the mirror, and keyboard shortcuts that work from every app",
+    "Show and record the phone's camera in a Mac window (Android 12 or newer)",
     "Pocket mode: the phone's own screen stays dark while you use it from the Mac",
     "Wireless over home Wi-Fi or the phone's own hotspot",
     "Live frame rate, connection quality and the phone's battery in the menu",

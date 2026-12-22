@@ -36,9 +36,10 @@ crumb: Phone Mirror and scrcpy
               <tr><th scope="row">Settings</th><td data-label="scrcpy">You choose them with options</td><td data-label="Phone Mirror">Picked for your connection, with the frame rate and connection quality in the menu</td></tr>
               <tr><th scope="row">Going wireless</th><td data-label="scrcpy">The <code>--tcpip</code> option, or adb commands</td><td data-label="Phone Mirror">Go Wireless, Hotspot Mode, or Pair Without Cable with a QR code (Android 11 or newer)</td></tr>
               <tr><th scope="row">Files</th><td data-label="scrcpy">Drop a file on the mirror window: it goes to the phone's Download folder</td><td data-label="Phone Mirror">The same, plus a Phone Files window to drag files both ways</td></tr>
-              <tr><th scope="row">Receiving with Quick Share</th><td data-label="scrcpy">No</td><td data-label="Phone Mirror">Yes: your Mac shows up in the phone's own Quick Share list, like AirDrop</td></tr>
+              <tr><th scope="row">Quick Share</th><td data-label="scrcpy">No</td><td data-label="Phone Mirror">Both ways: your Mac shows up in the phone's own Quick Share list, and you can send to the phone</td></tr>
               <tr><th scope="row">Screenshots and recording</th><td data-label="scrcpy">Recording with the <code>--record</code> option</td><td data-label="Phone Mirror">Screenshot and Record buttons in the menu</td></tr>
-              <tr><th scope="row">Opening an app</th><td data-label="scrcpy">The <code>--start-app</code> option</td><td data-label="Phone Mirror">A list of the phone's apps in the menu</td></tr>
+              <tr><th scope="row">Opening an app</th><td data-label="scrcpy">The <code>--start-app</code> option</td><td data-label="Phone Mirror">A list of the phone's apps in the menu, each in its own Mac window if you like (Android 10 or newer)</td></tr>
+              <tr><th scope="row">The phone's notifications</th><td data-label="scrcpy">No</td><td data-label="Phone Mirror">As Mac notifications, if you switch it on (Android 11 or newer)</td></tr>
               <tr><th scope="row">Phone screen off while you use it</th><td data-label="scrcpy">The <code>--turn-screen-off</code> option and others</td><td data-label="Phone Mirror">Pocket mode: dark, kept awake, and it locks itself when you stop</td></tr>
               <tr><th scope="row">Runs on</th><td data-label="scrcpy">Mac, Windows and Linux</td><td data-label="Phone Mirror">Macs with Apple Silicon, macOS 14 or later</td></tr>
               <tr><th scope="row">Source code</th><td data-label="scrcpy">Open source (Apache 2.0)</td><td data-label="Phone Mirror">Open source (MIT), <a class="textlink" href="https://github.com/Divasdev/phone-mirror" rel="noopener">on GitHub</a></td></tr>
@@ -51,7 +52,7 @@ crumb: Phone Mirror and scrcpy
         <h3>When plain scrcpy is the better choice</h3>
         <ul>
           <li>On Windows, Linux or an Intel Mac. Phone Mirror is only for Macs with Apple Silicon.</li>
-          <li>When you want options Phone Mirror doesn't offer, like the phone's camera as the picture, a separate virtual display, or keyboard and mouse over USB without USB debugging (its OTG mode). Phone Mirror uses a chosen few of scrcpy's many options.</li>
+          <li>When you want options Phone Mirror doesn't offer, like the exact camera size and zoom, a virtual display of any size, or keyboard and mouse over USB without USB debugging (its OTG mode). Phone Mirror uses a chosen few of scrcpy's many options.</li>
           <li>When you script it, or start it from your own tools.</li>
         </ul>
         <p>scrcpy is on <a class="textlink" href="https://github.com/Genymobile/scrcpy" rel="noopener">GitHub</a>. It is an excellent tool, and Phone Mirror would not exist without it.</p>

@@ -1,11 +1,15 @@
 {
-  "version": "1.6.2",
+  "version": "1.7",
   "important": false,
-  "headline": "A simpler way to connect, mirror and move files.",
+  "headline": "Phone apps in their own Mac windows, and files both ways.",
   "news": [
-    "The menu bar panel shows your phone, battery and connection above one Mirror Phone button.",
-    "Choose video quality and Quick Share visibility in the panel. Phone audio, Pocket mode and Always on top have labeled switches.",
-    "Setup walks you through USB or Wi-Fi pairing. Settings now groups mirroring, general options and help in separate tabs.",
-    "Jump to common folders in the Files sidebar and check the larger verification code when a Quick Share request arrives."
+    "Open phone apps in their own Mac windows, side by side, and pin the ones you use most (Android 10 or later).",
+    "Send files, a text or a link from the Mac to your phone with Quick Share.",
+    "See your phone's notifications on the Mac. Off until you switch on Alerts (Android 11 or later).",
+    "A slim toolbar next to the mirror: Back, Home, Recents, volume, screenshot and record.",
+    "Mirror, take a screenshot or record from any app with a keyboard shortcut. Change the keys in Settings.",
+    "Show and record the phone's camera in a window (Android 12 or later), and use the Mac's game controller on the phone.",
+    "A dropped connection reconnects by itself, and each of your phones keeps its own settings.",
+    "From now on, new versions can be installed with one click: Update Now."
   ]
 }

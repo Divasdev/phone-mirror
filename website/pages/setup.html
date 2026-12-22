@@ -132,13 +132,23 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
     <div class="grid2">
       <div class="card">
         <h3>Pocket mode</h3>
-        <p>Click <b>Pocket mode</b> in the menu before you click Mirror Phone. The phone's own screen goes dark and it stays awake for you, so it can sit in your pocket or bag.</p>
+        <p>Switch on <b>Pocket</b> in the panel. The phone's own screen goes dark and it stays awake for you, so it can sit in your pocket or bag.</p>
         <p>Do not press the phone's power button while you mirror: that really puts it to sleep. If it happens, right-click in the mirror window to wake it and type your PIN on the Mac.</p>
       </div>
       <div class="card">
         <h3>Screenshots, recordings, apps</h3>
-        <p><b>Screenshot</b> puts a full-size picture of the phone's screen on your Desktop. <b>Record</b> records the mirror into your Movies folder until you click Stop. Mirror settings lock while recording to keep the video together.</p>
-        <p><b>Apps</b> lists the phone's apps once you load them; pick one and it opens in the mirror. Turn on <b>Always on top</b> to keep the mirror above other windows. Changing this restarts the mirror.</p>
+        <p><b>Capture</b> puts a full-size picture of the phone's screen on your Desktop. <b>Record</b> records the mirror into your Movies folder until you click Stop. Mirror settings lock while recording to keep the video together.</p>
+        <p><b>Apps</b> lists the phone's apps once you load them; pick one and it opens in its own Mac window (Android 10 or newer) or in the mirror. Click the pin to keep it in the panel. Turn on <b>On top</b> to keep the mirror above other windows. Changing this restarts the mirror.</p>
+      </div>
+      <div class="card">
+        <h3>Toolbar and shortcuts</h3>
+        <p>The slim bar next to the mirror has Back, Home, Recents, volume, screenshot and record. Hide it with <b>Toolbar</b> in the panel. On Xiaomi, POCO and Redmi phones its buttons need “USB debugging (Security settings)”.</p>
+        <p>From any app, ⌃⌥⌘M starts or stops the mirror, ⌃⌥⌘S takes a screenshot and ⌃⌥⌘R records. Change the keys in Settings → Shortcuts.</p>
+      </div>
+      <div class="card">
+        <h3>Notifications, camera, controller</h3>
+        <p><b>Alerts</b> shows the phone's notifications on the Mac (Android 11 or newer). Hide the text or mute apps in Settings → General.</p>
+        <p><b>Camera</b> shows the phone's camera in a window and can record it (Android 12 or newer). A game controller connected to the Mac can play on the phone: switch it on in Settings → Mirroring.</p>
       </div>
     </div>
   </div>
@@ -159,6 +169,16 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
         <p>Open a photo or a file on the phone, tap <b>Share</b>, then <b>Quick Share</b>, and pick your Mac. A small card appears in the corner of the Mac's screen. Click <b>Accept</b>, and the file is saved in your Downloads folder.</p>
         <p>Phone and Mac must be on the same Wi-Fi. It also works with a phone you have never plugged in.</p>
       </div>
+      <div class="card">
+        <h3>Send from the Mac</h3>
+        <p>Click <b>Send to Phone</b> in the panel, add files, a text or a link, and scan the code with the phone's camera. Accept on the phone if it asks.</p>
+        <p>Files land in the phone's Downloads folder. One share holds up to 500 files; compress a folder first.</p>
+      </div>
+      <div class="card">
+        <h3>If the code only opens a web page</h3>
+        <p>Then the phone's Quick Share is too old for the code. Open Quick Share in the phone's settings, let everyone nearby share with you, and leave it open.</p>
+        <p>The phone shows up under <b>Nearby</b> on the Mac. Click <b>Send</b> next to it, then switch the phone back afterwards.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -175,7 +195,7 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
       <details><summary>It stutters over Wi-Fi</summary><p>Click the phone name for ping, jitter and Wi-Fi band details. A crowded 2.4 GHz network is the usual cause. Use a 5 GHz network, or Hotspot Mode, which links the Mac to the phone directly. The cable is always the smoothest.</p></details>
       <details><summary>My Mac doesn't show up in Quick Share</summary><p>Check that Quick Share visibility is still on, and that phone and Mac are on the same Wi-Fi. A guest network keeps devices apart, so it won't work there. The phone's own hotspot is not enough either: use a Wi-Fi network that both the phone and the Mac have joined. On the Mac, open System Settings → Privacy &amp; Security → Local Network and make sure Phone Mirror is switched on. If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.</p></details>
       <details><summary>The mirror window went black</summary><p>The phone went to sleep, usually because its power button was pressed. Right-click in the mirror window to wake it, then unlock with your PIN from the Mac's keyboard.</p></details>
-      <details><summary>There is no sound</summary><p>Sound needs Android 11 or newer. Turn on <b>Phone audio</b> in the panel. Click Apply Now to restart a running mirror. Changing quality keeps your audio choice.</p></details>
+      <details><summary>There is no sound</summary><p>Sound needs Android 11 or newer. Turn on <b>Audio</b> in the panel. Click Apply Now to restart a running mirror. Changing quality keeps your audio choice.</p></details>
       <details><summary>None of this helped</summary><p>Write to <a href="mailto:contactphonemirror@gmail.com">contactphonemirror@gmail.com</a> with your phone's model, its Android version, and what the first line of the menu says.</p></details>
       <details><summary>How do I undo all this?</summary><p>On the phone, open Developer options, tap “Revoke USB debugging authorisations”, and switch USB debugging off. On the Mac, quit Phone Mirror from its menu and drag it from Applications to the Bin.</p></details>
     </div>

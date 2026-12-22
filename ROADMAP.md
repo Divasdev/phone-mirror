@@ -1,5 +1,22 @@
 # Phone Mirror agent guide
 
+## 1.7 · build 18 (prepared, not released)
+
+Eleven additions, each in its own commit: phone apps in their own windows, reconnecting, shortcuts in every app, pinned apps, the toolbar, several phones with their own settings, the phone's camera, game controllers, sending with Quick Share, the phone's notifications, and Update Now. Release only when the owner says so.
+
+Everything was checked on the Mac with pretend phones. Try these on a real phone before the release:
+
+1. **Apps in windows**: open two apps, type in one, close it, pin one and open it from the panel. (Android 10+)
+2. **Reconnect**: switch the phone's Wi-Fi off for ten seconds during a mirror, then on again. Then cancel one.
+3. **Shortcuts**: ⌃⌥⌘M, ⌃⌥⌘S and ⌃⌥⌘R with another app in front.
+4. **Toolbar**: every button, moving the mirror window, hiding the bar.
+5. **Two phones**: choose one in the panel; check that each keeps its own quality and Pocket mode.
+6. **Camera**: back and front, and a short recording with sound. (Android 12+)
+7. **Controller**: connect one to the Mac, switch it on in Settings and play something.
+8. **Send to Phone**: scan the code with the phone's camera; then once from the Nearby list. Send a photo, a text and a link.
+9. **Alerts**: switch it on, allow the macOS question, send yourself a message, click it, mute an app. (Android 11+)
+10. **Update Now**: can only be tried from 1.7 to the version after it. Until then "Download by Hand" is the way back.
+
 ## 1.6.2 · build 17
 
 - Offer Connect Phone, Reconnect and Mirror, and Quick Share while disconnected. The connected phone name opens the connection menu. Keep the main action above the four shortcuts, labeled switches and inline choices.
@@ -17,7 +34,7 @@
 
 ## Working in this repository
 
-Read the safety and build notes in CLAUDE.md. Use Apple frameworks and SwiftPM. Keep subprocess arguments separate, preserve tool signature checks, validate LAN addresses, and keep personal data out of logs and fixtures. Use fake devices for tests. Ask the owner before changing a physical phone. No new telemetry, background discovery or automatic installation.
+Read the safety and build notes in CLAUDE.md. Use Apple frameworks and SwiftPM. Keep subprocess arguments separate, preserve tool signature checks, validate LAN addresses, and keep personal data out of logs and fixtures. Use fake devices for tests. Ask the owner before changing a physical phone. No new telemetry, background discovery or installation without a click.
 
 Run `swift test` and inspect light and dark snapshots using the picture tests. Check keyboard navigation, disconnected and unauthorized states, long phone names, recording, sleep and expiry. Run `./release.sh` before `Scripts/publish_site.sh`. Edit website sources under `website/`, then review generated `public/`. Pushing main publishes the website and the update feed. Verify the live download before announcing success. Keep separate GitHub releases and local installs distinct from the website deployment.
 
@@ -25,6 +42,5 @@ Run `swift test` and inspect light and dark snapshots using the picture tests. C
 
 These are proposals. Keep them out of current release claims.
 
-- **1.7** · Recover from a dropped Wi-Fi session with bounded retries and Cancel. Add a phone picker with per-device preferences, plus configurable global shortcuts for mirror, screenshot and recording.
-- **1.8** · Add a floating toolbar for Home, Back, Recents, volume and capture. Explore Mini mode with corner snapping, hover and keyboard controls, double-click restore and optional Pocket mode. Add favorite Android apps.
-- **2.0** · Explore sending with Quick Share, explicit clipboard actions, on-demand file previews, presentation mode with optional touch indicators, and recording controls for duration, destination and history. Scope protocol, privacy, cleanup and consent before implementation. Quick Share currently receives only.
+- Mini mode with corner snapping, hover and keyboard controls, double-click restore and optional Pocket mode.
+- Explicit clipboard actions, on-demand file previews, presentation mode with optional touch indicators, and recording controls for duration, destination and history. Scope privacy, cleanup and consent before implementation.
