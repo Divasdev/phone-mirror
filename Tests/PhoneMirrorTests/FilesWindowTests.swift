@@ -392,6 +392,11 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.quality = ConnectionQuality(link: .router, ping: .init(times: [7, 8, 9], sent: 3))
     state.favorites = ["Chat", "Maps", "Music", "Notes"].map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) }
     try await capture(panel, "menu.png")
+    let one = state.devices
+    state.devices = [Device(serial: "abc", state: "device", model: "Galaxy A54", connection: .usb)] + one
+    state.chosenSerial = one[0].serial
+    try await capture(panel, "menu-two.png")
+    state.devices = one
     state.audio = true
     state.alwaysOnTop = true
     state.preset = .smooth

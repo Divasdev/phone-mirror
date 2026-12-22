@@ -38,6 +38,11 @@ final class AppState: ObservableObject {
     /// The phone's apps, once loaded ("Open an App"), for the phone they were read from.
     @Published var phoneApps: (phone: String, apps: [PhoneApp])?
     @Published var isLoadingApps = false
+    /// The phone picked in the panel, when several are connected (memory only; PhonePicker.swift).
+    @Published var chosenSerial: String?
+    /// The phone model whose settings are in use, and whether they are being put in place right now.
+    var settingsModel: String?
+    var applyingProfile = false
     /// Pinned apps (AppsPage.swift).
     @Published var favorites: [PhoneApp] = [] { didSet { saveFavorites() } }
     /// Set while the app looks for a phone whose connection dropped (AppState+Reconnect.swift).
@@ -58,11 +63,13 @@ final class AppState: ObservableObject {
     @Published var preset: QualityPreset {
         didSet {
             defaults.set(preset.rawValue, forKey: "preset")
+            rememberPhoneSettings()
         }
     }
     @Published var pocketMode: Bool {
         didSet {
             defaults.set(pocketMode, forKey: "pocketMode")
+            rememberPhoneSettings()
             // Ticked or unticked while the phone is being mirrored: start the mirror again, so it
             // takes effect now and not only the next time.
             if isMirroring, canChangeStream, pocketMode != mirroringInPocketMode { restartMirror() }
@@ -70,12 +77,18 @@ final class AppState: ObservableObject {
     }
     @Published var stayAwake: Bool     { didSet { defaults.set(stayAwake, forKey: "stayAwake") } }
     @Published var realKeyboard: Bool  { didSet { defaults.set(realKeyboard, forKey: "realKeyboard") } }
-    @Published var audio: Bool         { didSet { defaults.set(audio, forKey: "audio") } }
+    @Published var audio: Bool {
+        didSet {
+            defaults.set(audio, forKey: "audio")
+            rememberPhoneSettings()
+        }
+    }
     @Published var showFPS: Bool       { didSet { defaults.set(showFPS, forKey: "showFPS") } }
     /// The mirror window stays above other windows. Applies at once (the mirror restarts).
     @Published var alwaysOnTop: Bool {
         didSet {
             defaults.set(alwaysOnTop, forKey: "alwaysOnTop")
+            rememberPhoneSettings()
             if isMirroring, canChangeStream, alwaysOnTop != mirroringOnTop { restartMirror() }
         }
     }
@@ -383,6 +396,7 @@ final class AppState: ObservableObject {
         guard let adb else { return }
         devices = await adb.devices()
         macRouterIP = MacNetwork.wifiRouterIP()
+        usePhoneSettings()
     }
 
     // MARK: Mirror
@@ -435,6 +449,7 @@ final class AppState: ObservableObject {
             return show(.phoneNotFound(details: reconnectOutput))
         }
 
+        usePhoneSettings()
         let settings = await streamSettings(for: target)
         await launch(settings, on: target, safeMode: encoderTweaksRejected.contains(encoderKey(target)),
                      startApp: startApp)
@@ -453,7 +468,8 @@ final class AppState: ObservableObject {
     /// Prefer a ready USB phone, then a ready Wi-Fi phone (private IPs only).
     /// Passing its exact serial with `-s` avoids the "multiple devices" error.
     func pickDevice(from list: [Device]) -> Device? {
-        Self.readyDevice(in: list, pinnedTo: mirroredSerial)
+        if mirroredSerial == nil, let chosen = list.first(where: { $0.serial == chosenSerial && $0.isReady }) { return chosen }
+        return Self.readyDevice(in: list, pinnedTo: mirroredSerial)
     }
 
     static func readyDevice(in list: [Device], pinnedTo serial: String?) -> Device? {

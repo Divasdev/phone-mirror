@@ -103,3 +103,43 @@ func releaseFeed() throws -> NewVersion {
     #expect(choices.count == QualityPreset.allCases.count)
     #expect(Set(choices.map(\.shortTitle)).count == choices.count)
 }
+
+@MainActor
+@Test func eachPhoneKeepsItsOwnSettings() throws {
+    let suite = "profile-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    let work = Device(serial: "AAA111", state: "device", model: "Pixel_8", connection: .usb)
+    let old = Device(serial: "192.168.1.9:5555", state: "device", model: "Galaxy_A54", connection: .wifi)
+    state.devices = [work, old]
+    state.usePhoneSettings()
+    #expect(state.currentPhone == work)
+    state.preset = .smooth
+    state.audio = true
+
+    state.chosenSerial = old.serial
+    #expect(state.currentPhone == old)
+    state.usePhoneSettings()
+    #expect(state.audio)               // new to this Mac: starts with what is set now
+    state.audio = false
+    state.preset = .lowLag
+
+    state.chosenSerial = work.serial
+    state.usePhoneSettings()
+    #expect(state.audio && state.preset == .smooth)
+    // The same phone over Wi-Fi is still the same phone.
+    state.devices = [Device(serial: "192.168.1.8:5555", state: "device", model: "Pixel_8", connection: .wifi)]
+    state.usePhoneSettings()
+    #expect(state.audio && state.preset == .smooth)
+
+    // A mirror is never disturbed, and stays with its own phone.
+    state.devices = [work, old]
+    state.mirroredSerial = work.serial
+    state.chosenSerial = old.serial
+    #expect(state.pickDevice(from: state.devices) == work)
+
+    // Neither the names nor the serial numbers are on disk.
+    let saved = "\(defaults.persistentDomain(forName: suite) ?? [:])"
+    for secret in ["Pixel", "Galaxy", "AAA111", "192.168"] { #expect(!saved.contains(secret)) }
+}

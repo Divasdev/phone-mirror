@@ -21,6 +21,7 @@ struct MenuContent: View {
                 AppsPage { navigation.page = .controls }
             } else {
                 if connected {
+                    PhonePicker()
                     mirror
                     actions.padding(.vertical, 10)
                     FavoritesRow { navigation.page = .apps }.padding(.bottom, 12)
