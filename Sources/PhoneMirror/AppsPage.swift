@@ -90,6 +90,7 @@ struct FavoritesRow: View {
                 }.help("Choose the apps you open most")
             }
         }
+        .buttonStyle(PanelPress())
         .disabled(state.isBusy || !state.toolsFound)
     }
 
@@ -97,7 +98,7 @@ struct FavoritesRow: View {
         VStack(spacing: 8) {
             tile()
             Text(name).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-        }.frame(maxWidth: .infinity).padding(.horizontal, 2).contentShape(Rectangle())
+        }.frame(maxWidth: .infinity).padding(.horizontal, 2).padding(.vertical, 3).contentShape(Rectangle())
     }
 }
 
@@ -134,13 +135,16 @@ struct AppsPage: View {
             Picker("Open apps in", selection: $state.appsInOwnWindow) {
                 Text("Own window").tag(true)
                 Text("In the mirror").tag(false)
-            }.pickerStyle(.segmented).labelsHidden()
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: .infinity)
 
             if state.appsForCurrentPhone != nil {
                 TextField("Search apps", text: $search.text).textFieldStyle(.roundedBorder)
                 list
             } else {
                 empty
+            }
+            if state.favorites.isEmpty, state.appsForCurrentPhone != nil {
+                Label("Click a pin to keep that app in the panel.", systemImage: "pin").font(.callout).foregroundStyle(.secondary)
             }
             HStack {
                 if state.appsInOwnWindow {
@@ -177,10 +181,10 @@ struct AppsPage: View {
                     Text(app.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Spacer(minLength: 0)
                 }.frame(height: 37).contentShape(Rectangle())
-            }.disabled(state.isBusy)
+            }.buttonStyle(PanelPress(radius: 8, spread: 6)).disabled(state.isBusy)
             Button { state.toggleFavorite(app) } label: {
                 Image(systemName: pinned ? "pin.fill" : "pin").font(.system(size: 12))
-                    .foregroundStyle(pinned ? Color.blue : .secondary).frame(width: 26, height: 30).contentShape(Rectangle())
+                    .foregroundStyle(pinned ? Color.blue : .secondary.opacity(0.7)).frame(width: 26, height: 30).contentShape(Rectangle())
             }
             .disabled(!pinned && state.favorites.count >= AppState.maxFavorites)
             .help(pinned ? "Unpin" : "Pin to the panel (up to \(AppState.maxFavorites))")

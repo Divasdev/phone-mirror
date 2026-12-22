@@ -23,8 +23,10 @@ struct MenuContent: View {
                 if connected {
                     PhonePicker()
                     mirror
-                    actions.padding(.vertical, 10)
-                    FavoritesRow { navigation.page = .apps }.padding(.bottom, 12)
+                    actions.padding(.vertical, 7)
+                    if !state.favorites.isEmpty {
+                        FavoritesRow { navigation.page = .apps }.padding(.bottom, 9)
+                    }
                 } else {
                     connect.padding(.bottom, 12)
                 }
@@ -182,7 +184,9 @@ struct MenuContent: View {
             camera
             Button { navigation.page = .apps } label: { action("Apps", "square.grid.2x2") }
                 .keyboardShortcut("a").disabled(!state.toolsFound)
+                .help("Open a phone app, or pin the ones you use most (⌘A)")
         }
+        .buttonStyle(PanelPress())
     }
 
     private var camera: some View {
@@ -249,6 +253,7 @@ struct MenuContent: View {
                 }
             }
         }
+        .buttonStyle(PanelPress(radius: 9, spread: 8))
         .padding(.horizontal, 13).padding(.vertical, 2).mirrorGroup()
     }
 
@@ -256,17 +261,17 @@ struct MenuContent: View {
     private var switches: some View {
         HStack(alignment: .top, spacing: 0) {
             Group {
-            SwitchTile("Audio", "speaker.wave.2.fill", $state.audio, help: "Play the phone’s sound on this Mac")
-            SwitchTile("Pocket", "moon.fill", $state.pocketMode,
-                       help: "Pocket mode: keep the phone screen dark. Changing this restarts the mirror.")
-            SwitchTile("On top", "pin.fill", $state.alwaysOnTop,
-                       help: "Keep the mirror above other windows. Changing this restarts the mirror.")
+                SwitchTile("Audio", "speaker.wave.2.fill", $state.audio, help: "Play the phone’s sound on this Mac")
+                SwitchTile("Pocket", "moon.fill", $state.pocketMode,
+                           help: "Pocket mode: keep the phone screen dark. Changing this restarts the mirror.")
+                SwitchTile("On top", "pin.fill", $state.alwaysOnTop,
+                           help: "Keep the mirror above other windows. Changing this restarts the mirror.")
             }.disabled(!state.canChangeStream)
             SwitchTile("Toolbar", "ellipsis.rectangle.fill", $state.showToolbar,
                        help: "Show Back, Home, Recents, volume and capture buttons next to the mirror")
             SwitchTile("Alerts", "bell.fill", state.phoneAlertsSwitch, help: "Show the phone’s notifications on this Mac")
         }
-        .padding(.top, 12)
+        .padding(.top, 8)
     }
 
     private func back(_ title: String) -> some View {

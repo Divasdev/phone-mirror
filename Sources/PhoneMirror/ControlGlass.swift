@@ -49,6 +49,38 @@ struct ControlPress: ButtonStyle {
     }
 }
 
+/// The panel's buttons: a soft highlight under the pointer shows what can be clicked.
+/// `spread` lets the highlight of a full-width row reach past its text.
+struct PanelPress: ButtonStyle {
+    var radius: CGFloat = 10
+    var spread: CGFloat = 0
+
+    func makeBody(configuration: Configuration) -> some View {
+        Highlight(label: configuration.label, pressed: configuration.isPressed, radius: radius, spread: spread)
+    }
+
+    private struct Highlight<Label: View>: View {
+        final class Pointer: ObservableObject { @Published var isOver = false }
+        let label: Label
+        let pressed: Bool, radius: CGFloat, spread: CGFloat
+        @StateObject private var pointer = Pointer()
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.accessibilityReduceMotion) private var still
+
+        var body: some View {
+            label
+                .opacity(enabled ? 1 : 0.45)
+                .background {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(.primary.opacity(!enabled ? 0 : pressed ? 0.15 : pointer.isOver ? 0.08 : 0))
+                        .padding(.horizontal, -spread)
+                }
+                .onHover { pointer.isOver = $0 }
+                .animation(still ? nil : .easeOut(duration: 0.12), value: pointer.isOver)
+        }
+    }
+}
+
 struct MirrorButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -78,6 +110,7 @@ struct SwitchTile: View {
     let title: String, symbol: String, help: String
     @Binding var isOn: Bool
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var still
 
     init(_ title: String, _ symbol: String, _ isOn: Binding<Bool>, help: String) {
         self.title = title
@@ -99,8 +132,10 @@ struct SwitchTile: View {
                     .overlay(Circle().strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0), lineWidth: 1))
                 Text(title).font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(isOn ? .primary : .secondary).lineLimit(1)
-            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+            }.frame(maxWidth: .infinity).padding(.vertical, 3).contentShape(Rectangle())
+                .animation(still ? nil : .easeOut(duration: 0.15), value: isOn)
         }
+        .buttonStyle(PanelPress())
         .help(help)
         .accessibilityLabel(title).accessibilityValue(isOn ? "On" : "Off").accessibilityHint(help)
         .accessibilityAddTraits(.isToggle)

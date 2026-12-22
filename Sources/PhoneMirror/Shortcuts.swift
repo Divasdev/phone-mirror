@@ -25,6 +25,13 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .record:     return "record.circle"
         }
     }
+    var tint: Color {
+        switch self {
+        case .mirror:     return .blue
+        case .screenshot: return .green
+        case .record:     return .red
+        }
+    }
     var defaultsKey: String { "shortcut.\(rawValue)" }
 
     var standard: KeyCombo {
@@ -230,26 +237,22 @@ struct ShortcutsView: View {
     @ObservedObject var shortcuts: Shortcuts
 
     var body: some View {
-        VStack(spacing: 0) {
-            Toggle(isOn: Binding(get: { shortcuts.isOn }, set: shortcuts.setOn)) {
-                HStack { Label("Use shortcuts in every app", systemImage: "keyboard"); Spacer() }
-            }.frame(height: 41)
+        SettingsGroup("Keys that work in every app") {
+            SettingSwitch("Use shortcuts in every app", "Also while the panel is closed.", icon: "keyboard.fill", tint: .gray,
+                          isOn: Binding(get: { shortcuts.isOn }, set: shortcuts.setOn), first: true)
             ForEach(ShortcutAction.allCases) { action in
-                Divider()
-                HStack {
-                    Label(action.title, systemImage: action.symbol)
-                    Spacer()
+                SettingRow(action.title, icon: action.symbol, tint: action.tint) {
                     ShortcutField(shortcuts: shortcuts, action: action)
-                }.frame(height: 43).disabled(!shortcuts.isOn)
+                }.disabled(!shortcuts.isOn)
             }
-        }.padding(.horizontal, 15).mirrorGroup()
+        }
         if !shortcuts.taken.isEmpty {
             Label("Another app already uses \(shortcuts.taken.compactMap { shortcuts.combos[$0]?.label }.sorted().joined(separator: ", ")). Choose different keys.",
                   systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
         }
         HStack(alignment: .top) {
             Text("Click a shortcut, then press the new keys, with at least two of ⌘ ⌥ ⌃. Press Delete to remove it. Phone Mirror only notices these keys and can’t see what you type.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Reset") { shortcuts.reset() }
         }

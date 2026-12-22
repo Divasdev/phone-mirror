@@ -218,6 +218,13 @@ struct SetupView: View {
         }
     }
 
+    private func tip(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(.blue).frame(width: 20).accessibilityHidden(true)
+            Text(text).foregroundStyle(.secondary)
+        }
+    }
+
     private var usb: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Connect with USB").font(.title.bold())
@@ -233,6 +240,12 @@ struct SetupView: View {
                     SetupWindowController.shared.close()
                     AppState.shared.mirror()
                 }.buttonStyle(MirrorButtonStyle()).keyboardShortcut(.defaultAction)
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("Worth trying next").font(.headline)
+                    tip("square.grid.2x2", "Open a phone app in its own Mac window: Apps in the panel.")
+                    tip("paperplane", "Send files, a text or a link to the phone: Send to Phone.")
+                    tip("keyboard", "Mirror from any app with \(ShortcutAction.mirror.standard.label).")
+                }.padding(.top, 4)
             } else if guide.phone == .waitingForAllow {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Allow this Mac on your phone", systemImage: "lock.open").font(.headline)
@@ -251,7 +264,7 @@ struct SetupView: View {
                     Text("Waiting for your phone…").font(.headline)
                 }
             }
-            Text(guide.engineLine).font(.caption).foregroundStyle(.secondary)
+            if !guide.phone.isReady { Text(guide.engineLine).font(.caption).foregroundStyle(.secondary) }
         }.fixedSize(horizontal: false, vertical: true)
     }
 }

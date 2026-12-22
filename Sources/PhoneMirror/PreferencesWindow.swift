@@ -4,12 +4,12 @@ import SwiftUI
 final class PreferencesWindow {
     static let shared = PreferencesWindow()
     private lazy var window: NSWindow = {
-        let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 494),
+        let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
                                  styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Phone Mirror Settings"
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: PreferencesView().environmentObject(AppState.shared))
-        window.setContentSize(NSSize(width: 500, height: 494))
+        window.setContentSize(NSSize(width: 520, height: 600))
         window.center()
         return window
     }()
@@ -55,61 +55,62 @@ struct PreferencesView: View {
     }
 
     private var mirroring: some View {
-        Group {
-            VStack(spacing: 0) {
-                HStack {
-                    Label("Video quality", systemImage: "slider.horizontal.3")
-                    Spacer()
-                    Picker("Video quality", selection: $state.preset) {
-                        ForEach(QualityPreset.panelOrder) { Text($0.title).tag($0) }
-                    }.labelsHidden().frame(width: 175)
-                }.frame(height: 43)
-                setting("Phone audio", "speaker.wave.2", $state.audio)
-                setting("Pocket mode", "moon", $state.pocketMode)
-                setting("Always on top", "pin", $state.alwaysOnTop)
-                setting("Stay awake while charging", "bolt", $state.stayAwake)
-                setting("Real keyboard mode", "keyboard", $state.realKeyboard)
-                setting("Use the Mac’s game controller on the phone", "gamecontroller", $state.gamepad)
-                setting("Reconnect when the connection drops", "arrow.clockwise", $state.autoReconnect)
-                setting("Show frame rate in the menu bar", "speedometer", $state.showFPS)
-            }.padding(.horizontal, 15).mirrorGroup().disabled(!state.canChangeStream)
-            StreamNotice()
-            if !state.recordingActive {
-                Text("Pocket mode keeps the phone screen dark and locks it when mirroring ends. Changing Pocket mode or Always on top restarts the mirror. Audio uses extra bandwidth over Wi-Fi.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 18) {
+            if state.recordingActive || state.needsApply { StreamNotice().padding(.horizontal, 4) }
+            Group {
+                SettingsGroup("Picture and sound") {
+                    SettingRow("Video quality", icon: "slider.horizontal.3", tint: .blue, first: true) {
+                        Picker("Video quality", selection: $state.preset) {
+                            ForEach(QualityPreset.panelOrder) { Text($0.title).tag($0) }
+                        }.labelsHidden().frame(width: 175)
+                    }
+                    SettingSwitch("Phone audio", "Uses extra bandwidth over Wi-Fi.", icon: "speaker.wave.2.fill", tint: .pink, isOn: $state.audio)
+                    SettingSwitch("Show frame rate in the menu bar", icon: "speedometer", tint: .gray, isOn: $state.showFPS)
+                }
+                SettingsGroup("The phone") {
+                    SettingSwitch("Pocket mode", "Keeps the phone’s screen dark and locks it when mirroring ends. Changing it restarts the mirror.",
+                                  icon: "moon.fill", tint: .indigo, isOn: $state.pocketMode, first: true)
+                    SettingSwitch("Stay awake while charging", icon: "bolt.fill", tint: .orange, isOn: $state.stayAwake)
+                    SettingSwitch("Reconnect when the connection drops", "Tries for a short while. You can cancel it in the panel.",
+                                  icon: "arrow.clockwise", tint: .green, isOn: $state.autoReconnect)
+                }
+                SettingsGroup("Window and controls") {
+                    SettingSwitch("Always on top", "Changing it restarts the mirror.", icon: "pin.fill", tint: .blue, isOn: $state.alwaysOnTop, first: true)
+                    SettingSwitch("Real keyboard mode", "The Mac’s keyboard acts like one plugged into the phone.",
+                                  icon: "keyboard.fill", tint: .gray, isOn: $state.realKeyboard)
+                    SettingSwitch("Use the Mac’s game controller on the phone", icon: "gamecontroller.fill", tint: .purple, isOn: $state.gamepad)
+                }
+            }.disabled(!state.canChangeStream)
         }
     }
 
     private var general: some View {
-        Group {
-            VStack(spacing: 0) {
-                setting("Show the phone’s notifications on this Mac", "bell", state.phoneAlertsSwitch, first: true)
-                setting("Include the text of messages", "text.bubble", $state.alertsShowText).disabled(!state.phoneAlertsOn)
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsGroup("Phone notifications", note: "While this is on, the phone is asked every 5 seconds what is new. Phone Mirror saves and sends none of it; macOS lists it in Notification Center. Android 11 or later.") {
+                SettingSwitch("Show the phone’s notifications on this Mac", icon: "bell.fill", tint: .red, isOn: state.phoneAlertsSwitch, first: true)
+                SettingSwitch("Include the text of messages", icon: "text.bubble.fill", tint: .green, isOn: $state.alertsShowText)
+                    .disabled(!state.phoneAlertsOn)
                 if !state.mutedAlertApps.isEmpty {
-                    Divider()
-                    HStack {
-                        Label("Muted: \(mutedNames)", systemImage: "bell.slash").lineLimit(1)
-                        Spacer()
+                    SettingRow("Muted apps", mutedNames, icon: "bell.slash.fill", tint: .gray) {
                         Button("Unmute All") { state.mutedAlertApps = [] }
-                    }.frame(height: 41)
+                    }
                 }
-            }.padding(.horizontal, 15).mirrorGroup()
-            Text("While this is on, the phone is asked every 5 seconds what is new. Phone Mirror saves and sends none of it; macOS lists it in Notification Center. Android 11 or later.")
-                .font(.callout).foregroundStyle(.secondary)
-            VStack(spacing: 0) {
-                setting("Launch at login", "power", Binding(get: { state.launchAtLogin }, set: state.setLaunchAtLogin), first: true)
-                setting("Turn off wireless debugging on quit", "wifi", $state.autoDisableWirelessOnQuit)
-                setting("Notify me about updates", "arrow.down.circle", $state.updateCheckOn)
-                setting("Send anonymous usage counts", "chart.bar", $state.usageCountOn)
-            }.padding(.horizontal, 15).mirrorGroup()
-            Text("Counts installs, opens, mirroring and Quick Share use with a random identifier, app version, macOS version and chip type. No phone or file details.")
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Text("Phone Mirror \(AppState.appVersion)").foregroundStyle(.secondary)
-                Spacer()
-                Button("Check for Updates…") { state.checkForUpdatesNow() }.disabled(state.isBusy)
-            }.padding(15).mirrorGroup()
+            }
+            SettingsGroup("Phone Mirror") {
+                SettingSwitch("Launch at login", icon: "power", tint: .green,
+                              isOn: Binding(get: { state.launchAtLogin }, set: state.setLaunchAtLogin), first: true)
+                SettingSwitch("Turn off wireless debugging on quit", "Otherwise it stays on after Phone Mirror has closed.",
+                              icon: "wifi", tint: .blue, isOn: $state.autoDisableWirelessOnQuit)
+            }
+            SettingsGroup("Updates and privacy") {
+                SettingRow("Phone Mirror \(AppState.appVersion)", icon: "arrow.down", tint: .blue, first: true) {
+                    Button("Check for Updates…") { state.checkForUpdatesNow() }.disabled(state.isBusy)
+                }
+                SettingSwitch("Notify me about updates", "Looks once a day on phonemirror.in.", icon: "app.badge.fill", tint: .orange, isOn: $state.updateCheckOn)
+                SettingSwitch("Send anonymous usage counts",
+                              "Counts installs, opens, mirroring and Quick Share use with a random identifier, app version, macOS version and chip type. No phone or file details.",
+                              icon: "chart.bar.fill", tint: .teal, isOn: $state.usageCountOn)
+            }
         }
     }
 
@@ -119,35 +120,133 @@ struct PreferencesView: View {
     }
 
     private var help: some View {
-        VStack(spacing: 0) {
-            helpLink("Getting Started", "questionmark.circle") { state.showSetup() }
-            Divider()
-            helpLink("A Note from Divas", "heart") { ThankYouWindowController.shared.show() }
-            Divider()
-            helpLink("Show scrcpy output", "terminal") { state.showScrcpyOutput() }
-            if state.lastError != nil {
-                Divider()
-                helpLink("Last error details", "exclamationmark.triangle") { state.showLastErrorDetails() }
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsGroup("Getting going") {
+                SettingLink("Getting Started", "Connect a phone by cable or Wi-Fi.", icon: "sparkles", tint: .blue, first: true) { state.showSetup() }
+                SettingLink("Setup guide", "Steps for each phone brand, on phonemirror.in.", icon: "book.fill", tint: .orange) {
+                    NSWorkspace.shared.open(ThankYouNote.website.appendingPathComponent("setup", isDirectory: true))
+                }
             }
-        }.padding(.horizontal, 15).mirrorGroup()
-    }
-
-    private func setting(_ title: String, _ icon: String, _ binding: Binding<Bool>, first: Bool = false) -> some View {
-        VStack(spacing: 0) {
-            if !first { Divider() }
-            Toggle(isOn: binding) {
-                HStack { Label(title, systemImage: icon); Spacer() }
-            }.frame(height: 41)
+            SettingsGroup("The person behind it") {
+                SettingLink("A Note from Divas", icon: "heart.fill", tint: .pink, first: true) { ThankYouWindowController.shared.show() }
+                SettingLink("Write to Divas", "Something doesn’t work, or you wish for something.", icon: "envelope.fill", tint: .blue) {
+                    NSWorkspace.shared.open(ThankYouNote.contact)
+                }
+            }
+            SettingsGroup("If something went wrong") {
+                SettingLink("Show scrcpy output", "The technical log of the last mirror.", icon: "terminal.fill", tint: .gray, first: true) { state.showScrcpyOutput() }
+                if state.lastError != nil {
+                    SettingLink("Last error details", icon: "exclamationmark.triangle.fill", tint: .red) { state.showLastErrorDetails() }
+                }
+            }
         }
     }
+}
 
-    private func helpLink(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Label(title, systemImage: icon)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-            }.frame(height: 46).contentShape(Rectangle())
-        }.buttonStyle(ControlPress())
+// MARK: - The parts of a settings page
+
+/// A small title, a card with rows, and perhaps a note under it.
+struct SettingsGroup<Rows: View>: View {
+    let title: String, note: String?
+    let rows: Rows
+
+    init(_ title: String, note: String? = nil, @ViewBuilder rows: () -> Rows) {
+        self.title = title
+        self.note = note
+        self.rows = rows()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(.system(size: 13, weight: .semibold)).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) { rows }.padding(.horizontal, 13).padding(.vertical, 3).mirrorGroup()
+            if let note {
+                Text(note).font(.callout).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// The icon and the words of one row. The icon always has the same width, so that all the words line up.
+struct SettingLabel: View {
+    let title: String, detail: String?, icon: String, tint: Color
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        HStack(spacing: 11) {
+            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.gradient)
+                .overlay { Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) }
+                .frame(width: 24, height: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).lineLimit(1)
+                if let detail {
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+        }.padding(.vertical, 8).frame(minHeight: 42).opacity(enabled ? 1 : 0.5)
+    }
+}
+
+/// A row with something of its own on the right.
+struct SettingRow<Control: View>: View {
+    let label: SettingLabel, first: Bool
+    let control: Control
+
+    init(_ title: String, _ detail: String? = nil, icon: String, tint: Color, first: Bool = false, @ViewBuilder control: () -> Control) {
+        label = SettingLabel(title: title, detail: detail, icon: icon, tint: tint)
+        self.first = first
+        self.control = control()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !first { Divider().padding(.leading, 35) }
+            HStack(spacing: 0) { label; control }
+        }
+    }
+}
+
+struct SettingSwitch: View {
+    let label: SettingLabel, first: Bool
+    @Binding var isOn: Bool
+
+    init(_ title: String, _ detail: String? = nil, icon: String, tint: Color, isOn: Binding<Bool>, first: Bool = false) {
+        label = SettingLabel(title: title, detail: detail, icon: icon, tint: tint)
+        self.first = first
+        _isOn = isOn
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !first { Divider().padding(.leading, 35) }
+            Toggle(isOn: $isOn) { label }.controlSize(.small)
+        }
+    }
+}
+
+struct SettingLink: View {
+    let label: SettingLabel, first: Bool
+    let action: () -> Void
+
+    init(_ title: String, _ detail: String? = nil, icon: String, tint: Color, first: Bool = false, action: @escaping () -> Void) {
+        label = SettingLabel(title: title, detail: detail, icon: icon, tint: tint)
+        self.first = first
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !first { Divider().padding(.leading, 35) }
+            Button(action: action) {
+                HStack(spacing: 0) {
+                    label
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }.contentShape(Rectangle())
+            }.buttonStyle(ControlPress())
+        }
     }
 }
