@@ -185,6 +185,8 @@ extension AppState {
             for _ in 0..<170 where isMirroring { try? await Task.sleep(for: .milliseconds(100)) }
         }
 
+        for window in phoneWindows where ADB.connectionType(for: window.serial) == .wifi { closePhoneWindow(window.id) }
+
         let current = await adb.devices()
         let paired = Set(await adb.mdnsServices().filter { $0.kind == .connect }.map { "\($0.ip):\($0.port)" })
         let plan = Self.wirelessOffPlan(current, pairedAddresses: paired, savedIP: savedIP, port: wirelessPort)

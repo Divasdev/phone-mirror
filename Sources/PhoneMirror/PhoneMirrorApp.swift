@@ -58,18 +58,27 @@ struct AppsMenu: View {
             let installed = apps.filter { !$0.builtIn }
             let builtIn = apps.filter(\.builtIn)
             ForEach(installed) { app in
-                Button(app.name) { state.openApp(app) }
+                Button(app.name) { state.launchApp(app) }
             }
             if !builtIn.isEmpty {
                 if !installed.isEmpty { Divider() }
                 Menu("System Apps") {
                     ForEach(builtIn) { app in
-                        Button(app.name) { state.openApp(app) }
+                        Button(app.name) { state.launchApp(app) }
                     }
                 }
             }
             Divider()
-            Text(state.isMirroring ? "The app opens in the mirror." : "The mirror starts with the app on screen.")
+            Picker("Open Apps In", selection: $state.appsInOwnWindow) {
+                Text("Their Own Mac Window").tag(true)
+                Text("The Mirror").tag(false)
+            }
+            Picker("Window Shape", selection: $state.appWindowShape) {
+                ForEach(AppWindowShape.allCases) { Text($0.title).tag($0) }
+            }.disabled(!state.appsInOwnWindow)
+            if !state.phoneWindows.isEmpty {
+                Button("Close All App Windows") { state.closeAllPhoneWindows() }
+            }
             Button("Refresh Apps") { state.loadApps() }
         } else if state.currentPhone == nil {
             Text("Connect your phone first.")

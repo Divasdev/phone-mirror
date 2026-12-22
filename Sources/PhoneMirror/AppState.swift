@@ -38,6 +38,9 @@ final class AppState: ObservableObject {
     /// The phone's apps, once loaded ("Open an App"), for the phone they were read from.
     @Published var phoneApps: (phone: String, apps: [PhoneApp])?
     @Published var isLoadingApps = false
+    /// Phone apps that are open in their own Mac windows (PhoneWindows.swift).
+    @Published var phoneWindows: [PhoneWindow] = []
+    var phoneWindowRunners: [UUID: ScrcpyRunner] = [:]
     /// A newer version that phonemirror.in announced (see UpdateCheck.swift).
     @Published var availableUpdate: NewVersion?
 
@@ -69,6 +72,13 @@ final class AppState: ObservableObject {
             defaults.set(alwaysOnTop, forKey: "alwaysOnTop")
             if isMirroring, canChangeStream, alwaysOnTop != mirroringOnTop { restartMirror() }
         }
+    }
+    /// "Open apps in their own window" (on) or inside the mirror (off).
+    @Published var appsInOwnWindow: Bool {
+        didSet { defaults.set(appsInOwnWindow, forKey: "appsInOwnWindow") }
+    }
+    @Published var appWindowShape: AppWindowShape {
+        didSet { defaults.set(appWindowShape.rawValue, forKey: "appWindowShape") }
     }
     @Published var autoDisableWirelessOnQuit: Bool {
         didSet { defaults.set(autoDisableWirelessOnQuit, forKey: "autoDisableWirelessOnQuit") }
@@ -222,6 +232,8 @@ final class AppState: ObservableObject {
         audio = defaults.bool(forKey: "audio")
         showFPS = defaults.bool(forKey: "showFPS")
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
+        appsInOwnWindow = defaults.object(forKey: "appsInOwnWindow") as? Bool ?? true
+        appWindowShape = AppWindowShape(rawValue: defaults.string(forKey: "appWindowShape") ?? "") ?? .phone
         autoDisableWirelessOnQuit = defaults.object(forKey: "autoDisableWirelessOnQuit") as? Bool ?? true
         visibility = defaults.bool(forKey: "quickShareReceive") ? .always : .off
         usageCountOn = usage.isOn
@@ -435,7 +447,7 @@ final class AppState: ObservableObject {
 
     /// Turn the chosen preset into concrete settings. "Auto" looks at the connection:
     /// USB → Best, Wi-Fi → Low latency, weak Wi-Fi → Low latency at half the bitrate.
-    private func streamSettings(for target: Device) async -> StreamSettings {
+    func streamSettings(for target: Device) async -> StreamSettings {
         switch preset {
         case .best:       return .best
         case .smooth:     return .smooth
@@ -813,6 +825,7 @@ final class AppState: ObservableObject {
     func cleanupForQuit() {
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
         finishRecording()
+        for runner in phoneWindowRunners.values { runner.stopAndWait() }
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
 

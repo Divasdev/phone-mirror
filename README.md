@@ -60,7 +60,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
   it, and the phone is connected over Wi-Fi without ever being plugged in. See "Pair without a cable" below.
 - **Screenshot** (full size, straight from the phone, onto the Desktop) and **Record**
   (a video in the Movies folder). See "Screenshots and recordings" below.
-- **Apps**: the phone's apps in a submenu; pick one and it opens in the mirror.
+- **Apps**: pick one of the phone's apps and it opens in its own Mac window (or in the mirror).
 - **Settings → Mirroring → Always on top**, and the phone’s battery in the panel with a warning when it gets warm.
 - **A Note from Divas**: a thank-you, shown once per Mac (to people who already used the app, the first time a
   new version starts; to new people, after their first mirror that ran for a while; never at the very first
@@ -177,11 +177,18 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
 - The menu's **Show "…" in Finder** opens the newest screenshot or recording.
 - Apps that hide their screen (banking apps, some video apps) come out black, as in the mirror itself.
 
-## Open an app on the phone
-Menu → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds;
-it's kept until you quit). Then pick an app: while mirroring it opens on the phone straight away, otherwise
-the mirror starts with that app on the screen. Apps that came with the phone (Camera, Settings, …) are in
-the "Came with the phone" submenu.
+## Phone apps in their own Mac windows
+Menu → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds; it's kept until you quit).
+Then pick an app: it opens in **its own Mac window** while the phone's own screen carries on with something
+else. Up to four at once. Closing the window closes the app's display.
+
+- **Open Apps In → The Mirror** goes back to the old way: the app opens on the phone's own screen, in the mirror.
+- **Window Shape**: *Phone* (like a phone screen) or *Tablet* (wide enough for large-screen layouts).
+- Needs Android 10 or newer. Some apps refuse to run on a second display, or show themselves on the phone's
+  screen instead: that is up to the app and the phone. Open those in the mirror.
+- The phone's sound plays through the first window only, and only if nothing is being mirrored.
+
+Each window is a scrcpy process of its own (`--new-display`, `--start-app`); see `PhoneWindows.swift`.
 
 ## Why these settings? (measured)
 Measured on a POCO X4 Pro (Snapdragon 695, Android 13) with `Tools/latency_bench.py`, over a 2.4 GHz home router:

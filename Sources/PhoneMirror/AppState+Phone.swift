@@ -144,7 +144,12 @@ extension AppState {
         phoneApps = (appListKey(phone), apps)
     }
 
-    /// Opens one of the phone's apps. While mirroring it opens right away on the phone; otherwise
+    /// A click on an app: its own Mac window or the mirror, whichever is chosen in the menu.
+    func launchApp(_ app: PhoneApp) {
+        if appsInOwnWindow { openInWindow(app) } else { openApp(app) }
+    }
+
+    /// Opens one of the phone's apps in the mirror. While mirroring it opens right away on the phone; otherwise
     /// the mirror starts with that app on the screen.
     func openApp(_ app: PhoneApp) {
         guard Validation.isSafePackageName(app.package) else { return }

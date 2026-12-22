@@ -99,7 +99,12 @@ struct MirrorOptions: Equatable {
     ///    also on (the state right after "Go Wireless", before the cable is unplugged). With this
     ///    option every start worked: cable, Wi-Fi, and both together.
     static func basics(serial: String) -> [String] {
-        ["-s", serial, "--window-title=Phone Mirror", "--no-terminal-title", "--force-adb-forward"]
+        connection(serial: serial) + ["--window-title=Phone Mirror"]
+    }
+
+    /// The same, without a window title: for the extra windows, which have their own.
+    static func connection(serial: String) -> [String] {
+        ["-s", serial, "--no-terminal-title", "--force-adb-forward"]
     }
 
     var pocketMode = false
