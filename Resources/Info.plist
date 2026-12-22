@@ -33,7 +33,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Phone Mirror uses your local network to reach your phone, to pair with it without a cable, and to receive files your phone sends with Quick Share.</string>
+	<string>Phone Mirror uses your local network to reach your phone, to pair with it without a cable, and to send and receive files with Quick Share.</string>
 	<key>PMUsageCountAppID</key>
 	<string>3133BBB6-BD2E-4E80-B573-75676B4E6C1E</string>
 </dict>

@@ -188,7 +188,7 @@ import Testing
 
 /// The receiving side, as the app sets it up, with a temporary folder instead of Downloads.
 @MainActor
-private final class TestMac {
+final class TestMac {
     let receiver = QuickShareReceiver()
     let folder: URL
     var asked: [IncomingShare] = []
@@ -410,7 +410,7 @@ private final class PretendPhone: @unchecked Sendable {
     }
 }
 
-private func sampleData(_ count: Int) -> Data {
+func sampleData(_ count: Int) -> Data {
     Data((0..<count).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
 }
 
@@ -661,7 +661,7 @@ extension PretendPhone {
 // MARK: The same, against the separately written Python phone
 
 /// Tools/quickshare_fake_phone.py, if its one-time setup has been done.
-private struct PythonPhone {
+struct PythonPhone {
     let python: URL
     let script: URL
     let definitions: URL
@@ -674,6 +674,24 @@ private struct PythonPhone {
         let files = FileManager.default
         guard files.isExecutableFile(atPath: python.path), files.fileExists(atPath: script.path),
               files.fileExists(atPath: definitions.appendingPathComponent("wire_format_pb2.py").path) else { return nil }
+    }
+
+    /// Starts it as the receiving phone and hands the port it listens on to `body`. Returns what it printed.
+    func receive(into folder: URL, _ arguments: [String] = [], body: (UInt16) async throws -> Void) async throws -> [String] {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = python
+        process.arguments = ["-I", script.path, "--pb", definitions.path, "--receive", folder.path] + arguments
+        process.environment = ["PATH": "/usr/bin:/bin"]
+        process.standardOutput = pipe
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        var lines = pipe.fileHandleForReading.bytes.lines.makeAsyncIterator()
+        let first = try #require(try await lines.next())
+        let port = try #require(UInt16(first.replacingOccurrences(of: "PORT ", with: "")))
+        try await body(port)
+        var printed: [String] = []
+        while let line = try await lines.next() { printed.append(line) }
+        return printed
     }
 
     func send(to port: UInt16, _ arguments: [String]) async -> ProcessResult {

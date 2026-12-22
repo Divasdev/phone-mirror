@@ -316,6 +316,43 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     }
 }
 
+@MainActor
+@Test(.timeLimit(.minutes(1))) func pictureOfTheSendWindow() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    let source = FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-send-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: source) }
+    let files = try ["Beach.jpg", "Trip plan with a rather long name for a file.pdf", "Song.m4a"].map { name in
+        let url = source.appendingPathComponent(name)
+        try Data(count: 2_400_000).write(to: url)
+        return url
+    }
+    let phone = try nearbyDevice("Pixel 8"), tablet = try nearbyDevice("Galaxy Tab", kind: .tablet)
+    let states: [(String, PhoneSending)] = [
+        ("send-empty.png", PhoneSending()),
+        ("send-files.png", PhoneSending(files: files, devices: [phone, tablet])),
+        ("send-waiting.png", PhoneSending(step: .waiting("Pixel 8", code: "4821"), files: files)),
+        ("send-sending.png", PhoneSending(step: .sending("Pixel 8", done: 4_600_000, total: 7_200_000), files: files)),
+        ("send-done.png", PhoneSending(step: .done("Pixel 8", .sent), files: files)),
+        ("send-failed.png", PhoneSending(step: .done("Pixel 8", .unanswered), files: files)),
+    ]
+    for (name, sending) in states {
+        let host = NSHostingView(rootView: SendView().environmentObject(sending))
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "Send to Phone"
+        window.isReleasedWhenClosed = false
+        window.appearance = pictureAppearance
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        host.layoutSubtreeIfNeeded()
+        try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        window.close()
+    }
+}
+
 /// PHONEMIRROR_SNAPSHOT_LOOK=light or =dark picks the look of the pictures; without it they
 /// follow the Mac's current setting. (The website uses the light ones.)
 @MainActor

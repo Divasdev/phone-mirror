@@ -319,7 +319,7 @@ final class QuickShareInbound: @unchecked Sendable {
             events.ask(offer)
         case .cancel:
             end(share == nil ? nil : .cancelledByPhone)
-        case .pairedKeyResult, .response, .other:
+        case .pairedKeyResult, .pairedKeyEncryptionSigned, .response, .other:
             break
         }
     }

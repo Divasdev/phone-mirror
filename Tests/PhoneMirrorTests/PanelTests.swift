@@ -143,3 +143,13 @@ func releaseFeed() throws -> NewVersion {
     let saved = "\(defaults.persistentDomain(forName: suite) ?? [:])"
     for secret in ["Pixel", "Galaxy", "AAA111", "192.168"] { #expect(!saved.contains(secret)) }
 }
+
+@Test func theWirelessWarningIsNeverHiddenBehindMore() {
+    func notice(_ id: String, always: Bool = false) -> PanelNotice { PanelNotice(id: id, text: id, alwaysShown: always) }
+    let few = [notice("a"), notice("b"), notice("c")]
+    #expect(PanelNotice.arrange(few).shown.map(\.id) == ["a", "b", "c"])
+    #expect(PanelNotice.arrange(few).more.isEmpty)
+    let many = [notice("a"), notice("b"), notice("c"), notice("wireless", always: true), notice("d")]
+    #expect(PanelNotice.arrange(many).shown.map(\.id) == ["a", "wireless"])
+    #expect(PanelNotice.arrange(many).more.map(\.id) == ["b", "c", "d"])
+}

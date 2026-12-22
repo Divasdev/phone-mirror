@@ -31,10 +31,7 @@ struct MenuContent: View {
                 controls
                 if connected, navigation.page == .controls { switches }
             }
-            ViewThatFits(in: .vertical) {
-                notices.fixedSize(horizontal: false, vertical: true)
-                compactNotices
-            }.frame(maxHeight: 104, alignment: .top)
+            PanelNotices(connected: connected)
             footer.padding(.top, 9)
         }
         .frame(width: 310)
@@ -224,6 +221,9 @@ struct MenuContent: View {
                     row("Quick Share", "antenna.radiowaves.left.and.right", value: state.visibility.rawValue)
                 }
                 .help("Choose how long this Mac is visible in Quick Share")
+                divider
+                Button { state.showSend() } label: { row("Send to Phone", "paperplane", value: "Files or text") }
+                    .keyboardShortcut("d").help("Send files, a text or a link to a phone with Quick Share (⌘D)")
                 if connected {
                     Group {
                         divider
@@ -310,80 +310,6 @@ struct MenuContent: View {
                 }.foregroundStyle(.secondary).font(.callout)
             }
         }.frame(height: 36).contentShape(Rectangle())
-    }
-
-    private var notices: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if let message = state.busyMessage {
-                    HStack { ProgressView().controlSize(.small); Text(message).lineLimit(2) }
-                }
-                if let file = state.recordingFile {
-                    Label(file.lastPathComponent, systemImage: "record.circle")
-                        .foregroundStyle(.red).lineLimit(1).truncationMode(.middle)
-                }
-                StreamNotice().buttonStyle(.bordered)
-                if let battery = state.battery, battery.isWarm, let temperature = battery.temperature {
-                    Label("Phone is warm · \(Int(temperature.rounded())) °C", systemImage: "thermometer.high")
-                        .foregroundStyle(.orange)
-                }
-                if state.isOnHotspot { Text("This Mac is using your phone’s mobile data.") }
-                if state.wirelessActive { Text("Wireless debugging is on. Use a trusted network.") }
-                if let line = state.mirroringLine { Text(line) }
-                if state.pocketMode && connected { Text("The phone screen stays dark. Stopping the mirror locks the phone.") }
-                if state.visibility != .off, let line = state.quickShareLine {
-                    Text(line).lineLimit(3)
-                    if let end = state.visibleUntil { Text("Visibility ends at \(end, style: .time).") }
-                }
-                if let file = state.lastCapture {
-                    Button("Show “\(file.lastPathComponent)” in Finder") { state.showLastCapture() }
-                        .lineLimit(1).truncationMode(.middle).buttonStyle(.link)
-                }
-                if let update = state.availableUpdate {
-                    Button("Update to Phone Mirror \(update.version)…") { state.showUpdateWindow() }
-                        .buttonStyle(.link)
-                }
-            }.padding(.top, 8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 5)
-    }
-
-    /// Keep urgent messages visible, with every other item available in the status menu.
-    private var compactNotices: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let message = state.busyMessage { Text(message).lineLimit(1) }
-            if state.recordingActive {
-                Label("Recording · Mirror settings locked", systemImage: "record.circle").foregroundStyle(.red)
-            } else if state.needsApply {
-                StreamNotice().buttonStyle(.bordered)
-            }
-            if let battery = state.battery, battery.isWarm, let temperature = battery.temperature {
-                Label("Phone is warm · \(Int(temperature.rounded())) °C", systemImage: "thermometer.high")
-                    .foregroundStyle(.orange)
-            }
-            if state.isOnHotspot { Text("This Mac is using your phone’s mobile data.") }
-            if state.wirelessActive { Text("Wireless debugging is on. Use a trusted network.") }
-            if state.pocketMode && connected { Text("Stopping the mirror locks the phone.") }
-            Menu {
-                if let line = state.mirroringLine { Text(line) }
-                if let file = state.recordingFile { Text(file.lastPathComponent) }
-                if state.visibility != .off, let line = state.quickShareLine {
-                    Text(line)
-                    if let end = state.visibleUntil { Text("Visible until \(end, style: .time)") }
-                }
-                if let file = state.lastCapture {
-                    Button("Show “\(file.lastPathComponent)” in Finder") { state.showLastCapture() }
-                }
-                if let update = state.availableUpdate {
-                    Button("Update to Phone Mirror \(update.version)…") { state.showUpdateWindow() }
-                }
-            } label: {
-                Label("Session details", systemImage: "ellipsis.circle").foregroundStyle(.blue)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 5).padding(.top, 8)
     }
 
     private var footer: some View {

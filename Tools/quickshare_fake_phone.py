@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""A pretend Android phone that sends files with Quick Share. Developer tool.
+"""A pretend Android phone that sends or receives with Quick Share. Developer tool.
 
-It is used to test Phone Mirror's "Receive with Quick Share" without a real phone. It is
+It is used to test Phone Mirror's Quick Share, both ways, without a real phone. It is
 written separately from the app on purpose: it uses Google's own message definitions
 (compiled with protoc) and the Python "cryptography" library, while the app uses its own
 small encoder and Apple's CryptoKit. If the two can talk to each other, the app's messages
@@ -19,12 +19,19 @@ Use:
     build/reference/venv/bin/python Tools/quickshare_fake_phone.py --pb build/reference/pb \
         --port 12345 photo.jpg notes.pdf
 
+    build/reference/venv/bin/python Tools/quickshare_fake_phone.py --pb build/reference/pb \
+        --receive /some/empty/folder [--qr "https://quickshare.google/qrcode#key=..."]
+
+With --receive it listens on this computer only, prints "PORT n", takes one share and saves the
+files into that folder. With --qr it also checks the signature that proves the sender showed that code.
+
 `swift test` runs this by itself when the setup above has been done (see QuickShareTests).
 
 Exit codes: 0 sent and accepted, 3 declined by the receiver, 1 anything else.
 """
 
 import argparse
+import base64
 import hashlib
 import hmac
 import os
@@ -35,7 +42,12 @@ import sys
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--pb", required=True, help="folder with the compiled *_pb2.py files")
 parser.add_argument("--host", default="127.0.0.1")
-parser.add_argument("--port", type=int, required=True)
+parser.add_argument("--port", type=int)
+parser.add_argument("--receive", metavar="FOLDER", help="wait for one share instead of sending one")
+parser.add_argument("--qr", help="the text of the QR code that was 'scanned' (with --receive)")
+parser.add_argument("--answer", default="ACCEPT", help="ACCEPT, REJECT, NOT_ENOUGH_SPACE, ... (with --receive)")
+parser.add_argument("--wait-for-sender-to-close", action="store_true",
+                    help="don't say goodbye after the last file, like some phones (with --receive)")
 parser.add_argument("--name", default="Pretend Pixel")
 parser.add_argument("--text", help="send this text instead of files")
 parser.add_argument("--link", help="send this link instead of files")
@@ -59,6 +71,7 @@ import ukey_pb2 as ukey  # noqa: E402
 import wire_format_pb2 as sharing  # noqa: E402
 from cryptography.hazmat.primitives import hashes, padding  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature  # noqa: E402
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes  # noqa: E402
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF  # noqa: E402
 
@@ -73,8 +86,8 @@ def java_number(value):
 
 
 class Phone:
-    def __init__(self):
-        self.sock = socket.create_connection((args.host, args.port), timeout=20)
+    def __init__(self, sock=None):
+        self.sock = sock or socket.create_connection((args.host, args.port), timeout=20)
         self.sent = 0
         self.received = 0
         self.tampered = False
@@ -155,13 +168,21 @@ class Phone:
 
         self.send_raw(finish_bytes)
 
+        self.derive_keys(private, peer, init_bytes + server_init_bytes, as_server=False)
+        self.send_response()
+        theirs = self.read_response()
+        assert theirs.v1.connection_response.os_info.type == offline.OsInfo.APPLE
+
+    def derive_keys(self, private, peer, transcript, as_server):
         shared = hashlib.sha256(private.exchange(ec.ECDH(), peer)).digest()
-        transcript = init_bytes + server_init_bytes
         auth = hkdf(shared, b"UKEY2 v1 auth", transcript)
         next_secret = hkdf(shared, b"UKEY2 v1 next", transcript)
         d2d_salt = hashlib.sha256(b"D2D").digest()
         client = hkdf(next_secret, d2d_salt, b"client")
         server = hkdf(next_secret, d2d_salt, b"server")
+        if as_server:
+            client, server = server, client  # from here on: "client" is this side
+        self.auth = auth
         message_salt = hashlib.sha256(b"SecureMessage").digest()
         self.encrypt_key = hkdf(client, message_salt, b"ENC:2")
         self.send_hmac_key = hkdf(client, message_salt, b"SIG:1")
@@ -175,6 +196,63 @@ class Phone:
             multiplier = (multiplier * 31) % 9973
         self.code = "%04d" % abs(total)
 
+    def handshake_as_receiver(self):
+        """The other side of handshake(): the sender opens, this side answers."""
+        request = offline.OfflineFrame()
+        request.ParseFromString(self.read_raw())
+        assert request.v1.type == offline.V1Frame.CONNECTION_REQUEST
+        info = request.v1.connection_request.endpoint_info
+        assert len(request.v1.connection_request.endpoint_id) == 4
+        assert offline.ConnectionRequestFrame.WIFI_LAN in request.v1.connection_request.mediums
+        assert (info[0] >> 1) & 7 == 3, "a computer"
+        self.sender = info[18:18 + info[17]].decode()
+        assert self.sender == request.v1.connection_request.endpoint_name
+
+        init_bytes = self.read_raw()
+        message = ukey.Ukey2Message()
+        message.ParseFromString(init_bytes)
+        assert message.message_type == ukey.Ukey2Message.CLIENT_INIT
+        hello = ukey.Ukey2ClientInit()
+        hello.ParseFromString(message.message_data)
+        assert hello.version == 1 and len(hello.random) == 32
+        assert hello.next_protocol == "AES_256_CBC-HMAC_SHA256"
+        assert hello.cipher_commitments[0].handshake_cipher == ukey.P256_SHA512
+
+        private = ec.generate_private_key(ec.SECP256R1())
+        numbers = private.public_key().public_numbers()
+        public = securemessage.GenericPublicKey()
+        public.type = securemessage.EC_P256
+        public.ec_p256_public_key.x = java_number(numbers.x)
+        public.ec_p256_public_key.y = java_number(numbers.y)
+        server_init = ukey.Ukey2ServerInit()
+        server_init.version = 1
+        server_init.random = os.urandom(32)
+        server_init.handshake_cipher = ukey.P256_SHA512
+        server_init.public_key = public.SerializeToString()
+        answer = ukey.Ukey2Message()
+        answer.message_type = ukey.Ukey2Message.SERVER_INIT
+        answer.message_data = server_init.SerializeToString()
+        server_init_bytes = answer.SerializeToString()
+        self.send_raw(server_init_bytes)
+
+        finish_bytes = self.read_raw()
+        assert hashlib.sha512(finish_bytes).digest() == hello.cipher_commitments[0].commitment, "commitment"
+        finish = ukey.Ukey2Message()
+        finish.ParseFromString(finish_bytes)
+        assert finish.message_type == ukey.Ukey2Message.CLIENT_FINISH
+        finished = ukey.Ukey2ClientFinished()
+        finished.ParseFromString(finish.message_data)
+        key = securemessage.GenericPublicKey()
+        key.ParseFromString(finished.public_key)
+        peer = ec.EllipticCurvePublicNumbers(
+            int.from_bytes(key.ec_p256_public_key.x, "big", signed=True),
+            int.from_bytes(key.ec_p256_public_key.y, "big", signed=True),
+            ec.SECP256R1()).public_key()
+        self.derive_keys(private, peer, init_bytes + server_init_bytes, as_server=True)
+        self.read_response()
+        self.send_response()
+
+    def send_response(self):
         response = offline.OfflineFrame()
         response.version = offline.OfflineFrame.V1
         response.v1.type = offline.V1Frame.CONNECTION_RESPONSE
@@ -183,13 +261,14 @@ class Phone:
         response.v1.connection_response.os_info.type = offline.OsInfo.ANDROID
         self.send_raw(response.SerializeToString())
 
+    def read_response(self):
         theirs = offline.OfflineFrame()
         theirs.ParseFromString(self.read_raw())
         if theirs.v1.type != offline.V1Frame.CONNECTION_RESPONSE:
             raise RuntimeError(f"expected CONNECTION_RESPONSE, got frame type {theirs.v1.type}")
         if theirs.v1.connection_response.response != offline.ConnectionResponseFrame.ACCEPT:
             raise RuntimeError("the receiver refused the connection")
-        assert theirs.v1.connection_response.os_info.type == offline.OsInfo.APPLE
+        return theirs
 
     # --- the encrypted layer ---
 
@@ -319,7 +398,114 @@ def new_id():
     return int.from_bytes(os.urandom(8), "big", signed=True)
 
 
+def check_qr(phone, signature):
+    """What Android does with a scanned code: does the sender hold the key that was in it?"""
+    encoded = args.qr.split("#key=")[1]
+    data = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+    assert args.qr.startswith("https://quickshare.google/qrcode#key=") and data[:2] == b"\0\0" and len(data) == 35
+    key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), data[2:])
+    assert len(signature) == 64
+    r, s = int.from_bytes(signature[:32], "big"), int.from_bytes(signature[32:], "big")
+    key.verify(encode_dss_signature(r, s), phone.auth, ec.ECDSA(hashes.SHA256()))
+    print("QR VERIFIED", flush=True)
+
+
+def receive():
+    listener = socket.create_server(("127.0.0.1", 0))
+    print(f"PORT {listener.getsockname()[1]}", flush=True)
+    listener.settimeout(30)
+    sock, _ = listener.accept()
+    sock.settimeout(30)
+    phone = Phone(sock)
+    phone.handshake_as_receiver()
+    print(f"CODE {phone.code}\nSENDER {phone.sender}", flush=True)
+
+    hello = sharing.Frame()
+    hello.version = sharing.Frame.V1
+    hello.v1.type = sharing.V1Frame.PAIRED_KEY_ENCRYPTION
+    hello.v1.paired_key_encryption.secret_id_hash = os.urandom(6)
+    hello.v1.paired_key_encryption.signed_data = os.urandom(72)
+    phone.send_sharing(hello)
+    theirs = phone.read_sharing(sharing.V1Frame.PAIRED_KEY_ENCRYPTION)
+    if args.qr:
+        check_qr(phone, theirs.v1.paired_key_encryption.qr_code_handshake_data)
+    result = sharing.Frame()
+    result.version = sharing.Frame.V1
+    result.v1.type = sharing.V1Frame.PAIRED_KEY_RESULT
+    result.v1.paired_key_result.status = sharing.PairedKeyResultFrame.UNABLE
+    phone.send_sharing(result)
+    phone.read_sharing(sharing.V1Frame.PAIRED_KEY_RESULT)
+
+    offer = phone.read_sharing(sharing.V1Frame.INTRODUCTION).v1.introduction
+    expected = {}
+    for meta in offer.file_metadata:
+        kind = sharing.FileMetadata.Type.Name(meta.type)
+        print(f"FILE {kind} {meta.mime_type} {meta.size} {meta.name}", flush=True)
+        assert os.path.basename(meta.name) == meta.name
+        expected[meta.payload_id] = (meta.size, os.path.join(args.receive, meta.name))
+    for meta in offer.text_metadata:
+        print(f"TEXT {sharing.TextMetadata.Type.Name(meta.type)} {meta.size} {meta.text_title}", flush=True)
+        expected[meta.payload_id] = (meta.size, None)
+
+    answer = sharing.Frame()
+    answer.version = sharing.Frame.V1
+    answer.v1.type = sharing.V1Frame.RESPONSE
+    answer.v1.connection_response.status = sharing.ConnectionResponseFrame.Status.Value(args.answer)
+    phone.send_sharing(answer)
+    if args.answer != "ACCEPT":
+        return 0
+
+    buffers = {payload_id: bytearray() for payload_id in expected}
+    left = set(expected)
+    while left:
+        frame = phone.read_frame()
+        if frame.v1.type == offline.V1Frame.DISCONNECTION:
+            raise RuntimeError("the sender said goodbye too early")
+        if frame.v1.type != offline.V1Frame.PAYLOAD_TRANSFER:
+            continue
+        transfer = frame.v1.payload_transfer
+        payload_id = transfer.payload_header.id
+        size, path = expected[payload_id]
+        wanted = offline.PayloadTransferFrame.PayloadHeader
+        assert transfer.payload_header.type == (wanted.FILE if path else wanted.BYTES)
+        assert transfer.payload_header.total_size == size
+        assert transfer.payload_chunk.offset == len(buffers[payload_id])
+        buffers[payload_id] += transfer.payload_chunk.body
+        if transfer.payload_chunk.flags & 1:
+            assert len(buffers[payload_id]) == size
+            if path:
+                with open(path, "xb") as handle:
+                    handle.write(buffers[payload_id])
+            else:
+                print(f"BODY {buffers[payload_id].decode()!r}", flush=True)
+            left.discard(payload_id)
+
+    if args.wait_for_sender_to_close:
+        while True:
+            frame = phone.read_frame()
+            if frame.v1.type == offline.V1Frame.DISCONNECTION:
+                break
+            if frame.v1.type == offline.V1Frame.KEEP_ALIVE and not frame.v1.keep_alive.ack:
+                reply = offline.OfflineFrame()
+                reply.version = offline.OfflineFrame.V1
+                reply.v1.type = offline.V1Frame.KEEP_ALIVE
+                reply.v1.keep_alive.ack = True
+                phone.send_frame(reply)
+    else:
+        goodbye = offline.OfflineFrame()
+        goodbye.version = offline.OfflineFrame.V1
+        goodbye.v1.type = offline.V1Frame.DISCONNECTION
+        goodbye.v1.disconnection.SetInParent()
+        phone.send_frame(goodbye)
+    print("DONE", flush=True)
+    return 0
+
+
 def main():
+    if args.receive:
+        return receive()
+    if args.port is None:
+        parser.error("--port is needed to send")
     phone = Phone()
     phone.handshake()
     print(f"CODE {phone.code}", flush=True)

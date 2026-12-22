@@ -51,7 +51,8 @@ struct QuickShareHandshake {
         }
         let mine = keys(asServer ? serverKey : clientKey)
         let theirs = keys(asServer ? clientKey : serverKey)
-        return SecureChannel(code: Self.code(from: auth.withUnsafeBytes { Data($0) }),
+        let authBytes = auth.withUnsafeBytes { Data($0) }
+        return SecureChannel(code: Self.code(from: authBytes), auth: authBytes,
                              encryptKey: mine.encryption, sendSigningKey: mine.signing,
                              decryptKey: theirs.encryption, receiveSigningKey: theirs.signing)
     }
@@ -97,6 +98,9 @@ struct SecureChannel {
 
     /// The 4-digit code for this connection (see `QuickShareHandshake.code`).
     let code: String
+    /// Both ends work out these same bytes, and nobody in between can. The code is made from them,
+    /// and a sender that showed a QR code signs them (see `ShareQRCode`).
+    let auth: Data
 
     private let encryptKey: Data
     private let sendSigningKey: SymmetricKey
@@ -105,9 +109,10 @@ struct SecureChannel {
     private var sent: Int32 = 0
     private var received: Int32 = 0
 
-    fileprivate init(code: String, encryptKey: Data, sendSigningKey: SymmetricKey,
+    fileprivate init(code: String, auth: Data, encryptKey: Data, sendSigningKey: SymmetricKey,
                      decryptKey: Data, receiveSigningKey: SymmetricKey) {
         self.code = code
+        self.auth = auth
         self.encryptKey = encryptKey
         self.sendSigningKey = sendSigningKey
         self.decryptKey = decryptKey

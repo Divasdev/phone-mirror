@@ -1,0 +1,126 @@
+import SwiftUI
+
+/// The short lines at the bottom of the panel: what is going on right now, the most important first.
+/// At most three are shown; the rest wait under "more". The warning about wireless debugging is never
+/// one of those: it is always in sight while it applies.
+struct PanelNotice: Identifiable {
+    enum Tone { case plain, warning, recording }
+
+    let id: String
+    var text: String
+    var symbol: String?
+    var tone = Tone.plain
+    var isBusy = false
+    var alwaysShown = false
+    /// What a click does, and the button's own title when the text isn't the button.
+    var action: (() -> Void)?
+    var button: String?
+
+    /// Splits the notices into those shown as lines and those behind "more".
+    static func arrange(_ all: [PanelNotice], room: Int = 3) -> (shown: [PanelNotice], more: [PanelNotice]) {
+        guard all.count > room else { return (all, []) }
+        // "more" needs a line for itself.
+        let free = max(0, room - 1 - all.filter(\.alwaysShown).count)
+        let picked = Set(all.filter { !$0.alwaysShown }.prefix(free).map(\.id))
+        return (all.filter { $0.alwaysShown || picked.contains($0.id) },
+                all.filter { !$0.alwaysShown && !picked.contains($0.id) })
+    }
+}
+
+extension AppState {
+    /// Everything worth saying at the moment, the most urgent first.
+    func panelNotices(connected: Bool) -> [PanelNotice] {
+        var list: [PanelNotice] = []
+        if let message = busyMessage { list.append(.init(id: "busy", text: message, isBusy: true)) }
+        if recordingActive {
+            list.append(.init(id: "recording", text: "Recording. Mirror settings are locked.", symbol: "record.circle", tone: .recording))
+        } else if needsApply {
+            list.append(.init(id: "apply", text: "Changes restart the mirror.", action: { [weak self] in self?.applyStreamChanges() },
+                              button: "Apply Now"))
+        }
+        if let battery, battery.isWarm, let temperature = battery.temperature {
+            list.append(.init(id: "warm", text: "Phone is warm · \(Int(temperature.rounded())) °C", symbol: "thermometer.high", tone: .warning))
+        }
+        if visibility != .off, case .failed = quickShareStatus, let line = quickShareLine {
+            list.append(.init(id: "share-problem", text: line, symbol: "exclamationmark.triangle.fill", tone: .warning))
+        }
+        if wirelessActive {
+            list.append(.init(id: "wireless", text: "Wireless debugging is on. Use trusted Wi-Fi.", symbol: "lock.open", alwaysShown: true))
+        }
+        if isOnHotspot {
+            list.append(.init(id: "hotspot", text: "Using your phone’s mobile data.", symbol: "personalhotspot"))
+        }
+        if let file = lastCapture {
+            list.append(.init(id: "capture", text: "Show “\(file.lastPathComponent)”", symbol: "photo", action: { [weak self] in self?.showLastCapture() }))
+        }
+        if let update = availableUpdate {
+            list.append(.init(id: "update", text: "Update to Phone Mirror \(update.version)…", symbol: "arrow.down.circle",
+                              action: { [weak self] in self?.showUpdateWindow() }))
+        }
+        if visibility != .off, let line = quickShareLine {
+            if case .failed = quickShareStatus {} else {
+                let end = visibleUntil.map { " until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+                list.append(.init(id: "share", text: line + end, symbol: "antenna.radiowaves.left.and.right"))
+            }
+        }
+        if let line = mirroringLine { list.append(.init(id: "mirroring", text: line, symbol: "rectangle.on.rectangle")) }
+        if pocketMode && connected {
+            list.append(.init(id: "pocket", text: "Stopping the mirror locks the phone.", symbol: "moon"))
+        }
+        return list
+    }
+}
+
+struct PanelNotices: View {
+    @EnvironmentObject private var state: AppState
+    let connected: Bool
+
+    var body: some View {
+        let (shown, more) = PanelNotice.arrange(state.panelNotices(connected: connected))
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(shown) { line($0) }
+            if !more.isEmpty {
+                Menu {
+                    ForEach(more) { notice in
+                        if let action = notice.action {
+                            Button(notice.button.map { "\(notice.text) \($0)" } ?? notice.text, action: action)
+                        } else {
+                            Text(notice.text)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "ellipsis.circle").frame(width: 17)
+                        Text("\(more.count) more")
+                    }.foregroundStyle(.blue).contentShape(Rectangle())
+                }
+                .accessibilityLabel("\(more.count) more notes")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.callout).foregroundStyle(.secondary)
+        .padding(.horizontal, 5).padding(.top, shown.isEmpty ? 0 : 11)
+    }
+
+    private func line(_ notice: PanelNotice) -> some View {
+        HStack(spacing: 7) {
+            if notice.isBusy {
+                ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 17, height: 15)
+            } else if let symbol = notice.symbol {
+                Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 17).accessibilityHidden(true)
+            }
+            if let action = notice.action, notice.button == nil {
+                Button(action: action) { Text(notice.text).lineLimit(1).truncationMode(.middle) }.foregroundStyle(.blue)
+            } else {
+                Text(notice.text).lineLimit(notice.tone == .warning || notice.isBusy ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let action = notice.action, let title = notice.button {
+                Spacer(minLength: 4)
+                Button(title, action: action).foregroundStyle(.blue).fontWeight(.semibold).disabled(state.isBusy)
+            }
+        }
+        .foregroundStyle(notice.tone == .warning ? AnyShapeStyle(.orange) : notice.tone == .recording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+        .help(notice.text)
+    }
+}

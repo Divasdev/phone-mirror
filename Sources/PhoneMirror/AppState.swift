@@ -760,6 +760,11 @@ final class AppState: ObservableObject {
         FilesWindowController.shared.show()
     }
 
+    /// Opens the "Send to Phone" window (Quick Share from this Mac to a phone).
+    func showSend() {
+        SendWindowController.shared.show()
+    }
+
     /// The version of this copy of the app, e.g. "1.3.1" (from Info.plist).
     static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     /// Where the newest version can be downloaded.
@@ -888,6 +893,7 @@ final class AppState: ObservableObject {
         }
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
+        PhoneSending.shared.stopAndWait()     // tell a phone that is receiving right now
 
         guard autoDisableWirelessOnQuit, let adb else { return }
         let current = adb.devicesBlocking()

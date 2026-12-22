@@ -12,26 +12,41 @@ struct EndpointInfo: Equatable {
 
     var name: String
     var kind: Kind
+    /// What a phone adds after scanning a Quick Share QR code (see `ShareQRCode.recognises`).
+    var qrData: Data?
 
-    init(name: String, kind: Kind) {
+    init(name: String, kind: Kind, qrData: Data? = nil) {
         self.name = name
         self.kind = kind
+        self.qrData = qrData
     }
 
     /// Layout: one byte of flags, 16 bytes this app has no use for, then the name with its
     /// length in front. A device that hides its name sets the 0x10 flag and leaves it out.
+    /// After that there may be extras: a type, a length and that many bytes each.
     init?(_ data: Data) {
         let bytes = [UInt8](data)
         guard bytes.count >= 17 else { return nil }
         kind = Kind(rawValue: Int(bytes[0] >> 1) & 7) ?? .unknown
         guard bytes[0] & 0x10 == 0, bytes.count >= 18 else {
             name = ""
+            qrData = Self.extra(1, in: bytes[17...])
             return
         }
         let length = Int(bytes[17])
         guard bytes.count >= 18 + length,
               let text = String(bytes: bytes[18..<(18 + length)], encoding: .utf8) else { return nil }
         name = text
+        qrData = Self.extra(1, in: bytes[(18 + length)...])
+    }
+
+    private static func extra(_ wanted: UInt8, in bytes: ArraySlice<UInt8>) -> Data? {
+        var rest = bytes
+        while let type = rest.popFirst(), let length = rest.popFirst(), rest.count >= Int(length) {
+            if type == wanted { return Data(rest.prefix(Int(length))) }
+            rest = rest.dropFirst(Int(length))
+        }
+        return nil
     }
 
     var encoded: Data {
@@ -42,6 +57,10 @@ struct EndpointInfo: Equatable {
         data.append(Data.random(16))
         data.append(UInt8(name.count))
         data.append(contentsOf: name)
+        if let qrData, qrData.count <= 255 {
+            data.append(contentsOf: [1, UInt8(qrData.count)])
+            data.append(qrData)
+        }
         return data
     }
 }
@@ -166,6 +185,8 @@ enum SharingFrame {
     case introduction(Introduction)
     case response(Answer)
     case pairedKeyEncryption
+    /// The same message, with the signature that proves this is the device whose QR code was scanned.
+    case pairedKeyEncryptionSigned(Data)
     case pairedKeyResult
     case cancel
     case other
@@ -179,6 +200,17 @@ enum SharingFrame {
         var payloadID: Int64
         var size: Int64
         var mimeType = "application/octet-stream"
+
+        /// The kind of file, as the phone wants to be told (it picks the icon and the folder by it).
+        var category: UInt64 {
+            if mimeType == "application/vnd.android.package-archive" { return 3 }
+            switch mimeType.prefix(while: { $0 != "/" }) {
+            case "image": return 1
+            case "video": return 2
+            case "audio": return 4
+            default:      return 0
+            }
+        }
     }
 
     struct TextOffer: Equatable {
@@ -238,6 +270,7 @@ enum SharingFrame {
                         for file in introduction.files {
                             intro.message(1) { meta in
                                 meta.string(1, file.name)
+                                meta.number(2, file.category)
                                 meta.number(3, signed: file.payloadID)
                                 meta.number(4, signed: file.size)
                                 meta.string(5, file.mimeType)
@@ -262,6 +295,13 @@ enum SharingFrame {
                     v1.message(4) { keys in
                         keys.bytes(1, Data.random(72))
                         keys.bytes(2, Data.random(6))
+                    }
+                case .pairedKeyEncryptionSigned(let signature):
+                    v1.number(1, 3)
+                    v1.message(4) { keys in
+                        keys.bytes(1, Data.random(72))
+                        keys.bytes(2, Data.random(6))
+                        keys.bytes(4, signature)
                     }
                 case .pairedKeyResult:
                     v1.number(1, 4)

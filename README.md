@@ -70,6 +70,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
   the phone, drag files out to copy them to the Mac. See "Copying files" below.
 - **Quick Share**: choose a visibility duration and the Mac shows up in the Quick Share list of Android
   phones on the same Wi-Fi. No cable, no USB debugging, no app on the phone. See "Quick Share" below.
+- **Send to Phone**: files, a text or a link from the Mac to the phone, with the phone's own Quick Share.
 - **Getting Started**: choose Wi-Fi, USB with live guidance or receiving files only. Opens at first launch and from Connect any time.
 - **Go Wireless (home Wi-Fi)**, **Hotspot Mode (direct link)**, **Disconnect Wireless**.
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
@@ -150,7 +151,7 @@ screen; click **Accept** and the file is saved in Downloads.
   breaks off, is stopped or is cancelled leaves no half file behind.
 - Shared text and links are put on the clipboard; web links get an **Open Link** button.
 - Received files are marked as downloads, so macOS checks an app or script before its first run.
-- It goes one way, phone → Mac. To put files on the phone use **Phone Files**.
+- The other way round, Mac → phone, is **Send to Phone** (next section).
 - Not taken: Wi-Fi passwords and apps shared with Quick Share.
 
 How it works, in one paragraph: the Mac announces itself with Bonjour (service `_FC9F5ED42C8A._tcp`) and
@@ -158,6 +159,24 @@ listens on a port macOS picks. The phone connects, both sides do Google's UKEY2 
 everything after that is encrypted (AES-256-CBC) and signed (HMAC-SHA256). The code is in the
 `QuickShare*.swift` files; the protocol is described in the notes of the open-source NearDrop project
 (https://github.com/grishka/NearDrop, public domain), which this was written from.
+
+## Send to Phone (Mac → phone, with Quick Share)
+Panel → **Send to Phone** (⌘D). Drop files in, or switch to **Text or link** and paste something. Then either:
+
+- **Scan the QR code** in the window with the phone's camera. The phone opens its own Quick Share and the
+  transfer starts by itself. This needs a recent Quick Share (Google added the QR code to it in 2024); or
+- pick the phone under **Nearby**. A phone only shows up there while its Quick Share is open and set to share
+  with everyone: phones normally wait for a Bluetooth signal that macOS doesn't let apps send.
+
+Same Wi-Fi, no cable, no USB debugging. The window shows a 4-digit code; if the phone shows one too, they should
+match. Files land in the phone's Downloads folder. Folders have to be compressed first, and one share holds up
+to 500 files.
+
+- The Mac only looks for phones while this window is open, and only connects to addresses on the local network.
+- The phone sees this Mac's name (System Settings → General → Sharing) and the names and sizes of the files.
+- The QR code holds a key that is made fresh each time the window opens. With it the phone checks that the
+  Mac talking to it is the one whose screen it scanned. If two devices claim to have scanned the code, nothing
+  is sent until you choose one.
 
 ## Pair without a cable (Android 11+)
 Menu bar icon → **Connect Phone → Pair over Wi-Fi** opens a window with a QR code. On the phone:
@@ -420,6 +439,9 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/QuickShareMessages.swift` | Quick Share: the messages that are read and written |
 | `Sources/PhoneMirror/QuickShareWire.swift` | Quick Share: the small Protocol Buffers reader and writer |
 | `Sources/PhoneMirror/QuickShareWindow.swift` | Quick Share: the accept / progress / result card |
+| `Sources/PhoneMirror/QuickShareSender.swift` | Send to Phone: one transfer from connecting to the last byte; the QR code's key |
+| `Sources/PhoneMirror/SendWindow.swift` | Send to Phone: finding phones, the window and its steps |
+| `Sources/PhoneMirror/PanelNotices.swift` | The short status lines at the bottom of the panel |
 | `Sources/PhoneMirror/AppState+QuickShare.swift` | Quick Share: the switch in the menu |
 | `Sources/PhoneMirror/Validation.swift` | Private-LAN IP, port, serial, encoder-name, phone-path, app-name and pairing-code checks |
 | `Sources/PhoneMirror/UsageCount.swift` | The anonymous usage count (once a day, can be switched off) |
@@ -435,7 +457,7 @@ defaults delete in.phonemirror.app
 | `Tests/PhoneMirrorTests/` | Checks that run on the Mac without a phone (`swift test`); `SecurityTests.swift` is the fuzzing |
 | `SECURITY.md` | How to report a security problem, and how the app is built to be safe |
 | `Tools/latency_bench.py` | Developer tool: measures latency/jitter of scrcpy settings on a real phone |
-| `Tools/quickshare_fake_phone.py` | Developer tool: a pretend Android phone that sends with Quick Share, written separately from the app (Python, Google's own message definitions) |
+| `Tools/quickshare_fake_phone.py` | Developer tool: a pretend Android phone that sends or receives with Quick Share, written separately from the app (Python, Google's own message definitions) |
 | `website/make_images.py` | Makes the small and WebP copies of the site's pictures (needs Pillow) |
 
 ## Troubleshooting
@@ -467,6 +489,12 @@ defaults delete in.phonemirror.app
 - Phone and Mac on the same Wi-Fi, and not a guest network.
 - System Settings → Privacy & Security → **Local Network**: Phone Mirror must be switched on.
 - If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.
+
+**Send to Phone doesn't find the phone**
+- Use the QR code. If the camera only opens a web page, the phone's Quick Share is too old for it: update Google
+  Play services, or open Quick Share on the phone, let everyone share with you, and keep that screen open.
+- Phone and Mac on the same Wi-Fi, and not a guest network.
+- With USB debugging set up, **Files** copies to the phone without Quick Share.
 
 **Pair Without Cable doesn't find the phone**
 - Phone and Mac on the same Wi-Fi, not a guest network. Some routers block the announcements phones use to

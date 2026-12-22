@@ -34,8 +34,10 @@ struct PairingQRCode: Equatable {
         return String((0..<length).map { _ in pool.randomElement(using: &generator)! })
     }
 
-    /// The QR code as a sharp black-on-white picture, `size` points wide.
-    func image(size: CGFloat) -> NSImage? {
+    func image(size: CGFloat) -> NSImage? { Self.picture(of: text, size: size) }
+
+    /// Any text as a sharp black-on-white QR code, `size` points wide.
+    static func picture(of text: String, size: CGFloat) -> NSImage? {
         guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
         filter.setValue(Data(text.utf8), forKey: "inputMessage")
         filter.setValue("M", forKey: "inputCorrectionLevel")

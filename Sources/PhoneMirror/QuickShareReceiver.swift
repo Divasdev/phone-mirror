@@ -47,6 +47,10 @@ final class QuickShareReceiver: @unchecked Sendable {
     /// off leaves no card behind.)
     private var budget = ConnectionBudget(perDevicePerMinute: 5)
 
+    /// The Bonjour names this Mac has announced itself under, so that "Send to Phone" doesn't list it.
+    private var ownNames: Set<String> = []
+    var announcedNames: Set<String> { queue.sync { ownNames } }
+
     /// The port the listener got (nil until it is ready). Used by the tests.
     var port: UInt16? {
         queue.sync { listener?.port?.rawValue }
@@ -64,8 +68,10 @@ final class QuickShareReceiver: @unchecked Sendable {
                 return report(.failed("macOS didn’t allow listening on the network"))
             }
             if options.onLocalNetwork {
+                let name = Self.serviceName()
+                ownNames.insert(name)
                 listener.service = NWListener.Service(
-                    name: Self.serviceName(), type: Self.serviceType, domain: nil,
+                    name: name, type: Self.serviceType, domain: nil,
                     txtRecord: NWTXTRecord(["n": EndpointInfo(name: options.name, kind: .computer).encoded.urlSafeBase64]))
             }
             listener.stateUpdateHandler = { [weak self, weak listener] state in
