@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import PhoneMirror
+
+@Test func onlyADroppedMirrorIsReconnected() {
+    let now = Date()
+    func due(_ code: Int32, byUser: Bool = false, ran: TimeInterval = 60, recent: [Date] = []) -> Bool {
+        Reconnect.isDue(exitCode: code, stoppedByUser: byUser, ranFor: ran, recent: recent, now: now)
+    }
+    #expect(due(2))
+    #expect(!due(0) && !due(1))            // closed by the person, or never started
+    #expect(!due(2, byUser: true))         // Stop, or Disconnect Wireless
+    #expect(!due(2, ran: 1))               // it never really worked
+    let recent = Array(repeating: now.addingTimeInterval(-60), count: Reconnect.mostPerTenMinutes)
+    #expect(!due(2, recent: recent))       // a link that keeps breaking
+    #expect(due(2, recent: recent.map { $0.addingTimeInterval(-900) }))
+    #expect(Reconnect.waits.reduce(0, +) < 75)
+}
+
+@MainActor
+@Test func thePhoneThatCameBackIsFoundAndNoOther() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.set("no-usb", "")
+    var seen: [Int] = []
+    let missing = await Reconnect.waitForPhone(phone.serial, adb: phone.adb, waits: [0.01, 0.01]) { seen.append($0.attempt) }
+    #expect(missing == nil && seen == [1, 2])
+
+    try FileManager.default.removeItem(at: phone.root.appendingPathComponent("no-usb"))
+    let back = await Reconnect.waitForPhone(phone.serial, adb: phone.adb, waits: [0.01, 0.01]) { _ in }
+    #expect(back?.serial == phone.serial)
+    // Another phone being there is not an answer.
+    #expect(await Reconnect.waitForPhone("OTHER", adb: phone.adb, waits: [0.01]) { _ in } == nil)
+    #expect(!phone.calls.contains { $0.hasPrefix("connect") })
+}
+
+@MainActor
+@Test func aPhoneOnClassicWiFiIsAskedAgainAtItsOwnAddressOnly() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    _ = await Reconnect.waitForPhone("192.168.1.23:5555", adb: phone.adb, waits: [0.01]) { _ in }
+    #expect(phone.calls.filter { $0.hasPrefix("connect") } == ["connect 192.168.1.23:5555"])
+    // A public address is never contacted.
+    _ = await Reconnect.waitForPhone("8.8.8.8:5555", adb: phone.adb, waits: [0.01]) { _ in }
+    #expect(phone.calls.filter { $0.hasPrefix("connect") }.count == 1)
+}
+
+@MainActor
+@Test func cancellingStopsTheSearch() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.set("no-usb", "")
+    let adb = phone.adb, serial = phone.serial
+    let search = Task { await Reconnect.waitForPhone(serial, adb: adb, waits: [30, 30]) { _ in } }
+    try await Task.sleep(for: .milliseconds(100))
+    search.cancel()
+    let start = Date()
+    #expect(await search.value == nil)
+    #expect(Date().timeIntervalSince(start) < 5)
+}

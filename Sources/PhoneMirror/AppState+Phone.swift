@@ -7,6 +7,7 @@ extension AppState {
     /// The phone these act on: the one being mirrored, otherwise the one "Mirror Phone" would pick.
     var currentPhone: Device? {
         if let serial = mirroredSerial {
+            if reconnecting != nil { return devices.first { $0.serial == serial && $0.isReady } }
             return devices.first { $0.serial == serial }
                 ?? Device(serial: serial, state: "device", model: nil, connection: ADB.connectionType(for: serial))
         }

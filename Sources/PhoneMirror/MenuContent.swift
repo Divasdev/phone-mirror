@@ -111,7 +111,11 @@ struct MenuContent: View {
         return "\(link) · \(quality.rating.rawValue)" + ping
     }
 
-    private var connect: some View {
+    @ViewBuilder private var connect: some View {
+        if state.reconnecting != nil { cancelReconnect } else { connectButtons }
+    }
+
+    private var connectButtons: some View {
         VStack(spacing: 10) {
             Button { state.showSetup() } label: {
                 Label(state.toolsFound ? "Connect Phone" : "Open Setup", systemImage: "plus")
@@ -128,7 +132,16 @@ struct MenuContent: View {
         }
     }
 
-    private var mirror: some View {
+    @ViewBuilder private var mirror: some View {
+        if state.reconnecting != nil { cancelReconnect } else { mirrorButton }
+    }
+
+    private var cancelReconnect: some View {
+        Button { state.cancelReconnect() } label: { Label("Cancel Reconnecting", systemImage: "xmark") }
+            .buttonStyle(MirrorButtonStyle(stopping: true))
+    }
+
+    private var mirrorButton: some View {
         Button {
             if state.isMirroring { state.stopMirroring() } else { state.mirror() }
         } label: {

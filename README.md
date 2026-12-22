@@ -75,6 +75,8 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
   ping and jitter to the phone, a Good / OK / Poor label, and a tip when 2.4 GHz or lag is detected.
 - **Show FPS**: the live frame rate (from scrcpy's `--print-fps`) next to the menu bar icon and in the menu.
+- **Reconnects by itself**: when Wi-Fi drops or the cable slips out, the app looks for the same phone for about a
+  minute (eight tries, with a Cancel button) and starts the mirror again. Settings → Mirroring switches it off.
 - If a phone's encoder rejects the low-latency encoder options, mirroring automatically restarts without them.
 
 ## Pocket mode

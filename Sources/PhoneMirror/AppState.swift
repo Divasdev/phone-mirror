@@ -38,6 +38,10 @@ final class AppState: ObservableObject {
     /// The phone's apps, once loaded ("Open an App"), for the phone they were read from.
     @Published var phoneApps: (phone: String, apps: [PhoneApp])?
     @Published var isLoadingApps = false
+    /// Set while the app looks for a phone whose connection dropped (AppState+Reconnect.swift).
+    @Published var reconnecting: Reconnect.Progress?
+    var reconnectTask: Task<Void, Never>?
+    var reconnects: [Date] = []
     /// Phone apps that are open in their own Mac windows (PhoneWindows.swift).
     @Published var phoneWindows: [PhoneWindow] = []
     var phoneWindowRunners: [UUID: ScrcpyRunner] = [:]
@@ -73,6 +77,8 @@ final class AppState: ObservableObject {
             if isMirroring, canChangeStream, alwaysOnTop != mirroringOnTop { restartMirror() }
         }
     }
+    /// Start the mirror again by itself after the connection dropped.
+    @Published var autoReconnect: Bool { didSet { defaults.set(autoReconnect, forKey: "autoReconnect") } }
     /// "Open apps in their own window" (on) or inside the mirror (off).
     @Published var appsInOwnWindow: Bool {
         didSet { defaults.set(appsInOwnWindow, forKey: "appsInOwnWindow") }
@@ -232,6 +238,7 @@ final class AppState: ObservableObject {
         audio = defaults.bool(forKey: "audio")
         showFPS = defaults.bool(forKey: "showFPS")
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
+        autoReconnect = defaults.object(forKey: "autoReconnect") as? Bool ?? true
         appsInOwnWindow = defaults.object(forKey: "appsInOwnWindow") as? Bool ?? true
         appWindowShape = AppWindowShape(rawValue: defaults.string(forKey: "appWindowShape") ?? "") ?? .phone
         autoDisableWirelessOnQuit = defaults.object(forKey: "autoDisableWirelessOnQuit") as? Bool ?? true
@@ -540,6 +547,15 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Starts the mirror on a phone that has just come back, with the settings as they are now.
+    func launchAgain(on phone: Device) async {
+        guard !isMirroring else { return }
+        busyMessage = "Restarting mirror…"
+        defer { busyMessage = nil }
+        let settings = await streamSettings(for: phone)
+        await launch(settings, on: phone, safeMode: encoderTweaksRejected.contains(encoderKey(phone)))
+    }
+
     private func mirroringEnded(exitCode: Int32, output: String, stoppedByUser: Bool) {
         isMirroring = false
         mirroringInPocketMode = false
@@ -577,7 +593,11 @@ final class AppState: ObservableObject {
                 Task { await launch(launched.settings, on: launched.target, safeMode: true, startApp: launched.startApp) }
                 return
             }
+            // What was recorded so far is saved; the mirror that comes back doesn't record.
             recordingWanted = false
+            if let launched,
+               reconnectIfPossible(to: launched.target, ranFor: Date().timeIntervalSince(launched.startedAt),
+                                   exitCode: exitCode, stoppedByUser: stoppedByUser, output: output) { return }
             show(.fromScrcpy(exitCode: exitCode, output: output))
         }
         // The mirror is over (closed by the person or stopped): so is the recording. The next
@@ -823,6 +843,7 @@ final class AppState: ObservableObject {
     /// Called when the app quits: close the mirror window, and (if enabled)
     /// switch wireless debugging off. Runs synchronously with short timeouts.
     func cleanupForQuit() {
+        reconnectTask?.cancel()
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
         finishRecording()
         for runner in phoneWindowRunners.values { runner.stopAndWait() }
