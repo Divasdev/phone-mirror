@@ -218,6 +218,8 @@ final class QuickSharePrompts {
     static let shared = QuickSharePrompts()
 
     private var cards: [UUID: (card: ShareCard, panel: NSPanel)] = [:]
+    /// Is somebody waiting for an answer, or are files coming in right now?
+    var isBusy: Bool { cards.values.contains { $0.card.phase == .asking || $0.card.phase == .receiving } }
 
     func ask(_ share: IncomingShare, answer: @escaping (Bool) -> Void, stop: @escaping () -> Void) {
         let card = ShareCard(share: share)

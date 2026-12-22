@@ -20,7 +20,8 @@ Problems inside scrcpy or adb themselves belong with their projects:
 ## Supported versions
 
 Only the newest version on [phonemirror.in/download](https://www.phonemirror.in/download/) gets fixes.
-There is no automatic updater, on purpose: **Settings → Check for Updates…** checks the feed and offers a link when a newer build exists.
+Nothing is installed by itself, on purpose: **Settings → Check for Updates…** checks the feed and offers a newer
+build when there is one. From 1.7 on, **Update Now** in that window can install it.
 
 ## In scope
 
@@ -43,8 +44,10 @@ There is no automatic updater, on purpose: **Settings → Check for Updates…**
 - No file is ever replaced or deleted; received files get macOS's quarantine mark.
 - Hardened runtime, no entitlements, no URL schemes. The only internet requests are the anonymous usage
   count and a daily read of phonemirror.in/version.json (no cookies, no redirects, size-capped, checked
-  strictly, no address taken from it); both can be switched off. Nothing is ever downloaded or installed by
-  the app itself.
+  strictly, no address taken from it); both can be switched off.
+- Update Now (from 1.7 on) runs only after a click. It installs a download only if an Ed25519 signature, checked
+  against the public key inside the installed app, covers its version, size and SHA-256, and if the app in it
+  has the right identity and an intact code seal. The signing key is not on the website, on GitHub or on any server.
 - The engine is downloaded from GitHub (scrcpy) and Google (adb) and checked against pinned SHA-256
   fingerprints before it goes into the app; adb keeps Google's own signature.
 

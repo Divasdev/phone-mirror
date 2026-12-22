@@ -32,7 +32,13 @@ struct PhoneMirrorApp: App {
 /// Handles app launch and quit.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        AppState.shared.start()
+        guard let previous = Updater.previousProcess() else { return AppState.shared.start() }
+        // Just updated: the old version is still closing. Wait for it, then say that it worked.
+        Task { @MainActor in
+            await Updater.waitForPrevious(previous)
+            AppState.shared.start()
+            FriendlyError.info("Phone Mirror \(AppState.appVersion) is ready.", "Your settings are as you left them.")
+        }
     }
 
     /// Closing the Phone Files window must not quit the app: it lives in the menu bar.

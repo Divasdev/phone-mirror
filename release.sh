@@ -56,6 +56,17 @@ fi
 
 ( cd "$DIST" && shasum -a 256 "Phone-Mirror.dmg" > SHA256SUMS.txt )
 
+# "Update Now" in the app only installs a download that was signed with the update key, which is on
+# the maker's Mac only (see Scripts/release_key.swift). Without the key people update by hand.
+BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
+rm -f "$DIST/update.json"
+if [ -f "$HOME/Library/Application Support/Phone Mirror Release/update-key" ]; then
+    echo "==> Signing the download for Update Now…"
+    swift Scripts/release_key.swift sign "$DMG" "$VERSION" "$BUILD" > "$DIST/update.json"
+else
+    echo "   No update key on this Mac: this version can't be installed with Update Now."
+fi
+
 echo ""
 echo "✅ $DMG  (version $VERSION, $(du -h "$DMG" | awk '{print $1}'))"
 echo "   SHA-256: $(awk '{print $1}' "$DIST/SHA256SUMS.txt")"

@@ -54,6 +54,7 @@ final class AppState: ObservableObject {
     var phoneWindowRunners: [UUID: ScrcpyRunner] = [:]
     /// A newer version that phonemirror.in announced (see UpdateCheck.swift).
     @Published var availableUpdate: NewVersion?
+    var isRestarting = false
 
     // MARK: Saved settings (UserDefaults: the phone IP, UI choices and, since 1.4, the usage
     // count's random number and the days it last sent something; see UsageCount.swift)
@@ -788,8 +789,8 @@ final class AppState: ObservableObject {
     /// Where the newest version can be downloaded.
     static let downloadPage = URL(string: "https://www.phonemirror.in/download/")!
 
-    /// Opens the website's download page in the browser. There is no updater; updating is done
-    /// by hand: download, drag to Applications, Replace.
+    /// Opens the website's download page in the browser, for updating by hand: download, drag to
+    /// Applications, Replace.
     func openDownloadPage() {
         NSWorkspace.shared.open(Self.downloadPage)
     }
@@ -821,6 +822,31 @@ final class AppState: ObservableObject {
     func showUpdateWindow() {
         guard let version = availableUpdate else { return }
         UpdateWindowController.shared.show(version, installed: Self.appVersion)
+    }
+
+    var isFreeToUpdate: Bool {
+        !isMirroring && !isBusy && !recordingActive && phoneWindows.isEmpty && !PhoneSending.shared.step.isBusy
+            && !FileBrowser.shared.transfers.isBusy && !QuickSharePrompts.shared.isBusy
+    }
+
+    /// The "Update Now" button. Never in the middle of something: the app has to close for it.
+    func updateNow(_ model: UpdateWindowModel) {
+        guard isFreeToUpdate else {
+            return FriendlyError.info("Phone Mirror is busy.",
+                                      "Stop the mirror, close the phone’s windows and let transfers finish. Then click Update Now again.")
+        }
+        model.updateNow()
+    }
+
+    /// The new version is in place of this one: start it, then quit. Returns false if it didn't start.
+    func restartAfterUpdate() async -> Bool {
+        let settings = NSWorkspace.OpenConfiguration()
+        settings.createsNewApplicationInstance = true
+        settings.arguments = [Updater.afterUpdate, String(ProcessInfo.processInfo.processIdentifier)]
+        guard (try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: settings)) != nil else { return false }
+        isRestarting = true
+        NSApp.terminate(nil)
+        return true
     }
 
     func updateLater(_ version: NewVersion) {
@@ -914,7 +940,8 @@ final class AppState: ObservableObject {
         quickShare.stopAndWait()              // stop listening; half-received files are removed
         PhoneSending.shared.stopAndWait()     // tell a phone that is receiving right now
 
-        guard autoDisableWirelessOnQuit, let adb else { return }
+        // Quitting only to come back as the new version isn't a reason to disconnect the phone.
+        guard autoDisableWirelessOnQuit, !isRestarting, let adb else { return }
         let current = adb.devicesBlocking()
         guard current.contains(where: { $0.connection == .wifi }) else { return }
 

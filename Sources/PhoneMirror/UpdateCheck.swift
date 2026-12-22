@@ -5,10 +5,10 @@ import SwiftUI
 /// small public file that says which version is the newest and what is new in it.
 ///  - Nothing about the person or the Mac is sent: a plain GET with a fixed User-Agent, no cookies,
 ///    no cache, no redirects followed.
-///  - It never downloads or installs anything. The window's button opens the download page in the
-///    browser; the person replaces the app themselves, as before.
+///  - It never downloads or installs anything by itself. The window offers "Update Now" (Updater.swift:
+///    after a click, and only a download signed by the maker) or the download page in the browser.
 ///  - The file is read strictly, its text is shown as plain text, and no address is ever taken from
-///    it: the download page is fixed in the app.
+///    it: the download's address and its page are fixed in the app.
 ///  - "Tell me about new versions" in the menu switches it off.
 
 /// What version.json says about the newest version.
@@ -18,6 +18,8 @@ struct NewVersion: Equatable {
     let important: Bool     // a security fix: firmer words, a shorter "Later"
     let headline: String
     let news: [String]
+    /// The size, fingerprint and signature of the download, for "Update Now".
+    var package: UpdatePackage?
 
     /// Reads version.json. Anything unexpected (a missing field, odd text, too much of it) gives nil,
     /// which the app treats as "nothing to report".
@@ -31,7 +33,7 @@ struct NewVersion: Equatable {
         let news = rawNews.compactMap { plain($0, limit: 140) }
         guard news.count == rawNews.count else { return nil }
         return NewVersion(version: version, build: build, important: object["important"] as? Bool ?? false,
-                          headline: headline, news: news)
+                          headline: headline, news: news, package: UpdatePackage(object))
     }
 
     /// "1.6", "1.10.2": up to four numbers of up to three digits.
@@ -172,9 +174,11 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
     var isVisible: Bool { window?.isVisible ?? false }
 
     func show(_ version: NewVersion, installed: String) {
+        guard !model.isUpdating else { return }
         model.version = version
         model.installed = installed
         model.downloaded = false
+        model.problem = nil
         if window == nil {
             let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 520),
                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -192,6 +196,13 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
     func close() {
         window?.close()
     }
+
+    /// Closing the window calls the download off (it isn't possible any more once files are being swapped).
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if model.step == .installing { return false }
+        model.cancel()
+        return true
+    }
 }
 
 /// What the window shows. `downloaded` switches it to the second step (quit and replace).
@@ -200,12 +211,60 @@ final class UpdateWindowModel: ObservableObject {
     @Published var version: NewVersion?
     @Published var installed = ""
     @Published var downloaded = false
+    /// "Update Now" is running, and how far it is.
+    @Published private(set) var step: Updater.Step?
+    @Published var problem: String?
+    private var task: Task<Void, Never>?
+    let updater: Updater
+    /// Starts the new version and quits this one.
+    private let restart: () async -> Bool
 
-    init(version: NewVersion? = nil, installed: String = "", downloaded: Bool = false) {
+    init(version: NewVersion? = nil, installed: String = "", downloaded: Bool = false, step: Updater.Step? = nil,
+         updater: Updater = Updater(app: Bundle.main.bundleURL, isFree: { @MainActor in AppState.shared.isFreeToUpdate }),
+         restart: @escaping () async -> Bool = { await AppState.shared.restartAfterUpdate() }) {
         self.version = version
         self.installed = installed
         self.downloaded = downloaded
+        self.step = step
+        self.updater = updater
+        self.restart = restart
     }
+
+    var isUpdating: Bool { step != nil }
+
+    /// Is there a signed download, and can this copy of the app be replaced?
+    var canUpdateItself: Bool {
+        guard let version, let package = version.package else { return false }
+        return package.isSigned(version: version.version, build: version.build, by: updater.key) && Updater.canReplace(updater.app)
+    }
+
+    func updateNow() {
+        guard task == nil, let version else { return }
+        problem = nil
+        step = .downloading(0)
+        // The model lives as long as the window (or the test), so the task may hold on to it.
+        task = Task {
+            do {
+                try await self.updater.install(version) { step in
+                    Task { @MainActor in if self.step != nil { self.step = step } }
+                }
+                self.step = .installing
+                if await !self.restart() { self.finish("the new version is in place, but it didn’t start. Quit Phone Mirror and open it again") }
+            } catch let problem as Updater.Problem {
+                self.finish(problem.reason)
+            } catch {
+                self.finish(nil) // cancelled
+            }
+        }
+    }
+
+    private func finish(_ problem: String?) {
+        task = nil
+        step = nil
+        self.problem = problem
+    }
+
+    func cancel() { if step != .installing { task?.cancel() } }
 }
 
 struct UpdateView: View {
@@ -244,7 +303,9 @@ struct UpdateView: View {
                 .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
             }
 
-            if model.downloaded {
+            if let step = model.step {
+                updating(version, step)
+            } else if model.downloaded {
                 steps(version)
             } else {
                 news(version)
@@ -265,8 +326,14 @@ struct UpdateView: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(16).mirrorGroup()
-            Text("Your settings carry over when you update.")
-                .foregroundStyle(.secondary)
+            if let problem = model.problem {
+                Label("Phone Mirror couldn’t update itself: \(problem).", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(model.canUpdateItself ? "Phone Mirror downloads the update, checks its signature and starts again. Your settings stay."
+                                           : "Your settings carry over when you update.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Button(version.important ? "Remind Me Tomorrow" : "Later") {
                     AppState.shared.updateLater(version)
@@ -274,17 +341,49 @@ struct UpdateView: View {
                 }
                 .controlSize(.large)
                 Spacer()
-                Button {
-                    NSWorkspace.shared.open(AppState.downloadPage)
-                    model.downloaded = true
-                } label: {
-                    Label("Download \(version.version)", systemImage: "arrow.down.circle")
-                        .padding(.horizontal, 8)
+                if model.canUpdateItself {
+                    Button("Download by Hand", action: openPage).controlSize(.large)
+                    Button { AppState.shared.updateNow(model) } label: {
+                        Label("Update Now", systemImage: "arrow.down.circle").padding(.horizontal, 8)
+                    }
+                    .controlSize(.large).keyboardShortcut(.defaultAction)
+                } else {
+                    Button(action: openPage) {
+                        Label("Download \(version.version)", systemImage: "arrow.down.circle").padding(.horizontal, 8)
+                    }
+                    .controlSize(.large).keyboardShortcut(.defaultAction)
                 }
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
             }
         }
+    }
+
+    private func openPage() {
+        NSWorkspace.shared.open(AppState.downloadPage)
+        model.downloaded = true
+    }
+
+    /// While "Update Now" runs.
+    private func updating(_ version: NewVersion, _ step: Updater.Step) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Group {
+                switch step {
+                case .downloading(let done):
+                    Text("Downloading…").font(.headline)
+                    ProgressView(value: done)
+                case .checking:
+                    Text("Checking the signature…").font(.headline)
+                    ProgressView().progressViewStyle(.linear)
+                case .installing:
+                    Text("Starting Phone Mirror \(version.version)…").font(.headline)
+                    ProgressView().progressViewStyle(.linear)
+                }
+            }
+            HStack {
+                Text("Phone Mirror closes for a moment and opens again by itself.").foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") { model.cancel() }.controlSize(.large).disabled(step == .installing)
+            }
+        }.padding(16).mirrorGroup()
     }
 
     /// The second step, after "Download": how to put the new copy in place.

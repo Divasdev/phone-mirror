@@ -389,15 +389,16 @@ A request that fails is tried again later (at the next launch, or within an hour
 
 ## Updating
 The app never downloads or installs anything by itself. Since 1.5 it **tells** people about a new version
-(`Sources/PhoneMirror/UpdateCheck.swift`):
+(`Sources/PhoneMirror/UpdateCheck.swift`), and from 1.7 on it can install it after a click on **Update Now**
+(`Sources/PhoneMirror/Updater.swift`, below):
 
 - At most once a day (15 seconds after launch, then on the hourly timer) it reads
   `https://www.phonemirror.in/version.json`: a plain GET with the User-Agent "PhoneMirror", no cookies, no
   cache, redirects not followed, at most 16 KB. Nothing about the person or the Mac is sent.
 - The file is checked strictly (version format, build number, at most 8 news lines of 140 characters, plain
-  text only). No address is ever taken from it: the window's button opens the download page fixed in the app.
+  text only). No address is ever taken from it: the download's address and its page are fixed in the app.
 - When its `build` is higher than the app's own `CFBundleVersion`, the app shows the **update window**: what is
-  new, one big Download button, and after the click the steps to quit, replace and reopen. It never opens in the
+  new, with **Update Now** and **Download by Hand** (the page, then the steps to quit, replace and reopen). It never opens in the
   middle of a mirror (it waits until the mirror ends) or over another of the app's windows. **Later** keeps it
   quiet for 3 days, for that version only. A version marked `"important": true` (a security fix) gets a firmer
   orange note and **Remind Me Tomorrow** instead.
@@ -406,6 +407,29 @@ The app never downloads or installs anything by itself. Since 1.5 it **tells** p
   site can't be reached). **Notify me about updates** in Settings switches the daily look off.
 - Copies older than 1.5 have no check: their **Check for Updates…** opens the download page, which shows
   "New in …" near the top.
+
+**What Update Now does.** It downloads `https://www.phonemirror.in/download/Phone-Mirror.dmg` (no redirects, no
+cookies, never more bytes than announced) into a private temporary folder and installs it only if all of this holds:
+- `version.json` carries a signature (Ed25519) made with the **update key**, over the version, the build, the size
+  and the SHA-256 of the download. The app has the public half built in. A break-in at the website is not enough to
+  get another program installed.
+- The file has exactly that size and that SHA-256.
+- The app inside has Phone Mirror's bundle ID, the announced version and build, an unbroken code seal, and runs on
+  this macOS.
+- Nothing is going on: no mirror, no phone window, no copy, no share.
+
+Then the new app takes the old one's place in one step (`renamex_np`), starts, waits until the old one has quit and
+says that it is ready. Wireless debugging is left as it is for this one quit. If anything goes wrong, the installed app
+stays as it was and the window says why and offers the page. macOS itself doesn't look at the new version again
+the way it does with a download from the browser; the app's own signature check takes that place. A copy in a folder
+this account can't change (or one that still runs from the disk image) only offers the page.
+
+**The update key** is in `~/Library/Application Support/Phone Mirror Release/update-key` on the maker's Mac, made
+once with `swift Scripts/release_key.swift make`. It is never in this repository. **Keep a copy in a safe place.**
+If it is lost, people update by hand once more (to a version with a new key); if somebody else gets it, make a
+new one and publish a new version. `./release.sh` signs the download into `dist/update.json`, and
+`website/build.py` copies that into `version.json`. The copy `./build.sh` installs is marked as test data for the
+usage count; after Update Now it is the public build, without that mark.
 
 **Releasing a new version:** raise `CFBundleShortVersionString` and `CFBundleVersion` in
 `Resources/Info.plist`, write what is new in `website/whats-new.json` (the site build refuses to run if its
@@ -436,6 +460,8 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/WirelessPairing.swift` | Pair Without Cable: the QR code, the pairing steps and its window |
 | `Sources/PhoneMirror/ThankYouWindow.swift` | "A Note from Divas": the thank-you, when it is shown, its window |
 | `Sources/PhoneMirror/UpdateCheck.swift` | The daily look for a new version, and the update window |
+| `Sources/PhoneMirror/Updater.swift` | Update Now: the download, its signature and checks, the swap and the restart |
+| `Scripts/release_key.swift` | The update key: makes it, and signs a download with it |
 | `website/whats-new.json` | What is new in the current version: the update window and the download page read it |
 | `Sources/PhoneMirror/StreamSettings.swift` | Presets → scrcpy options; parsing encoder lists and FPS lines |
 | `Sources/PhoneMirror/ConnectionQuality.swift` | Good/OK/Poor rules, ping parsing, safe `/sbin/ping` runner |

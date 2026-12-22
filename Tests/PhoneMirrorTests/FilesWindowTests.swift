@@ -237,7 +237,11 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     let normal = try releaseFeed()
     let fix = NewVersion(version: "1.6.1", build: 13, important: true,
                          headline: "A fix for Quick Share.", news: ["Quick Share checks what a phone sends more strictly"])
+    let broken = UpdateWindowModel(version: normal, installed: "1.5")
+    broken.problem = "the download broke off. Check the internet connection"
     let states: [(String, UpdateWindowModel)] = [
+        ("update-now.png", UpdateWindowModel(version: normal, installed: "1.5", step: .downloading(0.6))),
+        ("update-problem.png", broken),
         ("update-news.png", UpdateWindowModel(version: normal, installed: "1.5")),
         ("update-steps.png", UpdateWindowModel(version: normal, installed: "1.5", downloaded: true)),
         ("update-important.png", UpdateWindowModel(version: fix, installed: "1.6")),

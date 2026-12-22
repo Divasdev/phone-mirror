@@ -215,7 +215,20 @@ def version_file(version, build_number):
     if not (0 < len(headline) <= 100) or not (0 < len(lines) <= 8) or any(not 0 < len(l) <= 140 for l in lines):
         sys.exit("website/whats-new.json: headline up to 100 characters, 1 to 8 news lines of up to 140.")
     return json.dumps({"version": version, "build": build_number, "important": bool(news.get("important", False)),
-                       "headline": headline, "news": lines}, ensure_ascii=False, indent=2) + "\n"
+                       "headline": headline, "news": lines, **signed_download()}, ensure_ascii=False, indent=2) + "\n"
+
+
+def signed_download():
+    """The size, fingerprint and signature release.sh wrote for "Update Now". Left out if they don't
+    belong to this very download: the app then offers the download page instead."""
+    file = DMG.with_name("update.json")
+    if not file.exists():
+        print("Note: dist/update.json is missing, so this version can't be installed with Update Now.")
+        return {}
+    signed = json.loads(file.read_text())
+    if signed["sha256"] != hashlib.sha256(DMG.read_bytes()).hexdigest():
+        sys.exit("dist/update.json belongs to another download. Run ./release.sh again.")
+    return {key: signed[key] for key in ("size", "sha256", "signature")}
 
 
 def main():
