@@ -10,6 +10,7 @@ import Foundation
 struct PhoneWindow: Identifiable, Equatable {
     enum Content: Equatable {
         case app(PhoneApp)
+        case camera(CameraShot)
     }
 
     let id: UUID
@@ -26,8 +27,15 @@ struct PhoneWindow: Identifiable, Equatable {
 
     var title: String {
         switch content {
-        case .app(let app): return app.name
+        case .app(let app):     return app.name
+        case .camera(let shot): return shot.title
         }
+    }
+
+    /// The video this window is being recorded into, if any.
+    var recording: URL? {
+        if case .camera(let shot) = content { return shot.recordTo }
+        return nil
     }
 }
 
@@ -102,9 +110,10 @@ extension AppState {
                 let waiting = devices.contains { $0.state == "unauthorized" }
                 return show(waiting ? .unauthorized() : .phoneNotFound())
             }
-            let settings = await streamSettings(for: phone)
             var arguments = MirrorOptions.connection(serial: phone.serial) + [PhoneWindowOptions.title(name)]
-            arguments += settings.scrcpyArguments(hardwareEncoder: nil, safeMode: true)
+            if case .app = content { // the camera has a picture size of its own
+                arguments += await streamSettings(for: phone).scrcpyArguments(hardwareEncoder: nil, safeMode: true)
+            }
             arguments += options(phone, !isMirroring && phoneWindows.isEmpty)
 
             let window = PhoneWindow(content: content, serial: phone.serial)
@@ -130,22 +139,35 @@ extension AppState {
     private func phoneWindowEnded(_ window: PhoneWindow, exitCode: Int32, output: String, stoppedByUser: Bool) {
         phoneWindowRunners[window.id] = nil
         phoneWindows.removeAll { $0.id == window.id }
+        if let file = window.recording { keepRecording(file) }
         guard !stoppedByUser, exitCode != 0 else { return }
         show(.fromPhoneWindow(window, exitCode: exitCode, output: output))
     }
 
     func closePhoneWindow(_ id: UUID) {
-        phoneWindowRunners[id]?.stop()
+        let recording = phoneWindows.first { $0.id == id }?.recording != nil
+        phoneWindowRunners[id]?.stop(grace: recording ? 15 : 3) // time to finish the video file
     }
 
     func closeAllPhoneWindows() {
-        for runner in phoneWindowRunners.values { runner.stop() }
+        for window in phoneWindows { closePhoneWindow(window.id) }
     }
 }
 
 extension FriendlyError {
     /// scrcpy's own message, turned into what the person can do about it.
     static func fromPhoneWindow(_ window: PhoneWindow, exitCode: Int32, output: String) -> FriendlyError {
+        if case .camera = window.content {
+            if output.contains("Camera mirroring is not supported") {
+                return FriendlyError(title: "Your phone can’t share its camera.",
+                                     advice: "This needs Android 12 or newer.", details: output)
+            }
+            if exitCode != 2 {
+                return FriendlyError(title: "Couldn’t open the phone’s camera.",
+                                     advice: "Unlock the phone, close other apps that use the camera, then try again.",
+                                     details: output)
+            }
+        }
         if output.contains("virtual display is not supported") {
             return FriendlyError(title: "Your phone can’t open apps in their own window.",
                                  advice: "This needs Android 10 or newer. You can still open “\(window.title)” in the mirror.",

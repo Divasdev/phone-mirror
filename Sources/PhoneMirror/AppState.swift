@@ -316,7 +316,7 @@ final class AppState: ObservableObject {
     }
 
     var menuBarSymbol: String {
-        if recordingFile != nil { return "record.circle" }
+        if recordingFile != nil || cameraRecording != nil { return "record.circle" }
         return isMirroring ? "iphone.radiowaves.left.and.right" : "smartphone"
     }
 
@@ -680,6 +680,10 @@ final class AppState: ObservableObject {
     private func finishRecording() {
         guard let file = recordingFile else { return }
         recordingFile = nil
+        keepRecording(file)
+    }
+
+    func keepRecording(_ file: URL) {
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         if let size, size > 0 {
             lastCapture = file
@@ -876,7 +880,10 @@ final class AppState: ObservableObject {
         reconnectTask?.cancel()
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
         finishRecording()
-        for runner in phoneWindowRunners.values { runner.stopAndWait() }
+        for window in phoneWindows {
+            phoneWindowRunners[window.id]?.stopAndWait(grace: window.recording == nil ? 2 : 8)
+            if let file = window.recording { keepRecording(file) }
+        }
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
 

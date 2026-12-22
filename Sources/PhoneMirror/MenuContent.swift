@@ -169,7 +169,8 @@ struct MenuContent: View {
         HStack(spacing: 0) {
             Button { state.showFiles() } label: { action("Files", "folder") }
                 .keyboardShortcut("f").disabled(state.adb == nil)
-            Button { state.takeScreenshot() } label: { action("Screenshot", "camera") }
+            Button { state.takeScreenshot() } label: { action("Capture", "viewfinder") }
+                .accessibilityLabel("Take Screenshot").help("Screenshot to the Desktop (⌘S)")
                 .keyboardShortcut("s").disabled(state.adb == nil || state.isBusy)
             Button {
                 if state.recordingWanted { state.stopRecording() } else { state.startRecording() }
@@ -181,9 +182,30 @@ struct MenuContent: View {
             .keyboardShortcut("r")
             .accessibilityLabel(state.recordingWanted ? "Stop Recording" : "Record Screen")
             .disabled(!state.toolsFound || state.isBusy || (!state.recordingWanted && state.recordingActive))
+            camera
             Button { navigation.page = .apps } label: { action("Apps", "square.grid.2x2") }
                 .keyboardShortcut("a").disabled(!state.toolsFound)
         }
+    }
+
+    private var camera: some View {
+        Menu {
+            if state.cameraWindow != nil {
+                Button(state.cameraRecording != nil ? "Stop Camera Recording" : "Close Camera") { state.closeCamera() }
+            } else {
+                Button("Back Camera") { state.openCamera(.back) }
+                Button("Front Camera") { state.openCamera(.front) }
+                Divider()
+                Button("Record Back Camera") { state.openCamera(.back, recording: true) }
+                Button("Record Front Camera") { state.openCamera(.front, recording: true) }
+                Text("Videos go to your Movies folder, with sound.")
+            }
+        } label: {
+            action("Camera", state.cameraRecording != nil ? "video.circle.fill" : "video")
+                .foregroundStyle(state.cameraRecording != nil ? Color.red : state.cameraWindow != nil ? .blue : .primary)
+        }
+        .disabled(!state.toolsFound || state.isBusy)
+        .accessibilityLabel("Phone camera")
     }
 
     private func action(_ title: String, _ icon: String) -> some View {

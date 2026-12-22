@@ -40,7 +40,8 @@ import Testing
     guard FileManager.default.isExecutableFile(atPath: scrcpy.path) else { return }
     let help = await ProcessRunner.run(scrcpy, ["--help"], environment: [:], outputLimit: 256 * 1024).combinedOutput
     let app = PhoneApp(name: "Chat", package: "com.example.chat", builtIn: false)
-    for option in PhoneWindowOptions.app(app, shape: .phone, realKeyboard: true, audio: false, overWiFi: true, alwaysOnTop: true) {
+    for option in PhoneWindowOptions.app(app, shape: .phone, realKeyboard: true, audio: false, overWiFi: true, alwaysOnTop: true)
+        + CameraShot(facing: .back, recordTo: URL(fileURLWithPath: "/a.mp4")).arguments(alwaysOnTop: true) {
         let name = String(option.prefix { $0 != "=" })
         #expect(help.contains(name), "scrcpy doesn't know \(name)")
     }
@@ -69,4 +70,17 @@ import Testing
     #expect(AppsPage.matching("  ", in: apps).count == 3)
     #expect(AppsPage.matching("m", in: apps).count >= 2)
     #expect((0..<8).contains(AppTile.colour("com.example.a")))
+}
+
+@Test func theCameraUsesTheMicrophoneOnlyWhileRecording() {
+    let look = CameraShot(facing: .front).arguments(alwaysOnTop: false)
+    #expect(look.contains("--video-source=camera") && look.contains("--camera-facing=front") && look.contains("--no-audio"))
+    #expect(!look.contains { $0.hasPrefix("--record") })
+    let file = URL(fileURLWithPath: "/Users/you/Movies/Phone Camera.mp4")
+    let record = CameraShot(facing: .back, recordTo: file).arguments(alwaysOnTop: true)
+    #expect(record.contains("--record=/Users/you/Movies/Phone Camera.mp4"))
+    #expect(record.contains("--no-audio-playback") && !record.contains("--no-audio") && record.contains("--always-on-top"))
+    let window = PhoneWindow(content: .camera(CameraShot(facing: .back, recordTo: file)), serial: "A")
+    #expect(window.recording == file && window.title == "Back Camera")
+    #expect(FriendlyError.fromPhoneWindow(window, exitCode: 1, output: "Camera mirroring is not supported").advice.contains("Android 12"))
 }

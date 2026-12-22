@@ -187,6 +187,11 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
 - The menu's **Show "…" in Finder** opens the newest screenshot or recording.
 - Apps that hide their screen (banking apps, some video apps) come out black, as in the mirror itself.
 
+## The phone's camera
+Panel → **Camera** shows the phone's back or front camera in a Mac window, or records it into your Movies folder
+(with the phone's microphone). Android 12 or newer. The phone shows its green camera dot the whole time.
+It is a window, not a webcam: Zoom, FaceTime and other apps can't pick it as a camera.
+
 ## Phone apps in their own Mac windows
 Menu → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds; it's kept until you quit).
 Search the list and pick an app: it opens in **its own Mac window** while the phone's own screen carries on with something
