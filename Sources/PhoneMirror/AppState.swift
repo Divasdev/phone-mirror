@@ -160,6 +160,7 @@ final class AppState: ObservableObject {
     let shareOptions: () -> QuickShareReceiver.Options?
     let usage: UsageCount
     let updates: UpdateCheck
+    let shortcuts: Shortcuts
     @Published var mirroredSerial: String? {
         didSet {
             if oldValue != mirroredSerial {
@@ -221,6 +222,7 @@ final class AppState: ObservableObject {
         self.defaults = defaults
         usage = UsageCount(defaults: defaults)
         updates = UpdateCheck(defaults: defaults)
+        shortcuts = Shortcuts(defaults: defaults)
         adb = ToolLocator.findADB().map { ADB(executable: $0) }
         scrcpyURL = ToolLocator.findScrcpy()
         isFirstLaunch = defaults.object(forKey: "settingsVersion") == nil
@@ -309,6 +311,7 @@ final class AppState: ObservableObject {
             await adb?.ensureOwnServer() // not a leftover from an earlier run or version (see ADB.swift)
             await refresh()
         }
+        connectShortcuts()
         connectQuickShare()
         applyQuickShare()
 
