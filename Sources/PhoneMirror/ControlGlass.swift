@@ -73,6 +73,40 @@ struct MirrorButtonStyle: ButtonStyle {
     }
 }
 
+/// An on/off choice in the panel: a round button that fills with colour while it is on.
+struct SwitchTile: View {
+    let title: String, symbol: String, help: String
+    @Binding var isOn: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    init(_ title: String, _ symbol: String, _ isOn: Binding<Bool>, help: String) {
+        self.title = title
+        self.symbol = symbol
+        self.help = help
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isOn ? .white : .primary.opacity(0.8))
+                    .frame(width: 36, height: 36)
+                    .background {
+                        Circle().fill(isOn ? AnyShapeStyle(Color(red: 0.015, green: 0.42, blue: 0.93).gradient)
+                                           : AnyShapeStyle(.primary.opacity(0.1)))
+                    }
+                    .overlay(Circle().strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0), lineWidth: 1))
+                Text(title).font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(isOn ? .primary : .secondary).lineLimit(1)
+            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+        }
+        .help(help)
+        .accessibilityLabel(title).accessibilityValue(isOn ? "On" : "Off").accessibilityHint(help)
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
 /// A small, scalable device portrait shared by setup and the menu bar panel.
 struct PhonePortrait: View {
     var height: CGFloat = 46

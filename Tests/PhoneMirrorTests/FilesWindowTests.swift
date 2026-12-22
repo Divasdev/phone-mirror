@@ -390,6 +390,7 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.devices = [Device(serial: "192.168.1.2:5555", state: "device", model: "Pixel 8", connection: .wifi)]
     state.battery = PhoneBattery(percent: 78, charging: false)
     state.quality = ConnectionQuality(link: .router, ping: .init(times: [7, 8, 9], sent: 3))
+    state.favorites = ["Chat", "Maps", "Music", "Notes"].map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) }
     try await capture(panel, "menu.png")
     state.audio = true
     state.alwaysOnTop = true
@@ -409,6 +410,9 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.battery = PhoneBattery(percent: 10, charging: false, temperature: 44)
     state.availableUpdate = try releaseFeed()
     try await capture(panel, "menu-busy.png")
+    state.phoneApps = ("192.168.1.2:5555", ["Calendar", "Camera", "Chat", "Clock", "Maps", "Music", "Notes", "Photos", "Weather"]
+        .map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) })
+    try await capture(AppsPage {}.frame(width: 310).buttonStyle(ControlPress()).padding(16).mirrorBackground(), "apps.png")
     state.setVisibility(.off)
     state.recordingWanted = false
     state.recordingFile = nil

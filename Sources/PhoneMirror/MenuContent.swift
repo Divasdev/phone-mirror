@@ -4,7 +4,7 @@ struct MenuContent: View {
     @EnvironmentObject private var state: AppState
 
     private final class Navigation: ObservableObject {
-        enum Page { case controls, quality, visibility }
+        enum Page { case controls, quality, visibility, apps }
         @Published var page = Page.controls
     }
     @StateObject private var navigation = Navigation()
@@ -17,17 +17,23 @@ struct MenuContent: View {
     var body: some View {
         VStack(spacing: 0) {
             connection.padding(.horizontal, 5).padding(.bottom, 15)
-            if connected {
-                mirror
-                actions.padding(.vertical, 10)
+            if connected, navigation.page == .apps {
+                AppsPage { navigation.page = .controls }
             } else {
-                connect.padding(.bottom, 12)
+                if connected {
+                    mirror
+                    actions.padding(.vertical, 10)
+                    FavoritesRow { navigation.page = .apps }.padding(.bottom, 12)
+                } else {
+                    connect.padding(.bottom, 12)
+                }
+                controls
+                if connected, navigation.page == .controls { switches }
             }
-            controls
             ViewThatFits(in: .vertical) {
                 notices.fixedSize(horizontal: false, vertical: true)
                 compactNotices
-            }.frame(maxHeight: 125, alignment: .top)
+            }.frame(maxHeight: 104, alignment: .top)
             footer.padding(.top, 9)
         }
         .frame(width: 310)
@@ -174,8 +180,8 @@ struct MenuContent: View {
             .keyboardShortcut("r")
             .accessibilityLabel(state.recordingWanted ? "Stop Recording" : "Record Screen")
             .disabled(!state.toolsFound || state.isBusy || (!state.recordingWanted && state.recordingActive))
-            Menu { AppsMenu() } label: { action("Apps", "square.grid.2x2") }
-                .disabled(!state.toolsFound || state.isBusy)
+            Button { navigation.page = .apps } label: { action("Apps", "square.grid.2x2") }
+                .keyboardShortcut("a").disabled(!state.toolsFound)
         }
     }
 
@@ -190,7 +196,7 @@ struct MenuContent: View {
     private var controls: some View {
         VStack(spacing: 0) {
             switch navigation.page {
-            case .controls:
+            case .controls, .apps:
                 Button { navigation.page = .visibility } label: {
                     row("Quick Share", "antenna.radiowaves.left.and.right", value: state.visibility.rawValue)
                 }
@@ -201,16 +207,7 @@ struct MenuContent: View {
                         Button { navigation.page = .quality } label: {
                             row("Video quality", "slider.horizontal.3", value: state.preset.shortTitle)
                         }
-                        divider
-                        Toggle(isOn: $state.audio) { row("Phone audio", "speaker.wave.2") }
-                        divider
-                        Toggle(isOn: $state.pocketMode) { row("Pocket mode", "moon") }
-                            .help("Keep the phone screen dark. Changing this restarts the mirror.")
-                        divider
-                        Toggle(isOn: $state.alwaysOnTop) { row("Always on top", "pin") }
-                            .help("Keep the mirror above other windows. Changing this restarts the mirror.")
                     }
-                    .toggleStyle(.switch).controlSize(.small)
                     .disabled(!state.canChangeStream)
                 }
             case .quality:
@@ -230,6 +227,19 @@ struct MenuContent: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, 2).mirrorGroup()
+    }
+
+    /// The on/off choices, as round buttons that fill with colour while they are on.
+    private var switches: some View {
+        HStack(alignment: .top, spacing: 0) {
+            SwitchTile("Audio", "speaker.wave.2.fill", $state.audio, help: "Play the phone’s sound on this Mac")
+            SwitchTile("Pocket", "moon.fill", $state.pocketMode,
+                       help: "Pocket mode: keep the phone screen dark. Changing this restarts the mirror.")
+            SwitchTile("On top", "pin.fill", $state.alwaysOnTop,
+                       help: "Keep the mirror above other windows. Changing this restarts the mirror.")
+        }
+        .disabled(!state.canChangeStream)
+        .padding(.top, 12)
     }
 
     private func back(_ title: String) -> some View {

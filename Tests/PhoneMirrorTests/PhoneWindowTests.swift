@@ -45,3 +45,28 @@ import Testing
         #expect(help.contains(name), "scrcpy doesn't know \(name)")
     }
 }
+
+@MainActor
+@Test func pinnedAppsAreRememberedAndLimited() throws {
+    let suite = "favorite-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    let apps = (1...6).map { PhoneApp(name: "App \($0)", package: "com.example.app\($0)", builtIn: false) }
+    for app in apps { state.toggleFavorite(app) }
+    #expect(state.favorites == Array(apps.prefix(AppState.maxFavorites)))
+    state.toggleFavorite(apps[0])
+    #expect(AppState(defaults: defaults).favorites == Array(apps[1...4]))
+    // Edited settings can't smuggle in something the phone's shell would read.
+    defaults.set([["name": "X", "package": "com.example;reboot"], ["name": "Y"], ["name": "Z", "package": "com.example.z"]], forKey: "favoriteApps")
+    #expect(AppState(defaults: defaults).favorites.map(\.name) == ["Z"])
+}
+
+@MainActor
+@Test func searchingFindsAppsByName() {
+    let apps = ["Café", "Maps", "Music"].map { PhoneApp(name: $0, package: "com.example.x\($0.count)", builtIn: false) }
+    #expect(AppsPage.matching("cafe", in: apps).map(\.name) == ["Café"])
+    #expect(AppsPage.matching("  ", in: apps).count == 3)
+    #expect(AppsPage.matching("m", in: apps).count >= 2)
+    #expect((0..<8).contains(AppTile.colour("com.example.a")))
+}

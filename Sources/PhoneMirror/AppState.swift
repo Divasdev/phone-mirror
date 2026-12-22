@@ -38,6 +38,8 @@ final class AppState: ObservableObject {
     /// The phone's apps, once loaded ("Open an App"), for the phone they were read from.
     @Published var phoneApps: (phone: String, apps: [PhoneApp])?
     @Published var isLoadingApps = false
+    /// Pinned apps (AppsPage.swift).
+    @Published var favorites: [PhoneApp] = [] { didSet { saveFavorites() } }
     /// Set while the app looks for a phone whose connection dropped (AppState+Reconnect.swift).
     @Published var reconnecting: Reconnect.Progress?
     var reconnectTask: Task<Void, Never>?
@@ -240,6 +242,7 @@ final class AppState: ObservableObject {
         audio = defaults.bool(forKey: "audio")
         showFPS = defaults.bool(forKey: "showFPS")
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
+        favorites = Self.loadFavorites(defaults)
         autoReconnect = defaults.object(forKey: "autoReconnect") as? Bool ?? true
         appsInOwnWindow = defaults.object(forKey: "appsInOwnWindow") as? Bool ?? true
         appWindowShape = AppWindowShape(rawValue: defaults.string(forKey: "appWindowShape") ?? "") ?? .phone

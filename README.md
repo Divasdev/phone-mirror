@@ -184,11 +184,13 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
 
 ## Phone apps in their own Mac windows
 Menu → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds; it's kept until you quit).
-Then pick an app: it opens in **its own Mac window** while the phone's own screen carries on with something
+Search the list and pick an app: it opens in **its own Mac window** while the phone's own screen carries on with something
 else. Up to four at once. Closing the window closes the app's display.
 
-- **Open Apps In → The Mirror** goes back to the old way: the app opens on the phone's own screen, in the mirror.
-- **Window Shape**: *Phone* (like a phone screen) or *Tablet* (wide enough for large-screen layouts).
+- **Pin** up to five apps (the pin next to each name) and they stay in the panel, one click away. The names of the
+  apps you pin are saved on this Mac; the list itself is not.
+- **In the mirror** (at the top of the list) goes back to the old way: the app opens on the phone's own screen, in the mirror.
+- **Shape** (below the list): *Phone* (like a phone screen) or *Tablet* (wide enough for large-screen layouts).
 - Needs Android 10 or newer. Some apps refuse to run on a second display, or show themselves on the phone's
   screen instead: that is up to the app and the phone. Open those in the mirror.
 - The phone's sound plays through the first window only, and only if nothing is being mirrored.
