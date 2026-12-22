@@ -232,13 +232,16 @@ struct MenuContent: View {
     /// The on/off choices, as round buttons that fill with colour while they are on.
     private var switches: some View {
         HStack(alignment: .top, spacing: 0) {
+            Group {
             SwitchTile("Audio", "speaker.wave.2.fill", $state.audio, help: "Play the phone’s sound on this Mac")
             SwitchTile("Pocket", "moon.fill", $state.pocketMode,
                        help: "Pocket mode: keep the phone screen dark. Changing this restarts the mirror.")
             SwitchTile("On top", "pin.fill", $state.alwaysOnTop,
                        help: "Keep the mirror above other windows. Changing this restarts the mirror.")
+            }.disabled(!state.canChangeStream)
+            SwitchTile("Toolbar", "ellipsis.rectangle.fill", $state.showToolbar,
+                       help: "Show Back, Home, Recents, volume and capture buttons next to the mirror")
         }
-        .disabled(!state.canChangeStream)
         .padding(.top, 12)
     }
 

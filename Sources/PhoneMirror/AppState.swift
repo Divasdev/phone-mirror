@@ -18,7 +18,7 @@ final class AppState: ObservableObject {
     // MARK: Live status (shown in the menu, changed only by AppState's own code)
 
     @Published var devices: [Device] = []
-    @Published var isMirroring = false
+    @Published var isMirroring = false { didSet { updateToolbar() } }
     @Published var busyMessage: String?          // e.g. "Connecting…"
     @Published var lastError: FriendlyError?
     @Published var launchAtLogin = false
@@ -77,6 +77,13 @@ final class AppState: ObservableObject {
         didSet {
             defaults.set(alwaysOnTop, forKey: "alwaysOnTop")
             if isMirroring, canChangeStream, alwaysOnTop != mirroringOnTop { restartMirror() }
+        }
+    }
+    /// The toolbar with the phone's buttons next to the mirror (MirrorToolbar.swift).
+    @Published var showToolbar: Bool {
+        didSet {
+            defaults.set(showToolbar, forKey: "showToolbar")
+            updateToolbar()
         }
     }
     /// Start the mirror again by itself after the connection dropped.
@@ -242,6 +249,7 @@ final class AppState: ObservableObject {
         audio = defaults.bool(forKey: "audio")
         showFPS = defaults.bool(forKey: "showFPS")
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
+        showToolbar = defaults.object(forKey: "showToolbar") as? Bool ?? true
         favorites = Self.loadFavorites(defaults)
         autoReconnect = defaults.object(forKey: "autoReconnect") as? Bool ?? true
         appsInOwnWindow = defaults.object(forKey: "appsInOwnWindow") as? Bool ?? true

@@ -417,7 +417,9 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.recordingWanted = false
     state.recordingFile = nil
     state.isMirroring = false
+    try await capture(MirrorToolbarView(), "toolbar.png")
     try await capture(PreferencesView(), "settings.png", settings: true)
+    try await capture(PreferencesView(page: .shortcuts), "settings-shortcuts.png", settings: true)
     try await capture(PreferencesView(page: .general), "settings-general.png", settings: true)
     try await capture(PreferencesView(page: .help), "settings-help.png", settings: true)
 }

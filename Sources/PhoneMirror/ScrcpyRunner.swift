@@ -7,6 +7,7 @@ final class ScrcpyRunner {
     private var stoppedByUser = false
 
     var isRunning: Bool { process?.isRunning ?? false }
+    var processID: pid_t? { isRunning ? process?.processIdentifier : nil }
 
     /// Everything scrcpy printed (kept in memory only, for "Show details").
     var recentOutput: String { output.text }

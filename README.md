@@ -75,6 +75,9 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
   ping and jitter to the phone, a Good / OK / Poor label, and a tip when 2.4 GHz or lag is detected.
 - **Show FPS**: the live frame rate (from scrcpy's `--print-fps`) next to the menu bar icon and in the menu.
+- **Toolbar**: Back, Home, Recent apps, volume, screenshot and record in a slim bar that follows the mirror window.
+  The **Toolbar** button in the panel (or the bar's own ×) hides it. On Xiaomi/POCO phones the buttons need "USB
+  debugging (Security settings)", like the mouse does.
 - **Shortcuts in every app**: ⌃⌥⌘M starts or stops the mirror, ⌃⌥⌘S takes a screenshot, ⌃⌥⌘R records. Change them
   in Settings → Shortcuts. They use macOS's hot key service, so no Accessibility permission is needed and the app
   can't see anything else you type.

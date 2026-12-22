@@ -164,6 +164,8 @@ struct FakePhone {
                 print("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms")
             else:
                 print("** No activities found to run, monkey aborted.")
+        elif rest[:2] == ["input", "keyevent"] and len(rest) == 3 and rest[2].isdigit():
+            pass
         elif line == "settings put global adb_wifi_enabled 0":
             if flag("connected"):
                 os.remove(os.path.join(here, "connected"))
