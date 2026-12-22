@@ -264,6 +264,7 @@ struct MenuContent: View {
             }.disabled(!state.canChangeStream)
             SwitchTile("Toolbar", "ellipsis.rectangle.fill", $state.showToolbar,
                        help: "Show Back, Home, Recents, volume and capture buttons next to the mirror")
+            SwitchTile("Alerts", "bell.fill", state.phoneAlertsSwitch, help: "Show the phone’s notifications on this Mac")
         }
         .padding(.top, 12)
     }

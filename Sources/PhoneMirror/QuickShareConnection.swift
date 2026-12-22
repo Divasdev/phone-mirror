@@ -571,7 +571,7 @@ final class QuickShareInbound: @unchecked Sendable {
     }
 
     /// A device name or a title, made safe to show: one line, no invisible characters, short.
-    static func cleanLabel(_ raw: String, fallback: String) -> String {
+    static func cleanLabel(_ raw: String, fallback: String, limit: Int = 60) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in raw.unicodeScalars {
             let isControl = scalar.value < 0x20 || (0x7F...0x9F).contains(scalar.value)
@@ -579,7 +579,7 @@ final class QuickShareInbound: @unchecked Sendable {
                 || (0x2066...0x2069).contains(scalar.value) || scalar.value == 0xFEFF
             scalars.append(isControl || isHiddenFormatting ? " " : scalar)
         }
-        let text = String(String(scalars).trimmingCharacters(in: .whitespaces).prefix(60))
+        let text = String(String(scalars).trimmingCharacters(in: .whitespaces).prefix(limit))
         return text.isEmpty ? fallback : text
     }
 }

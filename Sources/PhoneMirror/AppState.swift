@@ -109,6 +109,20 @@ final class AppState: ObservableObject {
     @Published var appWindowShape: AppWindowShape {
         didSet { defaults.set(appWindowShape.rawValue, forKey: "appWindowShape") }
     }
+    /// The phone's notifications on this Mac (PhoneAlerts.swift). Off by default.
+    @Published var phoneAlertsOn: Bool {
+        didSet {
+            guard phoneAlertsOn != oldValue else { return }
+            defaults.set(phoneAlertsOn, forKey: "phoneAlerts")
+            applyPhoneAlerts()
+        }
+    }
+    @Published var alertsShowText: Bool { didSet { defaults.set(alertsShowText, forKey: "phoneAlertsShowText") } }
+    @Published var mutedAlertApps: Set<String> {
+        didSet { defaults.set(mutedAlertApps.sorted(), forKey: "phoneAlertsMuted") }
+    }
+    @Published var alertsProblem: PhoneAlerts.Problem?
+    var alerts: PhoneAlerts?
     @Published var autoDisableWirelessOnQuit: Bool {
         didSet { defaults.set(autoDisableWirelessOnQuit, forKey: "autoDisableWirelessOnQuit") }
     }
@@ -269,6 +283,9 @@ final class AppState: ObservableObject {
         autoReconnect = defaults.object(forKey: "autoReconnect") as? Bool ?? true
         appsInOwnWindow = defaults.object(forKey: "appsInOwnWindow") as? Bool ?? true
         appWindowShape = AppWindowShape(rawValue: defaults.string(forKey: "appWindowShape") ?? "") ?? .phone
+        phoneAlertsOn = defaults.bool(forKey: "phoneAlerts")
+        alertsShowText = defaults.object(forKey: "phoneAlertsShowText") as? Bool ?? true
+        mutedAlertApps = Set((defaults.stringArray(forKey: "phoneAlertsMuted") ?? []).filter(Validation.isSafePackageName))
         autoDisableWirelessOnQuit = defaults.object(forKey: "autoDisableWirelessOnQuit") as? Bool ?? true
         visibility = defaults.bool(forKey: "quickShareReceive") ? .always : .off
         usageCountOn = usage.isOn
@@ -340,6 +357,7 @@ final class AppState: ObservableObject {
         connectShortcuts()
         connectQuickShare()
         applyQuickShare()
+        applyPhoneAlerts()
 
         // The anonymous usage count: now, then once an hour in case the day has changed.
         usage.appStarted()
@@ -885,6 +903,7 @@ final class AppState: ObservableObject {
     /// switch wireless debugging off. Runs synchronously with short timeouts.
     func cleanupForQuit() {
         reconnectTask?.cancel()
+        alerts?.stop()                        // takes the phone's notifications off this Mac
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
         finishRecording()
         for window in phoneWindows {

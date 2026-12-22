@@ -44,6 +44,9 @@ extension AppState {
         if visibility != .off, case .failed = quickShareStatus, let line = quickShareLine {
             list.append(.init(id: "share-problem", text: line, symbol: "exclamationmark.triangle.fill", tone: .warning))
         }
+        if phoneAlertsOn, let problem = alertsProblem {
+            list.append(.init(id: "alerts", text: problem.words, symbol: "bell.slash", tone: .warning))
+        }
         if wirelessActive {
             list.append(.init(id: "wireless", text: "Wireless debugging is on. Use trusted Wi-Fi.", symbol: "lock.open", alwaysShown: true))
         }

@@ -159,6 +159,8 @@ struct FakePhone {
         if line == "dumpsys battery":
             print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n"
                   "  level: 76\n  scale: 100\n  temperature: 312")
+        elif line.startswith("cmd notification list; echo"):
+            sys.stdout.write(text("notifications.txt") or "")
         elif rest[:2] == ["monkey", "-p"]:
             if rest[2] == "com.example.notes":
                 print("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms")

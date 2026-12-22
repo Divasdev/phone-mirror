@@ -84,6 +84,20 @@ struct PreferencesView: View {
     private var general: some View {
         Group {
             VStack(spacing: 0) {
+                setting("Show the phone’s notifications on this Mac", "bell", state.phoneAlertsSwitch, first: true)
+                setting("Include the text of messages", "text.bubble", $state.alertsShowText).disabled(!state.phoneAlertsOn)
+                if !state.mutedAlertApps.isEmpty {
+                    Divider()
+                    HStack {
+                        Label("Muted: \(mutedNames)", systemImage: "bell.slash").lineLimit(1)
+                        Spacer()
+                        Button("Unmute All") { state.mutedAlertApps = [] }
+                    }.frame(height: 41)
+                }
+            }.padding(.horizontal, 15).mirrorGroup()
+            Text("While this is on, the phone is asked every 5 seconds what is new. Phone Mirror saves and sends none of it; macOS lists it in Notification Center. Android 11 or later.")
+                .font(.callout).foregroundStyle(.secondary)
+            VStack(spacing: 0) {
                 setting("Launch at login", "power", Binding(get: { state.launchAtLogin }, set: state.setLaunchAtLogin), first: true)
                 setting("Turn off wireless debugging on quit", "wifi", $state.autoDisableWirelessOnQuit)
                 setting("Notify me about updates", "arrow.down.circle", $state.updateCheckOn)
@@ -97,6 +111,11 @@ struct PreferencesView: View {
                 Button("Check for Updates…") { state.checkForUpdatesNow() }.disabled(state.isBusy)
             }.padding(15).mirrorGroup()
         }
+    }
+
+    private var mutedNames: String {
+        let known = (state.phoneApps?.apps ?? []) + state.favorites
+        return state.mutedAlertApps.map { PhoneAlert.appName($0, known: known) }.sorted().joined(separator: ", ")
     }
 
     private var help: some View {

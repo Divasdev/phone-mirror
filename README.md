@@ -71,6 +71,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Quick Share**: choose a visibility duration and the Mac shows up in the Quick Share list of Android
   phones on the same Wi-Fi. No cable, no USB debugging, no app on the phone. See "Quick Share" below.
 - **Send to Phone**: files, a text or a link from the Mac to the phone, with the phone's own Quick Share.
+- **Alerts**: the phone's notifications as Mac notifications. Off until you switch it on. See "Phone notifications" below.
 - **Getting Started**: choose Wi-Fi, USB with live guidance or receiving files only. Opens at first launch and from Connect any time.
 - **Go Wireless (home Wi-Fi)**, **Hotspot Mode (direct link)**, **Disconnect Wireless**.
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
@@ -177,6 +178,21 @@ to 500 files.
 - The QR code holds a key that is made fresh each time the window opens. With it the phone checks that the
   Mac talking to it is the one whose screen it scanned. If two devices claim to have scanned the code, nothing
   is sent until you choose one.
+
+## Phone notifications (Alerts, Android 11+)
+Panel → **Alerts**. The first time, the app says what it does and asks; then macOS asks whether Phone Mirror may
+show notifications. From then on, new notifications on the connected phone show up on the Mac.
+
+- Click one to open that app of the phone on the Mac. **Mute This App** is on the notification itself; Settings →
+  General unmutes, and can hide the text of messages (you then only see which app it was).
+- Read or swipe one away on the phone and it leaves the Mac too. Switching Alerts off, or quitting, clears them.
+- Not shown: silent notifications, music and downloads, and anything that arrives while the phone is on Do Not
+  Disturb. What was already on the phone when you switch it on isn't replayed.
+- Privacy: messages and bank codes can appear on this Mac's screen, so think about who can see it. How it works: every
+  5 seconds the app runs one fixed, read-only command on the phone (`dumpsys notification`) over the same USB or
+  Wi-Fi connection as mirroring. It keeps the result in memory only and sends it nowhere. macOS itself keeps the ones it
+  shows in Notification Center until they are cleared.
+- A message can't pretend to be from another app: every entry has to match the phone's own list of notifications.
 
 ## Pair without a cable (Android 11+)
 Menu bar icon → **Connect Phone → Pair over Wi-Fi** opens a window with a QR code. On the phone:
@@ -441,6 +457,7 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/QuickShareWindow.swift` | Quick Share: the accept / progress / result card |
 | `Sources/PhoneMirror/QuickShareSender.swift` | Send to Phone: one transfer from connecting to the last byte; the QR code's key |
 | `Sources/PhoneMirror/SendWindow.swift` | Send to Phone: finding phones, the window and its steps |
+| `Sources/PhoneMirror/PhoneAlerts.swift` | Alerts: reading the phone's notifications and showing the new ones |
 | `Sources/PhoneMirror/PanelNotices.swift` | The short status lines at the bottom of the panel |
 | `Sources/PhoneMirror/AppState+QuickShare.swift` | Quick Share: the switch in the menu |
 | `Sources/PhoneMirror/Validation.swift` | Private-LAN IP, port, serial, encoder-name, phone-path, app-name and pairing-code checks |
@@ -496,6 +513,10 @@ defaults delete in.phonemirror.app
 - Phone and Mac on the same Wi-Fi, and not a guest network.
 - With USB debugging set up, **Files** copies to the phone without Quick Share.
 
+**Alerts stays quiet**
+- System Settings → Notifications → Phone Mirror must be allowed, and a Focus on the Mac must not hold them back.
+- The phone must be connected (its name is at the top of the panel) and have Android 11 or later.
+
 **Pair Without Cable doesn't find the phone**
 - Phone and Mac on the same Wi-Fi, not a guest network. Some routers block the announcements phones use to
   be found: then use the pairing code and type the "IP address & Port" the phone shows.
@@ -543,7 +564,7 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
   message sizes are capped, file names are cleaned (no "../", no hidden or control characters), nothing is
   written before Accept, a file is created only under a free name (never opened if it exists), and at most
   six devices are served at a time.
-- Settings (phone IP + UI choices) live in UserDefaults; nothing else is written to disk, apart from the
+- Settings (phone IP, UI choices, the names of pinned and muted apps) live in UserDefaults; nothing else is written to disk, apart from the
   files you copy yourself or accept from Quick Share, which go only where you drop them or to your Downloads
   folder, and the screenshots and recordings you ask for (Desktop, Movies). A screenshot or recording never
   replaces a file: it gets a free name. The phone's app list and battery are kept in memory only.
