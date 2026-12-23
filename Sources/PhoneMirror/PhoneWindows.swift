@@ -220,16 +220,27 @@ extension AppState {
         phoneWindows.removeAll { $0.id == window.id }
         mac.shownWindows.remove(window.id)
         if let file = window.recording { keepRecording(file) }
-        if let reason = mac.refusals.removeValue(forKey: window.id) { return show(message(reason, window, details: output)) }
+        if let reason = mac.refusals.removeValue(forKey: window.id) { return report(message(reason, window, details: output)) }
         guard !stoppedByUser, exitCode != 0 else {
             if Date().timeIntervalSince(window.startedAt) >= 30 { somethingWorked() }
             return
         }
         if exitCode == 2, window.app != nil { return mac.windowWasLost(window, output: output, state: self) }
-        if window.app != nil, let reason = AppRefusal(output) { return show(message(reason, window, details: output)) }
+        if window.app != nil, let reason = AppRefusal(output) { return report(message(reason, window, details: output)) }
         var problem = FriendlyError.fromPhoneWindow(window, exitCode: exitCode, output: output)
-        if let app = window.app { problem.wayOut = openInMirror(app, serial: window.serial) }
-        show(problem)
+        if let app = window.app {
+            problem.wayOut = openInMirror(app, serial: window.serial)
+            // Every window is one more video. Phones differ in how many they manage.
+            if isMirroring || !phoneWindows.isEmpty {
+                problem.advice = "Your phone may not manage this many windows at once. Close one and try again, or use the app in the mirror."
+            }
+        }
+        report(problem)
+    }
+
+    /// Several windows are being opened: their problems are said together at the end.
+    private func report(_ problem: FriendlyError) {
+        if mac.groupProblems != nil { mac.groupProblems?.append(problem) } else { show(problem) }
     }
 
     private func message(_ reason: AppRefusal, _ window: PhoneWindow, details: String) -> FriendlyError {

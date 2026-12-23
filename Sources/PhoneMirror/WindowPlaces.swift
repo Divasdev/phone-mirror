@@ -144,19 +144,20 @@ extension AppState {
     func openWindows(_ plans: [WindowPlan], on serial: String?, called name: String?) {
         guard !isBusy else { return NSSound.beep() }
         busyMessage = "Opening \(name ?? "your apps")…"
-        Task {
-            defer { busyMessage = nil }
-            if let problem = await openWindowsNow(plans, on: serial, called: name) { show(problem) }
-        }
+        Task { if let problem = await openWindowsNow(plans, on: serial, called: name) { show(problem) } }
     }
 
+    /// The same, and returns when it is done. The app is busy until then, and not any more afterwards.
     func openWindowsNow(_ plans: [WindowPlan], on serial: String?, called name: String?) async -> FriendlyError? {
+        defer { busyMessage = nil }
         guard let adb else { return .toolsMissing }
         devices = await adb.devices()
         // The phone is chosen once, so that the apps can't end up on two.
         guard let phone = serial == nil ? currentPhone : devices.first(where: { $0.serial == serial }), phone.isReady else {
             return devices.contains { $0.state == "unauthorized" } ? .unauthorized() : .phoneNotFound()
         }
+        mac.groupProblems = []
+        defer { mac.groupProblems = nil }
         let installed = await adb.installedPackages(serial: phone.serial)
         var missing: [String] = [], tooMany: [String] = []
         let screens = WindowPlace.screens, titleBar = WindowPlace.titleBar
@@ -168,20 +169,23 @@ extension AppState {
             let place = plan.place?.fitted(plan.shape, on: screens, titleBar: titleBar)
             if let problem = await startAppWindow(plan.app, shape: plan.shape, place: place, on: phone.serial) { return problem }
         }
-        return Self.leftOut(missing: missing, tooMany: tooMany)
+        return Self.leftOut(missing: missing, tooMany: tooMany, failed: mac.groupProblems ?? [])
     }
 
     /// Says which apps didn't open. nil when all did.
-    static func leftOut(missing: [String], tooMany: [String]) -> FriendlyError? {
-        guard !missing.isEmpty || !tooMany.isEmpty else { return nil }
+    static func leftOut(missing: [String], tooMany: [String], failed: [FriendlyError] = []) -> FriendlyError? {
+        guard !missing.isEmpty || !tooMany.isEmpty || !failed.isEmpty else { return nil }
+        let count = missing.count + tooMany.count + failed.count
+        if count == 1, let only = failed.first { return only } // it has a way out of its own
         func list(_ names: [String]) -> String { ListFormatter.localizedString(byJoining: names.map { "“\($0)”" }) }
         var lines: [String] = []
         if !missing.isEmpty { lines.append("\(list(missing)) \(missing.count == 1 ? "isn’t" : "aren’t") on this phone.") }
         if !tooMany.isEmpty {
             lines.append("There was no room for \(list(tooMany)): a phone can show \(maxPhoneWindows) windows at once. Close one, then open it.")
         }
-        return FriendlyError(title: missing.count + tooMany.count == 1 ? "One app didn’t open." : "\(missing.count + tooMany.count) apps didn’t open.",
-                             advice: lines.joined(separator: "\n"))
+        if !failed.isEmpty { lines += failed.map(\.title) + (failed.count > 1 ? ["Your phone may not manage this many windows at once."] : []) }
+        return FriendlyError(title: count == 1 ? "One app didn’t open." : "\(count) apps didn’t open.",
+                             advice: lines.joined(separator: "\n"), details: failed.map(\.details).joined(separator: "\n\n"))
     }
 }
 

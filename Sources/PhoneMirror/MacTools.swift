@@ -7,12 +7,15 @@ final class MacTools: ToolArea {
     let icons: AppIcons
     let mini: MiniMirror
     let dock: DockApps
+    let workspaces: Workspaces
 
     // App windows (PhoneWindows.swift, WindowPlaces.swift)
     /// The windows whose picture has arrived.
     var shownWindows: Set<UUID> = []
     /// Why a window is being closed by the app itself.
     var refusals: [UUID: AppRefusal] = [:]
+    /// While several windows are being opened: what went wrong with some of them, to be said once at the end.
+    var groupProblems: [FriendlyError]?
     /// How long after its start an app is looked for on the phone's displays.
     var lookAfter = Duration.seconds(5)
     /// Windows the phone took with it, to be offered again.
@@ -28,11 +31,15 @@ final class MacTools: ToolArea {
         icons = AppIcons(folder: caches) { PhoneProfiles(defaults: defaults).id(for: $0) }
         mini = MiniMirror(defaults: defaults)
         dock = DockApps(defaults: defaults)
+        workspaces = Workspaces(defaults: defaults)
         mini.onChange = { [weak self] in self?.objectWillChange.send() }
+        workspaces.onChange = { [weak self] in self?.objectWillChange.send() }
     }
 
     /// The apps the person chose to keep on this Mac. Only their icons are saved on its disk.
-    func keptApps(_ state: AppState) -> Set<String> { Set(state.favorites.map(\.package) + dock.launchers.map(\.app.package)) }
+    func keptApps(_ state: AppState) -> Set<String> { 
+        Set(state.favorites.map(\.package) + dock.launchers.map(\.app.package) + workspaces.all.flatMap { $0.items.map(\.app.package) })
+    }
 
     func quit(_ state: AppState) {
         lostMessage?.cancel()
@@ -50,6 +57,11 @@ final class MacTools: ToolArea {
                  isOn: mini.isOpen, isEnabled: mini.isOpen || (state.adb != nil && hasPhone && !state.isBusy)) { [weak self, weak state] in
                 if let state { self?.mini.toggle(state) }
             },
+            Tool(id: .workspaces, title: "Workspaces", symbol: "rectangle.3.group", tint: .teal,
+                 help: "Open several phone apps at once, each window at its place", isEnabled: state.toolsFound,
+                 choices: workspaces.choices(state)) { [weak self, weak state] in
+                if let state { self?.workspaces.show(state) }
+            },
             Tool(id: .dockApps, title: "Dock Apps", symbol: "dock.arrow.down.rectangle", tint: .purple,
                  help: "Phone apps with their own icon in the Dock and in Spotlight") { [weak self, weak state] in
                 if let state { self?.dock.show(state) }
@@ -65,7 +77,23 @@ final class MacTools: ToolArea {
 
 /// This area's part of the Settings window.
 struct MacToolsSettings: View {
-    @ObservedObject var mac: MacTools
+    @EnvironmentObject private var state: AppState
+    let mac: MacTools
+    @ObservedObject private var mini: MiniMirror
 
-    var body: some View { EmptyView() }
+    init(mac: MacTools) {
+        self.mac = mac
+        mini = mac.mini
+    }
+
+    var body: some View {
+        SettingsGroup("Your phone on this Mac") {
+            SettingSwitch("Keep Mini Mirror above other windows", "Also on every desktop and next to apps that fill the screen.",
+                          icon: "pip.fill", tint: .indigo, isOn: $mini.isOnTop, first: true)
+            SettingLink("Phone Apps on This Mac", "Phone apps with their own icon in the Dock. Add, open or remove them.",
+                        icon: "dock.arrow.down.rectangle", tint: .purple) { mac.dock.show(state) }
+            SettingLink("Workspaces", "Several phone apps that open together, each at its place.",
+                        icon: "rectangle.3.group.fill", tint: .teal) { mac.workspaces.show(state) }
+        }
+    }
 }

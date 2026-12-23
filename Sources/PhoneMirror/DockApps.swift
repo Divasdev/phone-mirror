@@ -423,7 +423,6 @@ final class AppOpening: ObservableObject {
         guard !state.isBusy else { return ask(.problem(title: "Phone Mirror is busy.", text: "Wait until it has finished, then try again.")) }
         state.busyMessage = "Opening \(launcher.app.name)…"
         let problem = await state.openWindowsNow([.init(app: launcher.app, shape: state.appWindowShape)], on: phone.serial, called: nil)
-        state.busyMessage = nil
         guard !Task.isCancelled else { return }
         finish()
         if let problem { state.show(problem) }
