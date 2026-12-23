@@ -26,6 +26,11 @@ final class CaptureTools: ToolArea {
     let copyText: CopyTextModel
     private let copyTextWindow: CopyTextWindowController
     let presentation: Presentation
+    let camera: CameraChoices
+    let webcam: Webcam
+    private let webcamWindow: WebcamWindowController
+    /// Without the right signature this app can't have a webcam, and then nothing of it is shown (WebcamExtension.swift).
+    var offersWebcam = WebcamBuild.isPossible
 
     // MARK: Settings
 
@@ -42,6 +47,9 @@ final class CaptureTools: ToolArea {
         copyText = CopyTextModel(defaults: defaults)
         copyTextWindow = CopyTextWindowController(model: copyText)
         presentation = Presentation(defaults: defaults)
+        camera = CameraChoices(defaults: defaults)
+        webcam = Webcam(choices: camera, installer: SystemExtensionInstaller(), output: WebcamFeed())
+        webcamWindow = WebcamWindowController(webcam: webcam)
         showsCard = defaults.object(forKey: "showCaptureCard") as? Bool ?? true
         screenshotDelay = Self.delay(defaults, "screenshotCountdown")
         recordingDelay = Self.delay(defaults, "recordingCountdown")
@@ -60,6 +68,7 @@ final class CaptureTools: ToolArea {
         // Only changes that come now and then are passed on: they draw the whole panel again. The clocks and the
         // list have views of their own.
         presentation.onPresenting = { [weak self] in self?.objectWillChange.send() }
+        webcam.onActive = { [weak self] in self?.objectWillChange.send() }
         changes = [recording.objectWillChange.sink { [weak self] in self?.objectWillChange.send() },
                    countdown.$left.map { $0 != nil }.removeDuplicates().dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }]
     }
@@ -79,7 +88,7 @@ final class CaptureTools: ToolArea {
     func tools(for state: AppState) -> [Tool] {
         let hasPhone = state.currentPhone?.isReady == true && state.toolsFound
         let missing = "Connect a phone first."
-        return [
+        let tools = [
             Tool(id: .copyText, title: "Copy Text", symbol: "text.viewfinder", tint: .indigo,
                  help: hasPhone ? "Reads the text on the phone’s screen, so you can copy it. It stays on this Mac." : missing,
                  isEnabled: hasPhone) { [weak self] in self?.readText(state) },
@@ -92,9 +101,12 @@ final class CaptureTools: ToolArea {
             Tool(id: .captures, title: "Captures", symbol: "photo.stack", tint: .teal,
                  help: "Your latest screenshots and recordings.") { [weak self] in self?.showList() },
         ]
+        guard offersWebcam else { return tools }
+        return tools + [Tool(id: .webcam, title: "Phone Webcam", symbol: "web.camera", tint: .teal,
+                             help: "Your phone’s camera in Zoom, FaceTime and other apps.", isOn: webcam.isOn) { [weak self] in self?.showWebcam(state) }]
     }
 
-    var isBusy: Bool { recording.isJoining || countdown.isRunning || presentation.isPresenting }
+    var isBusy: Bool { recording.isJoining || countdown.isRunning || presentation.isPresenting || webcam.isOn }
     var hidesToolbar: Bool { presentation.isPresenting }
 
     /// A mirror that starts again during a presentation (after a pause of the recording, say) is hidden again.
@@ -106,12 +118,14 @@ final class CaptureTools: ToolArea {
         isQuitting = true
         presentation.forgetHeld()
         presentation.end()
+        webcam.stop()
         countdown.cancel()
         recording.finishForQuit()
         cameraClock.reset()
         card.close()
         list.close()
         copyTextWindow.close()
+        webcamWindow.close()
     }
 
     func showList() {
@@ -135,6 +149,31 @@ final class CaptureTools: ToolArea {
                                  video: Presentation.video(usb: phone.connection == .usb, quality: state.quality),
                                  makeLink: { PhoneLink(adb: adb, serial: serial, options: $0) },
                                  waitForPhone: { await Reconnect.waitForPhone(serial, adb: adb, waits: [1, 2, 3, 5, 8]) { _ in } != nil }))
+    }
+
+    /// "Phone Webcam": its window. The camera itself is only switched on there, with the phone in use at that moment.
+    func showWebcam(_ state: AppState) {
+        guard offersWebcam else { return }
+        presentation.leaveFullScreen()
+        webcamWindow.show { [weak self, weak state] in
+            guard let self, let state else { return nil }
+            guard let adb = state.adb, let phone = state.currentPhone, phone.isReady else {
+                state.show(.phoneNotFound())
+                return nil
+            }
+            guard state.cameraWindow == nil else {
+                state.show(FriendlyError(title: "The phone’s camera is in use.", advice: "Close its window first. A phone lends its camera to one program at a time."))
+                return nil
+            }
+            return webcamPhone(adb: adb, serial: phone.serial, name: phone.model, scrcpy: state.scrcpyURL)
+        }
+    }
+
+    func webcamPhone(adb: ADB, serial: String, name: String?, scrcpy: URL?) -> Webcam.Phone {
+        .init(name: name?.replacingOccurrences(of: "_", with: " ") ?? "Your phone",
+              makeLink: { PhoneLink(adb: adb, serial: serial, options: $0) },
+              waitForPhone: { await Reconnect.waitForPhone(serial, adb: adb, waits: [1, 2, 3, 5, 8]) { _ in } != nil },
+              rate: { [camera] front in await camera.rate(front: front, serial: serial, scrcpy: scrcpy, adb: adb) })
     }
 
     // MARK: Files

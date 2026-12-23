@@ -78,6 +78,9 @@ if [ "$ENGINE" = "bundled" ]; then
 else
     codesign --force --deep --sign "$SIGN_IDENTITY" --options runtime $TIMESTAMP "$APP"
 fi
+if [ "${WEBCAM:-0}" = "1" ]; then # the phone as a camera of the Mac: needs a real Developer ID, see the script
+    SIGN_IDENTITY="$SIGN_IDENTITY" Scripts/build_camera_extension.sh --into "$APP"
+fi
 codesign --verify --strict --deep --verbose=1 "$APP"
 
 if [ "$INSTALL" != "1" ]; then

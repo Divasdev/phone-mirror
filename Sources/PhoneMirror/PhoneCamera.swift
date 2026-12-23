@@ -8,14 +8,26 @@ import Foundation
 struct CameraShot: Equatable {
     enum Facing: String { case back, front }
     var facing: Facing
-    /// Record into this file (an .mp4 the app named, in the Movies folder).
+    /// Record into this file (an .mp4 the app named, in the folder for recordings).
     var recordTo: URL?
+    var quality = CameraQuality.fullHD
+    /// 60, or nil for what the camera does by itself.
+    var rate: Int?
+    var position = CameraPosition.sideways
+    /// Left and right swapped in the window, like in a mirror. A video is always recorded the right way round.
+    var mirrored = false
 
     var title: String { facing == .back ? "Back Camera" : "Front Camera" }
 
     /// The microphone can be recorded from Android 11 on, so wherever the camera works it does too.
     func arguments(alwaysOnTop: Bool) -> [String] {
-        var result = ["--video-source=camera", "--camera-facing=\(facing.rawValue)", "--max-size=1920", "--camera-ar=16:9"]
+        var result = ["--video-source=camera", "--camera-facing=\(facing.rawValue)", "--max-size=\(Int(quality.size.width))", "--camera-ar=16:9"]
+        if rate == 60 { result.append("--camera-fps=60") }
+        let angle = position.angle(front: facing == .front)
+        // scrcpy flips first and turns afterwards, so a flipped picture is turned the other way.
+        if mirrored { result.append("--display-orientation=flip\((360 - angle) % 360)") }
+        else if angle != 0 { result.append("--display-orientation=\(angle)") }
+        if recordTo != nil, angle != 0 { result.append("--record-orientation=\(angle)") }
         if let path = recordTo?.path, path.hasPrefix("/"), path.hasSuffix(".mp4") {
             result += ["--record=\(path)", "--no-audio-playback"]
         } else {
@@ -37,8 +49,29 @@ extension AppState {
     }
 
     func openCamera(_ facing: CameraShot.Facing, recording: Bool = false) {
+        if recording, capture.countdown.isRunning { return capture.countdown.cancel() }
         guard !isBusy, cameraWindow == nil else { return }
-        var shot = CameraShot(facing: facing)
+        guard !capture.webcam.isOn else {
+            return show(FriendlyError(title: "The phone’s camera is in use.", advice: "Stop the webcam first. A phone lends its camera to one program at a time."))
+        }
+        let delay = recording ? capture.recordingDelay : 0
+        guard delay > 0 || capture.camera.rate == 60 else { return openCamera(facing, recording: recording, rate: nil) }
+        Task {
+            if delay > 0, await !capture.countdown.run(delay, for: "Recording") { return }
+            var rate: Int?
+            if capture.camera.rate == 60, let adb, let phone = currentPhone {
+                busyMessage = "Opening \(CameraShot(facing: facing).title)…"
+                rate = await capture.camera.rate(front: facing == .front, serial: phone.serial, scrcpy: scrcpyURL, adb: adb)
+                busyMessage = nil
+            }
+            guard !isBusy, cameraWindow == nil else { return }
+            openCamera(facing, recording: recording, rate: rate)
+        }
+    }
+
+    private func openCamera(_ facing: CameraShot.Facing, recording: Bool, rate: Int?) {
+        let choices = capture.camera
+        var shot = CameraShot(facing: facing, quality: choices.quality, rate: rate, position: choices.position, mirrored: choices.mirrored)
         if recording {
             shot.recordTo = capture.newFile(.camera)?.url
             guard shot.recordTo != nil else {

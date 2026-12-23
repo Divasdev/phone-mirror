@@ -6,7 +6,33 @@ struct CaptureToolsSettings: View {
 
     var body: some View {
         CaptureFilesSettings(capture: capture, store: capture.store)
+        CameraSettings(choices: capture.camera, capture: capture)
         PresentationSettings(presentation: capture.presentation)
+    }
+}
+
+/// How the phone's camera is opened.
+private struct CameraSettings: View {
+    @ObservedObject var choices: CameraChoices
+    let capture: CaptureTools
+
+    var body: some View {
+        SettingsGroup("Phone camera", note: "For the next time you open the camera. Needs Android 12 or newer. If the phone’s camera can’t do 60 pictures a second, it runs with its usual speed.") {
+            row("Picture", "sparkles.tv", .indigo, first: true, $choices.quality, CameraQuality.allCases.map { ($0, $0.title) })
+            row("Motion", "speedometer", .blue, $choices.rate, [(30, "Normal"), (60, "60 pictures a second")])
+            row("The phone is", "rotate.right.fill", .teal, $choices.position, CameraPosition.allCases.map { ($0, $0.title) })
+            SettingSwitch("Swap left and right", "Like in a mirror. Recorded videos stay the right way round.",
+                          icon: "arrow.left.and.right.righttriangle.left.righttriangle.right.fill", tint: .orange, isOn: $choices.mirrored)
+            if !capture.offersWebcam {
+                SettingRow("Use the phone as a webcam", "Not available in this version. " + WebcamSetupCard.unavailable, icon: "web.camera", tint: .gray) { EmptyView() }
+            }
+        }
+    }
+
+    private func row<Value: Hashable>(_ title: String, _ icon: String, _ tint: Color, first: Bool = false, _ value: Binding<Value>, _ all: [(Value, String)]) -> some View {
+        SettingRow(title, icon: icon, tint: tint, first: first) {
+            Picker(title, selection: value) { ForEach(all, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden().frame(width: 185, alignment: .trailing)
+        }
     }
 }
 
@@ -60,7 +86,7 @@ private struct CaptureFilesSettings: View {
         SettingRow(title, icon: icon, tint: tint) {
             Picker(title, selection: seconds) {
                 ForEach(Countdown.choices, id: \.self) { Text(Countdown.title($0)).tag($0) }
-            }.labelsHidden().frame(width: 125)
+            }.labelsHidden().frame(width: 125, alignment: .trailing)
         }
     }
 

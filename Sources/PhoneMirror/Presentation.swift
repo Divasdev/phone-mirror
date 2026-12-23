@@ -8,12 +8,7 @@ import SwiftUI
 /// phone or the app is changed for the presentation, so there is nothing that could stay changed.
 @MainActor
 final class Presentation: ObservableObject {
-    enum Phase: Equatable {
-        case off, connecting, live
-        /// The connection dropped and is being looked for again.
-        case reconnecting
-        case lost(String)
-    }
+    typealias Phase = SteadyLink.State
     enum Card { case options, privacy, keys }
 
     /// What a presentation needs to know about the phone. It stays with this phone until it ends.
@@ -63,24 +58,21 @@ final class Presentation: ObservableObject {
     var showsWindows = true
 
     private let defaults: UserDefaults
-    private var phone: Phone?
-    private(set) var link: PhoneLink?
+    private var line: SteadyLink?
+    var link: PhoneLink? { line?.link }
     private(set) var stage: PresentationStage?
     private var window: PresentationWindow?
     private var cover: PresentationWindow?
-    private var connecting: Task<Void, Never>?
     private var hiding: Task<Void, Never>?
     private var hidden: pid_t?
     private var idle: Task<Void, Never>?
     private var lastMove = Date.distantPast
     private var activity: NSObjectProtocol?
     private var screens: NSObjectProtocol?
-    private var retries = 0
     /// An error of the rest of the app that came up meanwhile. It is shown at the end, not to the audience.
     private var held: FriendlyError?
     var showHeld: (FriendlyError) -> Void = { $0.present() }
 
-    static let mostRetries = 3
     var isPresenting: Bool { phase != .off }
 
     init(defaults: UserDefaults) {
@@ -118,12 +110,17 @@ final class Presentation: ObservableObject {
 
     func start(_ phone: Phone) {
         guard phase == .off else { return }
-        self.phone = phone
         phoneName = phone.name
-        retries = 0
         isTyping = false
         let stage = PresentationStage(self)
         self.stage = stage
+        let line = SteadyLink(makeLink: {
+            let link = phone.makeLink(PhoneLink.Options(video: phone.video, control: true, wake: true, keepActive: true))
+            stage.show(link)
+            return link
+        }, waitForPhone: phone.waitForPhone)
+        line.onState = { [weak self] in self?.changed($0) }
+        self.line = line
         phase = .connecting
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Presenting the phone’s screen")
         screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -135,20 +132,18 @@ final class Presentation: ObservableObject {
         card = defaults.bool(forKey: "presentationExplained") ? nil : .privacy
         defaults.set(true, forKey: "presentationExplained")
         showControls()
-        connect()
+        line.start()
     }
 
     /// Ends it from every state, also in the middle of connecting.
     func end() {
         guard phase != .off else { return }
         card = nil
-        connecting?.cancel()
-        connecting = nil
+        line?.onState = { _ in }
+        line?.stop()
+        line = nil
         idle?.cancel()
         idle = nil
-        link?.close()
-        link = nil
-        phone = nil
         isTyping = false
         drawing.forget()
         for window in [cover, window].compactMap({ $0 }) {
@@ -183,58 +178,19 @@ final class Presentation: ObservableObject {
 
     // MARK: The connection
 
-    private func connect() {
-        guard let phone, let stage else { return }
-        let link = phone.makeLink(PhoneLink.Options(video: phone.video, control: true, wake: true, keepActive: true))
-        self.link = link
-        stage.show(link)
-        link.onEnd = { [weak self, weak link] problem in
-            guard let self, let link, self.link === link else { return }
-            lost(problem)
-        }
-        connecting = Task {
-            do {
-                try await link.open()
-                guard self.link === link, isPresenting else { return link.close() }
-                phase = .live
-                Announcement.say("Presenting \(phoneName)")
-                // It has to last a while before the next interruption counts as a new one.
-                try? await Task.sleep(for: .seconds(10))
-                if self.link === link, !Task.isCancelled { retries = 0 }
-            } catch {
-                guard self.link === link else { return }
-                lost(error as? PhoneLink.Problem ?? .lost(""))
-            }
-        }
-    }
-
-    private func lost(_ problem: PhoneLink.Problem) {
-        link = nil
-        isTyping = false
-        guard retries < Self.mostRetries, problem != .refused, problem != .noServer else { return giveUp() }
-        retries += 1
-        phase = .reconnecting
-        connecting?.cancel()
-        connecting = Task {
-            guard let phone else { return }
-            let isBack = await phone.waitForPhone()
-            guard !Task.isCancelled, isPresenting else { return }
-            if isBack { connect() } else { giveUp() }
-        }
-    }
-
-    private func giveUp() {
-        phase = .lost("Check the cable or Wi-Fi, and unlock the phone.")
+    private func changed(_ state: SteadyLink.State) {
+        guard isPresenting, state != .off else { return }
+        phase = state
+        if state != .live { isTyping = false }
         showControls()
-        Announcement.say("The connection to the phone was lost")
+        switch state {
+        case .live: Announcement.say("Presenting \(phoneName)")
+        case .lost: Announcement.say("The connection to the phone was lost")
+        default:    break
+        }
     }
 
-    func tryAgain() {
-        guard case .lost = phase else { return }
-        retries = 0
-        phase = .connecting
-        connect()
-    }
+    func tryAgain() { line?.tryAgain() }
 
     /// The phone's own panel, so the person can switch its Do Not Disturb on themselves.
     func openQuickSettings() { link?.send(.openQuickSettings) }

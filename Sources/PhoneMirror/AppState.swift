@@ -368,6 +368,7 @@ final class AppState: ObservableObject {
 
     var menuBarSymbol: String {
         if recordingFile != nil || cameraRecording != nil { return "record.circle" }
+        if capture.webcam.isOn { return "web.camera" }
         return isMirroring ? "iphone.radiowaves.left.and.right" : "smartphone"
     }
 

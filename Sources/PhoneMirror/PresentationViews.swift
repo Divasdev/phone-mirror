@@ -115,11 +115,11 @@ struct PresentationCards: View {
         case .off, .live: EmptyView()
         case .connecting:   waiting("Connecting to \(model.phoneName)…")
         case .reconnecting: waiting("Connection lost. Looking for your phone…")
-        case .lost(let advice):
+        case .lost:
             VStack(spacing: 10) {
                 Image(systemName: "wifi.exclamationmark").font(.system(size: 28)).foregroundStyle(.secondary).accessibilityHidden(true)
                 Text("The connection was lost").font(.system(size: 15, weight: .semibold))
-                Text(advice).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("Check the cable or Wi-Fi, and unlock the phone.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button("End") { model.end() }.buttonStyle(QuietButtonStyle())
                     Button("Try Again") { model.tryAgain() }.buttonStyle(QuietButtonStyle())

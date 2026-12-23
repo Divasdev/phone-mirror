@@ -263,7 +263,7 @@ private final class PresentationBench {
     bench.waits = [true, true, true, true, true, true]
     bench.breakOff()
     #expect(await eventually(40) { if case .lost = presentation.phase { true } else { false } })
-    #expect(bench.links.count <= 3 + Presentation.mostRetries)
+    #expect(bench.links.count <= 3 + SteadyLink.mostRetries)
     presentation.end()
     #expect(bench.shown == [4242])
 }
