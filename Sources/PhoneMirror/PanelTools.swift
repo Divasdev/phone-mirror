@@ -57,7 +57,7 @@ extension Tool {
         var ids: [Tool.ID] {
             switch self {
             case .windows: return [.miniMirror, .apps, .workspaces, .dockApps, .camera, .webcam, .presentation]
-            case .files:   return [.files, .send, .recentPhotos, .copyFromPhone, .pasteToPhone, .sendSelection]
+            case .files:   return [.files, .send, .recentPhotos, .copyFromPhone, .pasteToPhone]
             case .capture: return [.screenshot, .screenshotToClipboard, .record, .copyText, .captures]
             }
         }

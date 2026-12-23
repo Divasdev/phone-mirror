@@ -12,7 +12,7 @@ struct Tool: Identifiable {
         // Mac windows
         case miniMirror, workspaces, dockApps
         // Files and sharing
-        case recentPhotos, copyFromPhone, pasteToPhone, sendSelection
+        case recentPhotos, copyFromPhone, pasteToPhone
         // Capture
         case copyText, presentation, screenshotToClipboard, captures, webcam
         var id: Self { self }
