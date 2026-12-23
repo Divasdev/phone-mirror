@@ -273,7 +273,7 @@ final class AppState: ObservableObject {
     private var pocketWakeUps: [Date] = []
 
     /// True the very first time the app runs on this Mac (nothing saved yet).
-    private let isFirstLaunch: Bool
+    let isFirstLaunch: Bool
 
     init(defaults: UserDefaults = .standard, shareOptions: @escaping () -> QuickShareReceiver.Options? = {
         guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
