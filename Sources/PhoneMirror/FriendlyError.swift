@@ -6,6 +6,8 @@ struct FriendlyError {
     var title: String
     var advice: String
     var details: String = ""
+    /// A way out that the message can offer as its main button, e.g. "Open in Mirror".
+    var wayOut: (title: String, action: @MainActor () -> Void)?
 
     // MARK: Common messages
 
@@ -96,11 +98,16 @@ struct FriendlyError {
         alert.alertStyle = .warning
         alert.messageText = title
         alert.informativeText = advice
-        alert.addButton(withTitle: "OK")
+        if let wayOut { alert.addButton(withTitle: wayOut.title) }
+        alert.addButton(withTitle: wayOut == nil ? "OK" : "Not Now")
+        if wayOut != nil { alert.buttons.last?.keyEquivalent = "\u{1b}" }
         if !details.isEmpty { alert.addButton(withTitle: "Show Details") }
 
-        if alert.runModal() == .alertSecondButtonReturn {
-            FriendlyError.showDetails(details)
+        let first = wayOut == nil ? 0 : 1
+        switch alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue {
+        case 0 where wayOut != nil: wayOut?.action()
+        case first + 1:             FriendlyError.showDetails(details)
+        default:                    break
         }
     }
 

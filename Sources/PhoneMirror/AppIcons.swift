@@ -24,7 +24,7 @@ final class AppIcons {
     /// One app's icon. A tile watches only its own, so a new icon doesn't redraw the whole panel.
     final class Slot: ObservableObject {
         @Published fileprivate(set) var picture: Picture?
-        fileprivate var viewers = 0, version: String?, failedAt: Date?, used = 0
+        fileprivate var viewers = 0, panelViewers = 0, version: String?, failedAt: Date?, used = 0
     }
 
     /// In memory: small pictures, enough for a tile on a sharp screen.
@@ -38,7 +38,9 @@ final class AppIcons {
     private var running: [String: Task<Void, Never>] = [:]
     private var index: (serial: String, apps: [String: ApkOnPhone], readAt: Date)?
     private var indexing: Task<Void, Never>?
-    private var clock = 0
+    private var clock = 0, panelIsOpen = true
+    /// Off in tests that didn't bring a pretend phone: they must not talk to a real one.
+    var mayRead = true
     private weak var state: AppState?
 
     /// - folder: where kept icons are saved.
@@ -68,29 +70,41 @@ final class AppIcons {
     // MARK: On the screen
 
     /// A tile for this app has appeared.
-    func appeared(_ package: String, _ state: AppState) {
+    func appeared(_ package: String, _ state: AppState, inPanel: Bool = false) {
         self.state = state
         let slot = slot(package)
-        slot.viewers += 1
+        if inPanel { slot.panelViewers += 1 } else { slot.viewers += 1 }
         clock += 1
         slot.used = clock
         look(package, slot)
     }
 
-    func disappeared(_ package: String) {
+    func disappeared(_ package: String, inPanel: Bool = false) {
         guard let slot = slots[package] else { return }
-        slot.viewers = max(0, slot.viewers - 1)
-        guard slot.viewers == 0 else { return }
-        waiting.removeAll { $0 == package }
-        running[package]?.cancel()
-        if waiting.isEmpty, running.isEmpty { indexing?.cancel() }
+        if inPanel { slot.panelViewers = max(0, slot.panelViewers - 1) } else { slot.viewers = max(0, slot.viewers - 1) }
+        stopReadingUnseen()
         forgetOldest()
+    }
+
+    /// The panel only hides when it is closed, so its tiles don't disappear. Nothing is read for them until it opens again.
+    func panelChanged(isOpen: Bool) {
+        panelIsOpen = isOpen
+        stopReadingUnseen()
+        if isOpen { for (package, slot) in slots where slot.panelViewers > 0 { look(package, slot) } }
+    }
+
+    private func isSeen(_ slot: Slot) -> Bool { slot.viewers > 0 || (panelIsOpen && slot.panelViewers > 0) }
+
+    private func stopReadingUnseen() {
+        waiting.removeAll { slots[$0].map(isSeen) != true }
+        for (package, task) in running where slots[package].map(isSeen) != true { task.cancel() }
+        if waiting.isEmpty, running.isEmpty { indexing?.cancel() }
     }
 
     /// Another phone is in use, or one has just been connected.
     func check(_ package: String, _ state: AppState) {
         self.state = state
-        if let slot = slots[package], slot.viewers > 0 { look(package, slot) }
+        if let slot = slots[package], isSeen(slot) { look(package, slot) }
     }
 
     /// The list of the phone's apps was read again: try what didn't work before, and look for new versions.
@@ -99,7 +113,7 @@ final class AppIcons {
         index = nil
         for (package, slot) in slots {
             slot.failedAt = nil
-            if slot.viewers > 0 { look(package, slot, afterNewList: true) }
+            if isSeen(slot) { look(package, slot, afterNewList: true) }
         }
     }
 
@@ -107,7 +121,7 @@ final class AppIcons {
         if slot.picture == nil, let saved = saved(package) { slot.picture = Self.small(saved) }
         let isMissing = slot.picture == nil || (kept.contains(package) && savedFile(package) == nil)
         if let failedAt = slot.failedAt, Date().timeIntervalSince(failedAt) < 60 { return }
-        guard isMissing || afterNewList || isOutdated(package, slot), state?.currentPhone?.isReady == true,
+        guard mayRead, isMissing || afterNewList || isOutdated(package, slot), state?.currentPhone?.isReady == true,
               running[package] == nil, !waiting.contains(package) else { return }
         waiting.append(package)
         next()
@@ -188,7 +202,7 @@ final class AppIcons {
 
     private func forgetOldest() {
         guard slots.count > Self.mostInMemory else { return }
-        for (package, slot) in slots.sorted(by: { $0.value.used < $1.value.used }) where slot.viewers == 0 && running[package] == nil {
+        for (package, slot) in slots.sorted(by: { $0.value.used < $1.value.used }) where slot.viewers + slot.panelViewers == 0 && running[package] == nil {
             slots[package] = nil
             if slots.count <= Self.mostInMemory * 3 / 4 { return }
         }
@@ -424,17 +438,27 @@ enum Gunzip {
 
 // MARK: - Tiles
 
+private struct IsInPanel: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Inside the menu bar panel, which stays alive while it is closed.
+    var isInPanel: Bool {
+        get { self[IsInPanel.self] }
+        set { self[IsInPanel.self] = newValue }
+    }
+}
+
 /// An app's icon, or a coloured tile with its first letter while there is none.
 struct AppTile: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.isInPanel) private var isInPanel
     let app: PhoneApp
     var size: CGFloat = 26
 
     var body: some View {
         let icons = state.mac.icons
         TilePicture(slot: icons.slot(app.package), app: app, size: size)
-            .onAppear { icons.appeared(app.package, state) }
-            .onDisappear { icons.disappeared(app.package) }
+            .onAppear { icons.appeared(app.package, state, inPanel: isInPanel) }
+            .onDisappear { icons.disappeared(app.package, inPanel: isInPanel) }
             .onChange(of: state.currentPhone?.serial) { icons.check(app.package, state) }
             .id(app.package) // another app in the same place is another icon
     }

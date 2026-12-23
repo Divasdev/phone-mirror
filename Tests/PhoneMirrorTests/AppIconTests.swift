@@ -323,85 +323,15 @@ private struct Dice: RandomNumberGenerator {
 
 // MARK: - From the pretend phone to the tile
 
-/// A phone that only knows how to hand out the files of its apps.
-struct IconPhone {
-    let root: URL
-    var adb: ADB { ADB(executable: root.appendingPathComponent("adb")) }
-    let device = Device(serial: "ICON1", state: "device", model: "Icon_Phone", connection: .usb)
-
-    init(apps: [String]) throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-tests-icons-\(UUID().uuidString)")
-        for app in apps {
-            let folder = root.appendingPathComponent("apps/\(app)")
-            for (name, data) in ApkMaker.modern {
-                let file = folder.appendingPathComponent(name)
-                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: file)
-            }
-        }
-        try setVersion(1)
-        let script = root.appendingPathComponent("adb")
-        try #"""
-        #!/usr/bin/python3
-        import gzip, os, re, sys, time
-        here = os.path.dirname(os.path.abspath(__file__))
-        line = sys.argv[4]
-        with open(os.path.join(here, "calls.txt"), "a") as log:
-            log.write(line + "\n")
-        if line.startswith("pm list packages"):
-            version = open(os.path.join(here, "version")).read()
-            for app in sorted(os.listdir(os.path.join(here, "apps"))):
-                print("package:/data/app/%s/base.apk=%s versionCode:%s" % (app, app, version))
-        elif line.startswith("pm path"):
-            print("package:/data/app/x/base.apk")
-        else:
-            if os.path.exists(os.path.join(here, "slow")):
-                time.sleep(20)
-            app, name = re.match(r"unzip -p '/data/app/([^/]+)/base.apk' '([^']+)'", line).groups()
-            path = os.path.join(here, "apps", app, name)
-            data = open(path, "rb").read() if os.path.exists(path) else b""
-            sys.stdout.buffer.write(gzip.compress(data) if "| gzip" in line else data)
-        """#.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-    }
-
-    func setVersion(_ version: Int) throws {
-        try "\(version)".write(to: root.appendingPathComponent("version"), atomically: true, encoding: .utf8)
-    }
-    var calls: [String] {
-        ((try? String(contentsOf: root.appendingPathComponent("calls.txt"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
-    }
-    func remove() { try? FileManager.default.removeItem(at: root) }
-}
-
-@MainActor
-private func waitUntil(_ seconds: Double = 30, _ done: () -> Bool) async -> Bool {
-    let end = Date().addingTimeInterval(seconds)
-    while !done() {
-        if Date() > end { return false }
-        try? await Task.sleep(for: .milliseconds(20))
-    }
-    return true
-}
-
-@MainActor
-private func iconState(_ phone: IconPhone) throws -> (AppState, () -> Void) {
-    let suite = "icon-tests-\(UUID())"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    let state = AppState(defaults: defaults, shareOptions: { nil }, tools: (phone.adb, URL(fileURLWithPath: "/usr/bin/false")))
-    state.devices = [phone.device]
-    return (state, { defaults.removePersistentDomain(forName: suite); phone.remove() })
-}
-
 @MainActor
 @Test(.timeLimit(.minutes(2))) func onlyIconsOnTheScreenAreRead() async throws {
-    let phone = try IconPhone(apps: ["com.example.a", "com.example.b", "com.example.c"])
-    let (state, clean) = try iconState(phone)
+    let phone = try AppsPhone(apps: ["com.example.a", "com.example.b", "com.example.c"])
+    let (state, clean) = try phone.app()
     defer { clean() }
     let icons = state.mac.icons
     icons.appeared("com.example.a", state)
     icons.appeared("com.example.missing", state)
-    #expect(await waitUntil { icons.slot("com.example.a").picture != nil })
+    #expect(await waitFor { icons.slot("com.example.a").picture != nil })
     #expect(icons.slot("com.example.a").picture?.image.width == AppIcons.tileSize)
     #expect(icons.slot("com.example.b").picture == nil && icons.slot("com.example.missing").picture == nil)
     #expect(!phone.calls.contains { $0.contains("com.example.b") })
@@ -416,24 +346,24 @@ private func iconState(_ phone: IconPhone) throws -> (AppState, () -> Void) {
 
 @MainActor
 @Test(.timeLimit(.minutes(2))) func closingThePageStopsReading() async throws {
-    let phone = try IconPhone(apps: ["com.example.a", "com.example.b", "com.example.c", "com.example.d", "com.example.e"])
-    let (state, clean) = try iconState(phone)
+    let phone = try AppsPhone(apps: ["com.example.a", "com.example.b", "com.example.c", "com.example.d", "com.example.e"])
+    let (state, clean) = try phone.app()
     defer { clean() }
     FileManager.default.createFile(atPath: phone.root.appendingPathComponent("slow").path, contents: nil)
     let icons = state.mac.icons, names = ["a", "b", "c", "d", "e"].map { "com.example.\($0)" }
     for name in names { icons.appeared(name, state) }
-    #expect(await waitUntil { phone.calls.filter { $0.hasPrefix("unzip") }.count == 3 }) // no more than three at a time
+    #expect(await waitFor { phone.calls.filter { $0.hasPrefix("unzip") }.count == 3 }) // no more than three at a time
     let begin = Date()
     for name in names { icons.disappeared(name) }
-    #expect(await waitUntil { icons.isIdle })
+    #expect(await waitFor { icons.isIdle })
     #expect(Date().timeIntervalSince(begin) < 10) // it didn't wait for the slow phone
     #expect(!phone.calls.contains { $0.contains("example.d") || $0.contains("example.e") })
 }
 
 @MainActor
 @Test(.timeLimit(.minutes(2))) func onlyKeptAppsAreSavedOnTheMac() async throws {
-    let phone = try IconPhone(apps: ["com.example.a", "com.example.b"])
-    let (state, clean) = try iconState(phone)
+    let phone = try AppsPhone(apps: ["com.example.a", "com.example.b"])
+    let (state, clean) = try phone.app()
     defer { clean() }
     let icons = state.mac.icons
     defer { try? FileManager.default.removeItem(at: icons.folder) }
@@ -442,7 +372,7 @@ private func iconState(_ phone: IconPhone) throws -> (AppState, () -> Void) {
     state.toggleFavorite(pinned)
     icons.appeared("com.example.a", state)
     icons.appeared("com.example.b", state)
-    #expect(await waitUntil { icons.slot("com.example.a").picture != nil && icons.slot("com.example.b").picture != nil })
+    #expect(await waitFor { icons.slot("com.example.a").picture != nil && icons.slot("com.example.b").picture != nil })
     let first = files()
     #expect(first.count == 1 && !first[0].contains("example"))
     let mode = try FileManager.default.attributesOfItem(atPath: icons.folder.path)[.posixPermissions] as? Int
@@ -455,9 +385,9 @@ private func iconState(_ phone: IconPhone) throws -> (AppState, () -> Void) {
     #expect(again.slot("com.example.a").picture?.fillsSquare == true)
 
     // The app was updated on the phone: its icon is read again and replaces the old one.
-    try phone.setVersion(2)
+    try phone.set("version", "2")
     icons.listRead(state)
-    #expect(await waitUntil { files().count == 1 && files() != first })
+    #expect(await waitFor { files().count == 1 && files() != first })
 
     state.toggleFavorite(pinned)
     #expect(files().isEmpty)
