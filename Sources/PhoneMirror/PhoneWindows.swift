@@ -121,7 +121,10 @@ extension AppState {
             let runner = ScrcpyRunner()
             do {
                 try runner.start(executable: scrcpyURL, arguments: arguments, environment: adb.environment,
-                                 onLine: { _ in },
+                                 onLine: { [weak self] line in
+                                     guard window.recording != nil, PhoneRecording.hasBegun(line) else { return }
+                                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.capture.cameraClock.run() } }
+                                 },
                                  onExit: { [self] code, output, byUser in
                                      phoneWindowEnded(window, exitCode: code, output: output, stoppedByUser: byUser)
                                  })

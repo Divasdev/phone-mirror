@@ -40,7 +40,7 @@ extension AppState {
         guard !isBusy, cameraWindow == nil else { return }
         var shot = CameraShot(facing: facing)
         if recording {
-            shot.recordTo = Self.newCaptureFile(in: .moviesDirectory, prefix: "Phone Camera", ending: "mp4")
+            shot.recordTo = capture.newFile(.camera)?.url
             guard shot.recordTo != nil else {
                 return show(FriendlyError(title: "Couldn’t find your Movies folder.", advice: "Nothing was recorded."))
             }

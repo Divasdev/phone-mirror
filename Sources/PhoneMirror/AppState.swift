@@ -42,8 +42,10 @@ final class AppState: ObservableObject {
     @Published var macRouterIP: String?          // the Mac's Wi-Fi router (= phone on hotspot)
     @Published var quickShareStatus = QuickShareReceiver.Status.off
     @Published var battery: PhoneBattery?        // read only while the menu is open
-    /// "Record the Phone's Screen" was clicked: every mirror records until "Stop Recording".
-    @Published var recordingWanted = false
+    /// "Record the Phone's Screen" was clicked: every mirror records until "Stop Recording". Stays on during a pause.
+    @Published var recordingWanted = false {
+        didSet { if !recordingWanted, recordingFile == nil { capture.recording.finish() } }
+    }
     @Published var recordingFile: URL?           // the file the running mirror records into
     /// The newest screenshot or recording, for "Show in Finder" in the menu.
     @Published var lastCapture: URL?
@@ -253,7 +255,9 @@ final class AppState: ObservableObject {
                           realKeyboard: realKeyboard, gamepad: gamepad, showFPS: showFPS)
     }
     var needsApply: Bool { isMirroring && runningPreferences != preferences }
-    var recordingActive: Bool { recordingWanted || recordingFile != nil }
+    var recordingActive: Bool { recordingWanted || recordingFile != nil || capture.recording.isJoining }
+    /// When the part that is being recorded now began. nil: nothing is being written at this moment.
+    var recordingStartedAt: Date? { capture.recording.startedAt }
     var canChangeStream: Bool { !recordingActive && !isBusy }
 
     func applyStreamChanges() {
@@ -276,7 +280,7 @@ final class AppState: ObservableObject {
     init(defaults: UserDefaults = .standard, shareOptions: @escaping () -> QuickShareReceiver.Options? = {
         guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
         return .init(name: QuickShareReceiver.macName(), saveFolder: folder)
-    }) {
+    }, tools: (adb: ADB, scrcpy: URL)? = nil) { // the tests bring a pretend phone
         self.shareOptions = shareOptions
         self.defaults = defaults
         usage = UsageCount(defaults: defaults)
@@ -286,8 +290,8 @@ final class AppState: ObservableObject {
         mac = MacTools(defaults: defaults)
         share = ShareTools(defaults: defaults)
         capture = CaptureTools(defaults: defaults)
-        adb = ToolLocator.findADB().map { ADB(executable: $0) }
-        scrcpyURL = ToolLocator.findScrcpy()
+        adb = tools?.adb ?? ToolLocator.findADB().map { ADB(executable: $0) }
+        scrcpyURL = tools?.scrcpy ?? ToolLocator.findScrcpy()
         isFirstLaunch = defaults.object(forKey: "settingsVersion") == nil
 
         // Version 2 of the settings introduced "Auto"; switch to it once.
@@ -317,6 +321,7 @@ final class AppState: ObservableObject {
         usageCountOn = usage.isOn
         updateCheckOn = updates.isOn
         connectAreas()
+        capture.connect(self)
     }
 
     // MARK: Derived values for the menu
@@ -577,8 +582,7 @@ final class AppState: ObservableObject {
 
         var arguments = MirrorOptions.basics(serial: target.serial)
         arguments += settings.scrcpyArguments(hardwareEncoder: encoder, safeMode: safeMode)
-        let recording = recordingWanted ? Self.newCaptureFile(in: .moviesDirectory, prefix: "Phone Recording",
-                                                              ending: "mp4") : nil
+        let recording = recordingWanted && !capture.recording.isPaused ? capture.newFile(.recording)?.url : nil
         let options = MirrorOptions(pocketMode: pocketMode, stayAwake: stayAwake, realKeyboard: realKeyboard, gamepad: gamepad,
                                     audio: audio, showFPS: showFPS, overWiFi: target.connection == .wifi,
                                     alwaysOnTop: alwaysOnTop, recordTo: recording?.path, startApp: startApp)
@@ -587,7 +591,10 @@ final class AppState: ObservableObject {
         do {
             fps = nil
             try scrcpy.start(executable: scrcpyURL, arguments: arguments, environment: adb.environment,
-                             onLine: { line in
+                             onLine: { [weak self] line in
+                                 if PhoneRecording.hasBegun(line) {
+                                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.capture.recording.began() } }
+                                 }
                                  guard let reading = ScrcpyOutput.fps(in: line) else { return }
                                  DispatchQueue.main.async {
                                      MainActor.assumeIsolated {
@@ -669,6 +676,7 @@ final class AppState: ObservableObject {
                 return
             }
             // What was recorded so far is saved; the mirror that comes back doesn't record.
+            capture.endedEarly = recordingWanted
             recordingWanted = false
             if let launched,
                reconnectIfPossible(to: launched.target, ranFor: Date().timeIntervalSince(launched.startedAt),
@@ -708,9 +716,21 @@ final class AppState: ObservableObject {
 
     // MARK: Recording
 
-    /// "Record the Phone's Screen": starts the mirror (or starts it again) with recording on.
+    /// "Record the Phone's Screen": starts the mirror (or starts it again) with recording on, after the
+    /// countdown if there is one. Asked again during the countdown, it is called off.
     func startRecording() {
+        if capture.countdown.isRunning { return capture.countdown.cancel() }
+        if capture.recording.isPaused { return resumeRecording() }
         guard !recordingActive, !isBusy else { return }
+        guard capture.recordingDelay > 0 else { return beginRecording() }
+        Task { if await capture.countdown.run(capture.recordingDelay, for: "Recording") { beginRecording() } }
+    }
+
+    private func beginRecording() {
+        guard !recordingActive, !isBusy else { return NSSound.beep() } // something else began during the countdown
+        guard capture.folders.place(for: .recording) != nil else {
+            return show(FriendlyError(title: "Couldn’t find your Movies folder.", advice: "Nothing was recorded."))
+        }
         recordingWanted = true
         if isMirroring { restartMirror() } else { mirror() }
     }
@@ -719,6 +739,27 @@ final class AppState: ObservableObject {
     func stopRecording() {
         guard recordingWanted else { return }
         recordingWanted = false
+        // During a pause the mirror doesn't record, so it needn't start again.
+        if recordingFile != nil, relaunchAfterStop == nil { restartMirror() }
+    }
+
+    /// Pausing ends the video file and going on begins another one; they become one video at the end
+    /// (Recording.swift). Both start the mirror again. In Pocket mode every new start would lock the phone, so
+    /// there it isn't offered.
+    var canPauseRecording: Bool {
+        recordingWanted && isMirroring && !isBusy && relaunchAfterStop == nil && !mirroringInPocketMode
+            && (capture.recording.isPaused || recordingStartedAt != nil)
+    }
+
+    func pauseRecording() {
+        guard canPauseRecording, !capture.recording.isPaused else { return }
+        capture.recording.pause()
+        restartMirror()
+    }
+
+    func resumeRecording() {
+        guard canPauseRecording, capture.recording.isPaused else { return }
+        capture.recording.resume()
         restartMirror()
     }
 
@@ -727,27 +768,24 @@ final class AppState: ObservableObject {
     private func finishRecording() {
         guard let file = recordingFile else { return }
         recordingFile = nil
-        keepRecording(file)
+        capture.recording.partEnded(file)
+        if !recordingWanted { capture.recording.finish() }
     }
 
+    /// The same for a recording of the phone's camera, which always is one file.
     func keepRecording(_ file: URL) {
+        capture.cameraClock.reset()
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         if let size, size > 0 {
-            lastCapture = file
+            capture.finished(file, kind: .camera)
+            capture.check(file, kind: .camera)
         } else if size == 0 {
             try? FileManager.default.removeItem(at: file)
         }
     }
 
-    /// A new, free file name like "Phone Recording 2026-11-26 at 14.03.12.mp4" in the given
-    /// folder ("… (2).mp4" if that is taken). The folder is created if it is missing.
-    static func newCaptureFile(in folder: FileManager.SearchPathDirectory, prefix: String, ending: String,
-                               now: Date = Date()) -> URL? {
-        guard let directory = FileManager.default.urls(for: folder, in: .userDomainMask).first else { return nil }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return freeCaptureFile(in: directory, prefix: prefix, ending: ending, now: now)
-    }
-
+    /// A free file name like "Phone Recording 2026-11-26 at 14.03.12.mp4" in the given folder ("… (2).mp4" if
+    /// that is taken).
     static func freeCaptureFile(in directory: URL, prefix: String, ending: String, now: Date = Date()) -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

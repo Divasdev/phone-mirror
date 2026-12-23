@@ -16,31 +16,34 @@ extension AppState {
 
     // MARK: Screenshot
 
-    /// "Take Screenshot": a full-size picture of the phone's screen, saved on the Desktop like
-    /// the Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png").
-    func takeScreenshot() {
+    /// "Take Screenshot": a full-size picture of the phone's screen, saved on the Desktop (or in the folder that
+    /// was chosen) like the Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png"), or put on the
+    /// clipboard without a file. Asked again during the countdown, it is called off.
+    func takeScreenshot(toClipboard: Bool = false) {
+        if capture.countdown.isRunning { return capture.countdown.cancel() }
         guard !isBusy else { return }
-        Task { await takeScreenshotNow() }
+        Task { await takeScreenshotNow(toClipboard: toClipboard) }
     }
 
-    private func takeScreenshotNow() async {
+    private func takeScreenshotNow(toClipboard: Bool) async {
         guard let adb else { return show(.toolsMissing) }
         busyMessage = "Taking a screenshot…"
-        defer { busyMessage = nil }
-
         devices = await adb.devices()
         guard let phone = currentPhone else {
+            busyMessage = nil
             if devices.contains(where: { $0.state == "unauthorized" }) { return show(.unauthorized()) }
             return show(.phoneNotFound())
         }
-        guard let file = Self.newCaptureFile(in: .desktopDirectory, prefix: "Phone Screenshot", ending: "png") else {
-            return show(FriendlyError(title: "Couldn’t find your Desktop folder.", advice: "Nothing was saved."))
+        if capture.screenshotDelay > 0 {
+            busyMessage = nil // the button stays usable: it cancels
+            guard await capture.countdown.run(capture.screenshotDelay, for: "Screenshot") else { return }
         }
-        if let problem = await Self.saveScreenshot(adb: adb, serial: phone.serial, to: file) {
-            return show(problem)
-        }
-        lastCapture = file
-        NSSound(named: "Tink")?.play()
+        let isElsewhereBusy = capture.screenshotDelay > 0 && isBusy // something else began during the countdown
+        if !isElsewhereBusy { busyMessage = "Taking a screenshot…" }
+        // It is this phone, also if another one was plugged in during the countdown.
+        let problem = await capture.takeScreenshot(adb: adb, serial: phone.serial, toClipboard: toClipboard)
+        if !isElsewhereBusy { busyMessage = nil }
+        if let problem { show(problem) }
     }
 
     /// Writes the phone's screen into `file`. The file must not exist yet: it is created here, so
@@ -48,16 +51,7 @@ extension AppState {
     /// Returns nil when the picture was saved.
     static func saveScreenshot(adb: ADB, serial: String, to file: URL) async -> FriendlyError? {
         let fd = open(file.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
-        guard fd >= 0 else {
-            let problem = errno
-            let blocked = problem == EPERM || problem == EACCES
-            return FriendlyError(
-                title: "Couldn’t save the screenshot.",
-                advice: blocked
-                    ? "macOS didn’t let Phone Mirror use that folder. Allow it in System Settings → Privacy & Security → Files and Folders, then try again."
-                    : "Nothing was saved. Try again.",
-                details: String(cString: strerror(problem)))
-        }
+        guard fd >= 0 else { return couldNotSave(errno: errno) }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
         let failure = await adb.screenshot(serial: serial, into: handle)
         close(fd)
@@ -70,6 +64,20 @@ extension AppState {
         if failure == nil, start.starts(with: ADB.pngSignature) { return nil }
 
         try? FileManager.default.removeItem(at: file)
+        return noPicture(failure: failure, start: start)
+    }
+
+    static func couldNotSave(errno problem: Int32, details: String? = nil) -> FriendlyError {
+        let blocked = problem == EPERM || problem == EACCES
+        return FriendlyError(
+            title: "Couldn’t save the screenshot.",
+            advice: blocked
+                ? "macOS didn’t let Phone Mirror use that folder. Allow it in System Settings → Privacy & Security → Files and Folders, then try again."
+                : "Nothing was saved. Try again.",
+            details: details ?? String(cString: strerror(problem)))
+    }
+
+    static func noPicture(failure: String?, start: Data) -> FriendlyError {
         let phoneSaid = String(decoding: start, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return FriendlyError(
             title: "Couldn’t take a screenshot.",
