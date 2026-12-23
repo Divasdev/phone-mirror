@@ -67,6 +67,8 @@ struct FavoritesRow: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.accessibilityReduceMotion) private var still
     @StateObject private var drag = Drag()
+    /// On a very small screen there is one row, and the Apps page has the others.
+    var rows = 2
     var showApps: () -> Void
 
     static let columns = 5
@@ -81,7 +83,7 @@ struct FavoritesRow: View {
     }
 
     var body: some View {
-        let apps = state.favorites
+        let apps = state.favorites.prefix(rows * Self.columns)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: Self.columns), spacing: Self.gap) {
             ForEach(apps) { app in tile(app) }
             // Never a second row just for the plus.

@@ -93,7 +93,7 @@ private struct CaptureFilesSettings: View {
     private func folder(_ kind: CaptureKind, _ title: String, icon: String, tint: Color, first: Bool = false) -> some View {
         let folders = capture.folders, place = folders.place(for: kind)
         let name = place.map { CaptureFolders.name($0.url) } ?? "?"
-        return SettingRow(title, place?.note == nil ? name : "The folder you chose can’t be used right now. Using “\(name)”.",
+        return SettingRow(title, place?.note == nil ? (name.count > 34 ? "\(name.prefix(20))…\(name.suffix(12))" : name) : "The folder you chose can’t be used right now. Using “\(name)”.",
                           icon: icon, tint: tint, first: first) {
             HStack(spacing: 8) {
                 if folders.hasChoice(kind) {

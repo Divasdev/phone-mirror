@@ -110,5 +110,5 @@ func pretendScreen(width: CGFloat = 360, height: CGFloat = 800) -> Data {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     #expect(tools.folders.choose(folder, for: .recording))
     tools.recordingDelay = 3
-    try await CapturePicture.save(VStack(spacing: 18) { CaptureToolsSettings(capture: tools) }.toggleStyle(.switch).padding(20).frame(width: 560).mirrorBackground(), "settings")
+    try await CapturePicture.save(VStack(spacing: 18) { CaptureToolsSettings(capture: tools) }.toggleStyle(.switch).padding(20).frame(width: 560).mirrorBackground(), "settings-capture")
 }

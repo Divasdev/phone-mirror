@@ -46,6 +46,10 @@ extension AppState {
         if wirelessActive {
             list.append(.init(id: "wireless", text: "Wireless debugging is on. Use trusted Wi-Fi.", symbol: "lock.open", alwaysShown: true))
         }
+        if let line = share.clipboard.panelLine {
+            list.append(.init(id: "clipboard", text: line, symbol: "arrow.left.arrow.right",
+                              action: { [weak self] in self?.share.clipboard.syncIsWanted = false }, button: "Switch Off"))
+        }
         if isOnHotspot {
             list.append(.init(id: "hotspot", text: "Using your phone’s mobile data.", symbol: "personalhotspot"))
         }
@@ -77,36 +81,54 @@ extension AppState {
     }
 }
 
-/// A recording that is running can't be overlooked: a red line at the top of the panel, with Stop.
+/// A recording that is running can't be overlooked: a red line at the top of the panel with the time, Pause and Stop.
 struct RecordingBanner: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
+        let recording = state.capture.recording, paused = recording.isPaused
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        HStack(spacing: 8) {
-            Image(systemName: "record.circle.fill").font(.system(size: 14, weight: .semibold))
-                .symbolEffect(.pulse, options: .repeating, isActive: !still)
-            Text("Recording").fontWeight(.semibold)
-            Text("Mirror settings are locked").opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
-            Button { state.stopRecording() } label: {
-                Text("Stop").font(.system(size: 11.5, weight: .bold)).padding(.horizontal, 11).frame(height: 21)
-                    .background(.white.opacity(0.22), in: Capsule()).contentShape(Capsule())
-            }.disabled(state.isBusy).accessibilityLabel("Stop Recording")
+        HStack(spacing: 7) {
+            if recording.isJoining {
+                ProgressView().controlSize(.small).tint(.white).environment(\.colorScheme, .dark)
+                Text("Saving your video…").fontWeight(.semibold)
+                Spacer(minLength: 0)
+            } else {
+                Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill").font(.system(size: 14, weight: .semibold))
+                    .symbolEffect(.pulse, options: .repeating, isActive: !still && !paused).accessibilityHidden(true)
+                Text(paused ? "Paused" : recording.startedAt == nil ? "Starting to record…" : "Recording").fontWeight(.semibold)
+                RecordingTimeLabel(clock: recording.clock).font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 0)
+                Button { paused ? state.resumeRecording() : state.pauseRecording() } label: {
+                    key(Image(systemName: paused ? "play.fill" : "pause.fill").font(.system(size: 10, weight: .bold)))
+                }
+                .disabled(!state.canPauseRecording)
+                .help(paused ? "Go on recording. The mirror restarts for a moment." : "Pause the recording. The mirror restarts for a moment.")
+                .accessibilityLabel(paused ? "Resume Recording" : "Pause Recording")
+                Button { state.stopRecording() } label: { key(Text("Stop").font(.system(size: 11.5, weight: .bold))) }
+                    .disabled(state.isBusy).help("Stop and save the video (⌘R)").accessibilityLabel("Stop Recording")
+            }
         }
-        .font(.system(size: 11.5)).foregroundStyle(.white)
+        .font(.system(size: 11.5)).lineLimit(1).foregroundStyle(.white)
         .padding(.leading, 10).padding(.trailing, 6).frame(height: 32)
-        .background(Color(red: 0.75, green: 0.13, blue: 0.18).gradient, in: shape)
+        .background((paused ? Color(red: 0.42, green: 0.32, blue: 0.34) : Color(red: 0.75, green: 0.13, blue: 0.18)).gradient, in: shape)
+        .help("While recording, sound, quality and On top can’t be changed.")
+    }
+
+    private func key(_ content: some View) -> some View {
+        content.padding(.horizontal, 10).frame(minWidth: 32).frame(height: 21)
+            .background(.white.opacity(0.22), in: Capsule()).contentShape(Capsule())
     }
 }
 
 struct PanelNotices: View {
     @EnvironmentObject private var state: AppState
     let connected: Bool
+    var room = 3
 
     var body: some View {
-        let (shown, more) = PanelNotice.arrange(state.panelNotices(connected: connected), room: state.recordingActive ? 2 : 3)
+        let (shown, more) = PanelNotice.arrange(state.panelNotices(connected: connected), room: state.recordingActive ? 2 : room)
         VStack(alignment: .leading, spacing: 6) {
             ForEach(shown) { line($0) }
             if !more.isEmpty {

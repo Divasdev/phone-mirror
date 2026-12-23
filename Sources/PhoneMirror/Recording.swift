@@ -4,7 +4,7 @@ import SwiftUI
 /// paused, and the parts it consists of.
 ///
 /// scrcpy records, and a recording ends when its program ends. The mirror is that same program, so
-/// everything that starts the mirror again (a pause, or waking the phone in Pocket mode) begins a new part.
+/// everything that starts the mirror again (a pause, or a connection that was lost and found) begins a new part.
 /// When the recording is over, the parts are put together to one video (VideoJoiner.swift). If that
 /// isn't possible, all parts stay where they are, as videos of their own.
 @MainActor

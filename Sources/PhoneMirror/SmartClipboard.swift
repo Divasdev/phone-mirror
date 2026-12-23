@@ -403,6 +403,15 @@ final class SmartClipboard: ObservableObject {
         }
     }
 
+    /// The same for the panel, shorter: whoever shares the clipboard should always see that it is shared.
+    var panelLine: String? {
+        switch sync {
+        case .on(let name):   return "Clipboard shared with \(name)."
+        case .lost(let name): return "Clipboard no longer shared with \(name)."
+        default:              return nil
+        }
+    }
+
     var isSyncing: Bool { if case .on = sync { return true } else { return false } }
 
     func quit() {

@@ -161,6 +161,15 @@ struct MirrorToolbarView: View {
                         .help(tool.title).accessibilityLabel(tool.title).disabled(!tool.isEnabled)
                 }
             }
+            if state.recordingWanted {
+                let paused = state.capture.recording.isPaused
+                RecordingTimeLabel(clock: state.capture.recording.clock).font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(paused ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: 34, height: 16)
+                key(paused ? "Go on recording" : "Pause the recording", paused ? "play.fill" : "pause.fill") {
+                    paused ? state.resumeRecording() : state.pauseRecording()
+                }.disabled(!state.canPauseRecording)
+            }
             if state.mirroringInPocketMode {
                 line
                 key(state.phoneInHand ? "Make the phone’s screen dark again" : "Use the phone itself: light its screen",

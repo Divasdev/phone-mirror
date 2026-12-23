@@ -37,13 +37,13 @@ final class ShareTools: ToolArea {
             Tool(id: .copyFromPhone, title: "Copy from Phone", symbol: "doc.on.clipboard", tint: .orange,
                  help: phone == nil ? "Connect your phone to copy texts from it."
                                     : "Copies the text that is selected on your phone to this Mac." + shared,
-                 isOn: clipboard.isSyncing, isEnabled: phone != nil) { [weak self, weak state] in
+                 isOn: clipboard.isSyncing, isEnabled: phone != nil, closesPanel: false) { [weak self, weak state] in
                 self?.clipboard.copyFromPhone(state?.clipboardPhone)
             },
             Tool(id: .pasteToPhone, title: "Paste to Phone", symbol: "arrow.right.doc.on.clipboard", tint: .orange,
                  help: phone == nil ? "Connect your phone to give it a text from this Mac."
                                     : "Puts the text you copied on this Mac on your phone." + shared,
-                 isOn: clipboard.isSyncing, isEnabled: phone != nil) { [weak self, weak state] in
+                 isOn: clipboard.isSyncing, isEnabled: phone != nil, closesPanel: false) { [weak self, weak state] in
                 self?.clipboard.pasteToPhone(state?.clipboardPhone)
             },
         ]

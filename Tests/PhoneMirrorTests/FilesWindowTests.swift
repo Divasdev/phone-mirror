@@ -408,14 +408,33 @@ func savePicture(of window: NSWindow, to file: URL) throws {
                                          bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
     context.scaleBy(x: 2, y: 2)
-    (window.appearance ?? NSApp.effectiveAppearance).performAsCurrentDrawingAppearance {
-        context.setFillColor(window.backgroundColor.cgColor)
-    }
-    context.fill(CGRect(origin: .zero, size: size))
-    layer.render(in: context)
+    // On a busy Mac SwiftUI may not have drawn yet: then the picture has one colour only, and it gets another moment.
+    var tries = 0
+    repeat {
+        if tries > 0 { RunLoop.current.run(until: Date().addingTimeInterval(0.15)) }
+        frame.layoutSubtreeIfNeeded()
+        (window.appearance ?? NSApp.effectiveAppearance).performAsCurrentDrawingAppearance {
+            context.setFillColor(window.backgroundColor.cgColor)
+        }
+        context.fill(CGRect(origin: .zero, size: size))
+        layer.render(in: context)
+        tries += 1
+    } while tries < 30 && isBlank(context)
+    #expect(tries < 30, "nothing was drawn")
     let image = try #require(context.makeImage())
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try png.write(to: file)
+}
+
+/// Whether the middle part of a picture, without the title bar, has one colour only.
+private func isBlank(_ context: CGContext) -> Bool {
+    guard let data = context.data else { return false }
+    let pixels = data.assumingMemoryBound(to: UInt32.self), wide = context.bytesPerRow / 4
+    let top = min(80, context.height / 4), first = pixels[top * wide + context.width / 2]
+    for y in stride(from: top, to: context.height, by: 3) {
+        for x in stride(from: 20, to: context.width - 20, by: 3) where pixels[y * wide + x] != first { return false }
+    }
+    return true
 }
 
 @MainActor
@@ -437,8 +456,8 @@ func savePicture(of window: NSWindow, to file: URL) throws {
         window.setContentSize(settings ? NSSize(width: 500, height: 494) : host.fittingSize)
         if !settings {
             #expect(host.fittingSize.width <= 360)
-            // The smallest a Mac's screen can be set to is 1024 x 640; the menu bar takes a part of it.
-            #expect(host.fittingSize.height < 600)
+            // It has to fit on the screen, with the menu bar above it.
+            #expect(host.fittingSize.height < MenuContent.screenHeight() - 10, "\(name)")
         }
         window.orderBack(nil)
         try await Task.sleep(for: .milliseconds(300))
@@ -446,6 +465,10 @@ func savePicture(of window: NSWindow, to file: URL) throws {
         try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
         window.close()
     }
+    // The smallest a Mac's screen can be set to is 1024 x 640; the menu bar takes a part of it.
+    let screen = MenuContent.screenHeight
+    defer { MenuContent.screenHeight = screen }
+    MenuContent.screenHeight = { 615 }
     let panel = MenuContent()
     try await capture(panel, "menu-idle.png")
     state.savedIP = "192.168.1.2" // somebody who has used a phone over Wi-Fi before
@@ -483,7 +506,12 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     state.recordingFile = URL(fileURLWithPath: "/Movies/Phone Recording.mp4")
     state.isMirroring = true
     state.mirroringLabel = state.preset.title
+    state.capture.recording.began()
     try await capture(panel, "menu-record.png")
+    state.capture.recording.pause()
+    try await capture(panel, "menu-paused.png")
+    try await capture(MirrorToolbarView(), "toolbar-recording.png")
+    state.capture.recording.resume()
     state.lastCapture = URL(fileURLWithPath: "/Desktop/Phone Screenshot.png")
     state.setVisibility(.session)
     state.quickShareStatus = .on(name: "Studio Mac")
@@ -493,6 +521,25 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     // With the support button, which comes once the app has worked for somebody. Still not too tall.
     defaults.set(true, forKey: ThankYouNote.shownKey)
     try await capture(panel, "menu-busy-support.png")
+    // The fullest panel there can be: two rows of pinned apps and the workspaces on top of all that.
+    let few = state.favorites
+    state.favorites = (few.map(\.name) + ["Photos", "Clock", "Weather", "Calendar", "Files", "Reader"])
+        .map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) }
+    state.mac.workspaces.create("Work", items: few.prefix(3).map { .init(app: $0) })
+    state.mac.workspaces.create("Weekend", items: few.suffix(2).map { .init(app: $0) })
+    try await capture(panel, "menu-fullest-small.png")
+    MenuContent.screenHeight = { 800 }
+    try await capture(panel, "menu-fullest.png")
+    state.recordingWanted = false
+    state.recordingFile = nil
+    state.isMirroring = false
+    try await capture(panel, "menu-full.png")
+    MenuContent.screenHeight = { 615 }
+    try await capture(panel, "menu-full-small.png")
+    state.favorites = few
+    state.recordingWanted = true
+    state.recordingFile = URL(fileURLWithPath: "/Movies/Phone Recording.mp4")
+    state.isMirroring = true
     state.phoneApps = ("192.168.1.2:5555", ["Calendar", "Camera", "Chat", "Clock", "Maps", "Music", "Notes", "Photos", "Weather"]
         .map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) })
     try await capture(AppsPage {}.frame(width: 310).buttonStyle(ControlPress()).padding(16).mirrorBackground(), "apps.png")

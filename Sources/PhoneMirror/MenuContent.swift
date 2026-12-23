@@ -14,6 +14,11 @@ struct MenuContent: View {
 
     init(page: Page = .controls) { _navigation = StateObject(wrappedValue: Navigation(page)) }
 
+    /// The room for the panel on the screen with the menu bar. At its fullest the panel needs about 760 points; on a
+    /// smaller screen it leaves out what the Apps page and "More" show as well.
+    static var screenHeight: () -> CGFloat = { NSScreen.screens.first?.visibleFrame.height ?? 900 }
+    private var isRoomy: Bool { Self.screenHeight() >= 780 }
+
     private var connected: Bool { state.currentPhone != nil || state.isMirroring }
     private var needsPermission: Bool {
         !connected && state.devices.contains { $0.state == "unauthorized" }
@@ -34,7 +39,10 @@ struct MenuContent: View {
                     SupportButton(support: state.support) { dismiss() }
                     quickTools.padding(.vertical, 6)
                     if !state.favorites.isEmpty {
-                        FavoritesRow { navigation.page = .apps }.padding(.bottom, 8)
+                        FavoritesRow(rows: isRoomy ? 2 : 1) { navigation.page = .apps }.padding(.bottom, 8)
+                    }
+                    if isRoomy, !state.mac.workspaces.all.isEmpty {
+                        WorkspacesRow(workspaces: state.mac.workspaces) { dismiss() }.padding(.bottom, 9)
                     }
                 } else {
                     connect.padding(.bottom, 12)
@@ -43,7 +51,7 @@ struct MenuContent: View {
                 // While recording, these are locked anyway.
                 if connected, navigation.page == .controls, !state.recordingActive { switches }
             }
-            PanelNotices(connected: connected)
+            PanelNotices(connected: connected, room: isRoomy ? 3 : 2)
             footer.padding(.top, 8)
         }
         .frame(width: 310)
@@ -138,7 +146,7 @@ struct MenuContent: View {
         }
         .accessibilityLabel("\(state.currentPhone?.model ?? "Phone Mirror"), connection options")
         .accessibilityValue([linkDetail, state.battery?.menuLine].compactMap { $0 }.joined(separator: ", "))
-        .help("Connection options and network details")
+        .help("\(state.currentPhone?.model.map { "\($0): " } ?? "")Connection options and network details")
     }
 
     /// Green only while everything is fine.
