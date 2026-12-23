@@ -20,6 +20,7 @@ enum OutgoingShare: Equatable {
 /// How sending ended.
 enum SendResult: Equatable {
     case sent
+    case opened             // a link, on the phone that is connected to the app
     case declined
     case noSpace
     case notSupported       // the phone doesn't take this kind of thing

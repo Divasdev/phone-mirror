@@ -166,8 +166,14 @@ struct FakePhone {
                 print("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms")
             else:
                 print("** No activities found to run, monkey aborted.")
-        elif rest[:2] == ["input", "keyevent"] and len(rest) == 3 and rest[2].isdigit():
+        elif rest[:2] == ["input", "keyevent"] and len(rest) == 3 and (rest[2].isdigit() or rest[2] == "KEYCODE_WAKEUP"):
             pass
+        elif rest[:4] == ["cmd", "package", "resolve-activity", "--brief"]:
+            print(text("camera.txt") or "No activity found")
+        elif rest[:3] == ["am", "start", "-a"]:
+            print("Starting: Intent { act=%s }" % rest[3])
+        elif line == "dumpsys power | grep -m 1 mWakefulness=":
+            print("  mWakefulness=" + (text("wakefulness.txt") or "Awake"))
         elif line == "settings put global adb_wifi_enabled 0":
             if flag("connected"):
                 os.remove(os.path.join(here, "connected"))

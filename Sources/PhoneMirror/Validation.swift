@@ -98,6 +98,15 @@ enum Validation {
         }
     }
 
+    /// A web address that may be handed to the phone's shell inside single quotes: http or https, and only
+    /// the characters web addresses are made of. No quote, space, backslash or control character.
+    static func isSafeLink(_ link: String) -> Bool {
+        guard link.utf8.count <= 2000, OutgoingShare.isLink(link) else { return false }
+        let allowed = CharacterSet(charactersIn:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~:/?#[]@!$&()*+,;=%")
+        return link.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
     /// The six digits the phone shows under "Pair device with pairing code".
     static func isPairingCode(_ code: String) -> Bool {
         code.count == 6 && code.allSatisfy { $0.isASCII && $0.isNumber }

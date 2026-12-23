@@ -8,6 +8,8 @@ struct MenuContent: View {
         @Published var page = Page.controls
     }
     @StateObject private var navigation = Navigation()
+    /// Puts the panel away. It floats above every normal window, so it would cover what it opened.
+    @Environment(\.dismiss) private var dismiss
 
     private var connected: Bool { state.currentPhone != nil || state.isMirroring }
     private var needsPermission: Bool {
@@ -226,8 +228,11 @@ struct MenuContent: View {
                 }
                 .help("Choose how long this Mac is visible in Quick Share")
                 divider
-                Button { state.showSend() } label: { row("Send to Phone", "paperplane", value: "Files or text") }
-                    .keyboardShortcut("d").help("Send files, a text or a link to a phone with Quick Share (⌘D)")
+                Button {
+                    state.showSend()
+                    dismiss()
+                } label: { row("Send to Phone", "paperplane", value: "Files or text") }
+                    .keyboardShortcut("d").help("Send files, a text or a link to your phone (⌘D)")
                 if connected {
                     Group {
                         divider

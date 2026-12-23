@@ -1,9 +1,12 @@
 import Network
 import SwiftUI
 
-/// "Send to Phone": files or a text, from this Mac to an Android phone, with the phone's own Quick
-/// Share. The conversation with the phone is in QuickShareSender.swift; this file finds the phones
-/// and shows the window. Both happen only while the window is open.
+/// "Send to Phone": files or a text, from this Mac to an Android phone. Two ways:
+///  - The phone that is connected to the app gets files straight through that connection: nothing to
+///    scan or tap on the phone, so it can stay in a pocket. A link opens in its browser.
+///  - Any other phone gets them with its own Quick Share (QuickShareSender.swift), after scanning the
+///    code or by being chosen from the list.
+/// This file finds the phones and shows the window. Both happen only while the window is open.
 
 /// A device on the same Wi-Fi that is ready to receive with Quick Share.
 struct NearbyDevice: Identifiable, Equatable {
@@ -39,10 +42,42 @@ struct NearbyDevice: Identifiable, Equatable {
     }
 }
 
+/// The phone that is connected to the app (cable or Wi-Fi).
+struct ConnectedPhone: Equatable {
+    let name, serial: String
+    var isMirrored = false
+    /// Its screen is dark because of Pocket mode.
+    var isDark = false
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.serial == b.serial && a.name == b.name && a.isMirrored == b.isMirrored && a.isDark == b.isDark
+    }
+}
+
 /// What the window shows, and the transfer behind it.
 @MainActor
 final class PhoneSending: ObservableObject {
-    static let shared = PhoneSending(ownNames: { AppState.shared.quickShare.announcedNames })
+    /// How the window reaches the connected phone. The tests put in their own.
+    struct Link {
+        var adb: ADB?
+        /// Looks again which phone is connected.
+        var look: () async -> ConnectedPhone? = { nil }
+        /// Lights the phone's screen if Pocket mode keeps it dark.
+        var light: () async -> Bool = { true }
+        var putAway: () async -> Void = {}
+    }
+
+    static let shared = PhoneSending(ownNames: { AppState.shared.quickShare.announcedNames }, link: .init(
+        adb: AppState.shared.adb,
+        look: {
+            await AppState.shared.refresh()
+            return AppState.shared.phoneToSendTo
+        },
+        light: {
+            guard AppState.shared.phoneIsDark else { return true }
+            return await AppState.shared.takePhoneInHand()
+        },
+        putAway: { await AppState.shared.putPhoneAway() }))
 
     enum Kind: String, CaseIterable { case files = "Files", text = "Text or link" }
 
@@ -51,6 +86,7 @@ final class PhoneSending: ObservableObject {
         case connecting(String)
         case waiting(String, code: String)
         case sending(String, done: Int64, total: Int64)
+        case copying(String, String)    // to the connected phone: its name, and what is being copied
         case done(String, SendResult)
 
         var isBusy: Bool {
@@ -70,8 +106,18 @@ final class PhoneSending: ObservableObject {
     @Published private(set) var note: String?
     @Published var dropping = false
     private(set) var qr = ShareQRCode()
+    /// The phone that is connected to the app, if any: it needs no scanning.
+    @Published private(set) var connected: ConnectedPhone?
+    /// "Scan with My Phone" was clicked: its screen is on and its camera is open.
+    @Published private(set) var phoneIsScanning = false
+    @Published private(set) var preparingPhone = false
 
     private let ownNames: () -> Set<String>
+    private let link: Link
+    private let transfers = FileTransfers()
+    private var watch: Task<Void, Never>?
+    /// This window lit the phone's screen, so it also makes it dark again.
+    private var litByUs = false
     private let queue = DispatchQueue(label: "phonemirror.quickshare.send", qos: .userInitiated)
     private var browser: NWBrowser?
     private var outbound: QuickShareOutbound?
@@ -81,9 +127,12 @@ final class PhoneSending: ObservableObject {
     /// Devices that already got their automatic try: after Stop or a failure it takes a click.
     private var autoTried: Set<String> = []
 
-    init(ownNames: @escaping () -> Set<String> = { [] }, step: Step = .choosing, files: [URL] = [],
-         devices: [NearbyDevice] = []) {
+    init(ownNames: @escaping () -> Set<String> = { [] }, link: Link = Link(), step: Step = .choosing,
+         files: [URL] = [], devices: [NearbyDevice] = [], connected: ConnectedPhone? = nil, scanning: Bool = false) {
         self.ownNames = ownNames
+        self.link = link
+        self.connected = connected
+        phoneIsScanning = scanning
         self.step = step
         self.files = files
         self.devices = devices
@@ -134,9 +183,31 @@ final class PhoneSending: ObservableObject {
         note = nil
         if !step.isBusy { step = .choosing }
         look()
+        watchConnectedPhone()
+    }
+
+    /// Which phone is connected can change while the window is open.
+    private func watchConnectedPhone() {
+        watch?.cancel()
+        watch = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let look = self?.link.look else { return }
+                let phone = await look()
+                guard !Task.isCancelled, let self else { return }
+                if self.connected != phone { self.connected = phone }
+                try? await Task.sleep(for: .seconds(2.5))
+            }
+        }
     }
 
     func windowClosed() {
+        watch?.cancel()
+        watch = nil
+        phoneIsScanning = false
+        if litByUs {
+            litByUs = false
+            Task { await link.putAway() }
+        }
         browser?.cancel()
         browser = nil
         autoSend?.cancel()
@@ -252,14 +323,88 @@ final class PhoneSending: ObservableObject {
         }
     }
 
+    // MARK: The connected phone
+
+    /// What a click on its button does with the chosen things, or nil when it can't take them.
+    enum Direct: Equatable { case copy, openLink }
+    var direct: Direct? {
+        switch share {
+        case .files?:          return .copy
+        case .text(let text)?: return Validation.isSafeLink(text.trimmingCharacters(in: .whitespacesAndNewlines)) ? .openLink : nil
+        case nil:              return nil
+        }
+    }
+
+    /// Files go into the phone's Downloads folder, a link opens in its browser. Nothing is replaced.
+    func sendToConnectedPhone() {
+        guard !step.isBusy, let phone = connected, let adb = link.adb, let share, let direct else { return }
+        autoSend?.cancel()
+        note = nil
+        run += 1
+        let run = run
+        func finish(_ result: SendResult) {
+            guard self.run == run, step.isBusy else { return }
+            step = result == .stopped ? .choosing : .done(phone.name, result)
+        }
+        switch (direct, share) {
+        case (.copy, .files(let files)):
+            step = .copying(phone.name, files.count == 1 ? files[0].lastPathComponent : "\(files.count) files")
+            transfers.onActivity = { [weak self] line in
+                MainActor.assumeIsolated {
+                    guard let self, self.run == run, case .copying = self.step else { return }
+                    self.step = .copying(phone.name, line)
+                }
+            }
+            transfers.onFinished = { summary in
+                MainActor.assumeIsolated { finish(Self.result(of: summary)) }
+            }
+            transfers.send(files, into: .downloads, using: adb, serial: phone.serial)
+        case (.openLink, .text(let text)):
+            step = .connecting(phone.name)
+            Task {
+                let opened = await adb.openLink(text.trimmingCharacters(in: .whitespacesAndNewlines), serial: phone.serial)
+                finish(opened ? .opened : .failed("the phone didn’t open the link"))
+            }
+        default: break
+        }
+    }
+
+    nonisolated static func result(of summary: FileTransfers.Summary) -> SendResult {
+        if summary.cancelled { return .stopped }
+        guard let first = summary.failures.first else { return .sent }
+        let more = summary.failures.count > 1 ? " (and \(summary.failures.count - 1) more)" : ""
+        return .failed((summary.copied > 0 ? "\(summary.copied) copied, but " : "") + first + more)
+    }
+
+    /// "Scan with My Phone": lights the screen that Pocket mode keeps dark and opens the phone's camera.
+    func scanWithConnectedPhone() {
+        guard !preparingPhone, let phone = connected, let adb = link.adb else { return }
+        preparingPhone = true
+        note = nil
+        Task {
+            defer { preparingPhone = false }
+            let wasDark = phone.isDark
+            guard await link.light() else {
+                note = "The phone’s screen couldn’t be switched on. Press its power button, or switch Pocket mode off."
+                return
+            }
+            guard watch != nil else { return await link.putAway() } // the window was closed meanwhile
+            if wasDark { litByUs = true }
+            phoneIsScanning = true
+            if await !adb.openCameraApp(serial: phone.serial) { note = "Open the camera on your phone and point it at the code." }
+        }
+    }
+
     /// The Stop button.
     func stop() {
+        transfers.cancel()
         guard let outbound else { return }
         queue.async { outbound.stop() }
     }
 
     /// Used when the app quits: tells the phone before the connection goes away.
     func stopAndWait() {
+        transfers.cancel()
         guard let outbound else { return }
         queue.sync { outbound.stop() }
     }
@@ -287,6 +432,7 @@ final class PhoneSending: ObservableObject {
 
     static func words(for result: SendResult, name: String, isText: Bool = false) -> (title: String, detail: String) {
         switch result {
+        case .opened:           return ("Opened on “\(name)”", "The link is open in the phone’s browser.")
         case .sent:             return ("Sent to “\(name)”", isText ? "The phone is showing it now." : "Look in the phone’s Downloads folder.")
         case .declined:         return ("“\(name)” declined", "Nothing was sent.")
         case .noSpace:          return ("“\(name)” is full", "There isn’t enough free space on the phone. Nothing was sent.")
@@ -315,6 +461,8 @@ final class SendWindowController: NSObject, NSWindowDelegate {
             window.contentViewController = NSHostingController(rootView: SendView().environmentObject(PhoneSending.shared))
             window.center()
             window.delegate = self
+            // In front of the mirror too, also when that one is set to stay on top.
+            window.level = .floating
             self.window = window
         }
         PhoneSending.shared.windowOpened()
@@ -351,6 +499,7 @@ struct SendView: View {
                 progress("Sending \(sending.what) to “\(name)”…",
                          detail: "\(ShareCard.size(done)) of \(ShareCard.size(total))",
                          fraction: total > 0 ? Double(done) / Double(total) : 1)
+            case .copying(let name, let line):          progress("Sending to “\(name)”…", detail: line)
             case .done(let name, let result):           done(name, result)
             }
         }
@@ -369,7 +518,9 @@ struct SendView: View {
     @ViewBuilder private var choosing: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("Send to your phone").font(.title.bold())
-            Text("With the phone’s own Quick Share: same Wi-Fi, no cable, nothing to install.").foregroundStyle(.secondary)
+            Text(sending.connected == nil
+                 ? "With the phone’s own Quick Share: same Wi-Fi, no cable, nothing to install."
+                 : "Your phone is connected: one click, nothing to scan. It can stay in your pocket.").foregroundStyle(.secondary)
         }
         Picker("What to send", selection: $sending.kind) {
             ForEach(PhoneSending.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -380,7 +531,8 @@ struct SendView: View {
             }.frame(maxWidth: .infinity).frame(height: 238)
             qrCode
         }
-        nearby
+        if let phone = sending.connected { connectedPhone(phone) }
+        if sending.connected == nil || !sending.devices.isEmpty { nearby }
         if let note = sending.note {
             Label(note, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
@@ -447,10 +599,47 @@ struct SendView: View {
                     .opacity(sending.share == nil ? 0.35 : 1)
                     .accessibilityLabel("Quick Share QR code")
             }
-            Text(sending.share == nil ? "Add something to send first." : "Scan with your phone’s camera and it starts.")
+            Text(scanHint)
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if sending.connected != nil, !sending.phoneIsScanning, sending.share != nil {
+                Button { sending.scanWithConnectedPhone() } label: {
+                    if sending.preparingPhone { ProgressView().controlSize(.small) } else { Text("Scan with My Phone") }
+                }
+                .disabled(sending.preparingPhone)
+                .help("Lights your phone’s screen, also in Pocket mode, and opens its camera")
+            }
         }.frame(width: 184)
+    }
+
+    private var scanHint: String {
+        if sending.share == nil { return "Add something to send first." }
+        if sending.phoneIsScanning { return "Your phone’s camera is open. Point it at the code." }
+        return sending.connected == nil ? "Scan with your phone’s camera and it starts." : "Or scan it with a phone’s camera."
+    }
+
+    private func connectedPhone(_ phone: ConnectedPhone) -> some View {
+        HStack(spacing: 11) {
+            Image(systemName: "smartphone").font(.system(size: 20)).foregroundStyle(.blue).frame(width: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(phone.name).font(.headline).lineLimit(1)
+                Text(directHint(phone)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button(sending.direct == .openLink ? "Open Link" : "Send") { sending.sendToConnectedPhone() }
+                .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                .disabled(sending.direct == nil)
+                .accessibilityLabel(sending.direct == .openLink ? "Open the link on \(phone.name)" : "Send to \(phone.name)")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(14).mirrorGroup()
+    }
+
+    private func directHint(_ phone: ConnectedPhone) -> String {
+        if sending.kind == .files { return "Connected · files go to its Downloads folder" }
+        if sending.direct == .openLink { return "Connected · opens in the phone’s browser" }
+        if sending.share == nil { return "Connected · a link opens on it right away" }
+        return phone.isMirrored ? "For a text: copy it here and press ⌘V in the mirror, or scan the code."
+                                : "For a text, scan the code."
     }
 
     private var nearby: some View {
@@ -519,7 +708,7 @@ struct SendView: View {
 
     private func done(_ name: String, _ result: SendResult) -> some View {
         let words = PhoneSending.words(for: result, name: name, isText: sending.kind == .text)
-        let good = result == .sent
+        let good = result == .sent || result == .opened
         return VStack(spacing: 14) {
             PhonePortrait(height: 86).overlay(alignment: .bottomTrailing) {
                 Image(systemName: good ? "checkmark.circle.fill" : "exclamationmark.circle.fill").font(.title)

@@ -336,6 +336,10 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     let states: [(String, PhoneSending)] = [
         ("send-empty.png", PhoneSending()),
         ("send-files.png", PhoneSending(files: files, devices: [phone, tablet])),
+        ("send-connected.png", PhoneSending(files: files, connected: .init(name: "Pixel 8", serial: "x", isMirrored: true, isDark: true))),
+        ("send-connected-empty.png", PhoneSending(devices: [tablet], connected: .init(name: "Pixel 8", serial: "x"))),
+        ("send-scanning.png", PhoneSending(files: files, connected: .init(name: "Pixel 8", serial: "x", isMirrored: true), scanning: true)),
+        ("send-copying.png", PhoneSending(step: .copying("Pixel 8", "Copying to your phone: Beach.jpg (1 of 3)"), files: files)),
         ("send-waiting.png", PhoneSending(step: .waiting("Pixel 8", code: "4821"), files: files)),
         ("send-sending.png", PhoneSending(step: .sending("Pixel 8", done: 4_600_000, total: 7_200_000), files: files)),
         ("send-done.png", PhoneSending(step: .done("Pixel 8", .sent), files: files)),

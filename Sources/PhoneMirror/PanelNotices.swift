@@ -67,7 +67,14 @@ extension AppState {
             }
         }
         if let line = mirroringLine { list.append(.init(id: "mirroring", text: line, symbol: "rectangle.on.rectangle")) }
-        if pocketMode && connected {
+        if phoneInHand {
+            list.append(.init(id: "pocket", text: "Your phone’s screen is on.", symbol: "sun.max",
+                              action: { [weak self] in Task { await self?.putPhoneAway() } }, button: "Make It Dark"))
+        } else if phoneIsDark {
+            list.append(.init(id: "pocket", text: "Your phone is dark (Pocket mode).", symbol: "moon",
+                              action: { [weak self] in Task { if await self?.takePhoneInHand() == false { NSSound.beep() } } },
+                              button: "Use Phone"))
+        } else if pocketMode && connected {
             list.append(.init(id: "pocket", text: "Stopping the mirror locks the phone.", symbol: "moon"))
         }
         return list

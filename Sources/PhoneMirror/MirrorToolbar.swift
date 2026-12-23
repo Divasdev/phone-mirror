@@ -31,6 +31,7 @@ final class MirrorToolbar {
         guard isOn, let mirrorProcess else { return hide() }
         processID = mirrorProcess
         if panel == nil { panel = makePanel() }
+        fit()
         guard timer == nil else { return }
         // Ten looks a second keeps up with a dragged window; one look takes well under a millisecond.
         let timer = Timer(timeInterval: 0.1, repeats: true) { _ in
@@ -39,6 +40,15 @@ final class MirrorToolbar {
         timer.tolerance = 0.02
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    /// The toolbar has one button more in Pocket mode. SwiftUI needs a moment to know its new size.
+    private func fit() {
+        DispatchQueue.main.async { [weak self] in
+            guard let panel = self?.panel, let size = panel.contentView?.fittingSize, size != panel.frame.size else { return }
+            panel.setContentSize(size)
+            self?.lastFrame = .zero // put it next to the mirror again
+        }
     }
 
     private func hide() {
@@ -146,6 +156,13 @@ struct MirrorToolbarView: View {
                 state.perform(.record)
             }
             .foregroundStyle(state.recordingWanted ? .red : .primary).disabled(state.isBusy)
+            if state.mirroringInPocketMode {
+                line
+                key(state.phoneInHand ? "Make the phone’s screen dark again" : "Use the phone itself: light its screen",
+                    state.phoneInHand ? "moon.fill" : "sun.max") {
+                    Task { if state.phoneInHand { await state.putPhoneAway() } else if await !state.takePhoneInHand() { NSSound.beep() } }
+                }.disabled(state.switchingScreen)
+            }
             line
             key("Hide this toolbar", "xmark", small: true) { state.showToolbar = false }.foregroundStyle(.secondary)
         }

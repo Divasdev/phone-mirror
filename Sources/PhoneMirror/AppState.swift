@@ -26,7 +26,13 @@ final class AppState: ObservableObject {
     @Published var isCheckingQuality = false
     @Published var fps: FPSReading?              // live, while mirroring with "Show FPS" on
     @Published var mirroringLabel: String?       // which settings the running mirror uses
-    @Published var mirroringInPocketMode = false // the running mirror keeps the phone's screen off
+    @Published var mirroringInPocketMode = false { // the running mirror keeps the phone's screen off
+        didSet { if mirroringInPocketMode != oldValue { updateToolbar() } }
+    }
+    /// "Use Phone": the screen is lit for a while although Pocket mode is on (PhoneInHand.swift).
+    @Published var phoneInHand = false
+    @Published var switchingScreen = false
+    let phoneScreen = PhoneScreen()
     @Published var macRouterIP: String?          // the Mac's Wi-Fi router (= phone on hotspot)
     @Published var quickShareStatus = QuickShareReceiver.Status.off
     @Published var battery: PhoneBattery?        // read only while the menu is open
@@ -604,6 +610,8 @@ final class AppState: ObservableObject {
     private func mirroringEnded(exitCode: Int32, output: String, stoppedByUser: Bool) {
         isMirroring = false
         mirroringInPocketMode = false
+        phoneInHand = false
+        phoneScreen.stop()
         mirroringOnTop = false
         finishRecording()
         if relaunchAfterStop == nil { mirroredSerial = nil }
@@ -748,9 +756,10 @@ final class AppState: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 guard let self, !Task.isCancelled, self.isMirroring, self.mirroringInPocketMode else { return }
+                if self.phoneInHand { continue } // somebody is using the phone itself
                 let awake = await adb.isAwake(serial: target.serial)
                 guard !Task.isCancelled else { return }
-                if awake == false {
+                if awake == false, !self.phoneInHand {
                     self.phoneWasPutToSleepInPocketMode()
                     return
                 }
@@ -773,7 +782,7 @@ final class AppState: ObservableObject {
         FilesWindowController.shared.show()
     }
 
-    /// Opens the "Send to Phone" window (Quick Share from this Mac to a phone).
+    /// Opens the "Send to Phone" window (SendWindow.swift).
     func showSend() {
         SendWindowController.shared.show()
     }
@@ -925,6 +934,7 @@ final class AppState: ObservableObject {
         reconnectTask?.cancel()
         alerts?.stop()                        // takes the phone's notifications off this Mac
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
+        phoneScreen.stopAndWait()
         finishRecording()
         for window in phoneWindows {
             phoneWindowRunners[window.id]?.stopAndWait(grace: window.recording == nil ? 2 : 8)
