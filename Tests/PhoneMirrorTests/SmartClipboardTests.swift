@@ -342,13 +342,41 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
 }
 
 @MainActor
-@Test func peopleWhoReliedOnTheOldSharingAreToldOnceAndNewOnesNever() throws {
+@Test(.timeLimit(.minutes(1))) func peopleWhoReliedOnTheOldSharingAreToldOnceAndNewOnesNever() async throws {
     for isNew in [true, false] {
         let suite = "phonemirror-tests-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         if !isNew { defaults.set(2, forKey: "settingsVersion") }
-        _ = ShareTools(defaults: defaults)
+        let state = AppState(defaults: defaults, shareOptions: { nil }), share = state.share
         #expect(defaults.bool(forKey: ShareTools.toldKey) == isNew)
+        var told: [ActionNotice] = [], button = {}
+        share.tellAfter = .milliseconds(50)
+        share.tell = { told.append($0); button = $1 }
+        let phones = [Device(serial: "abc", state: "device", model: "Pixel_8", connection: .usb),
+                      Device(serial: "def", state: "device", model: "Galaxy_A54", connection: .usb)]
+        state.devices = phones
+        state.isMirroring = true // its number comes a moment later: nothing starts for a phone that isn't mirrored
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(told.isEmpty)
+        state.mirroredSerial = "def"
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(told == (isNew ? [] : [.clipboardChange]) && defaults.bool(forKey: ShareTools.toldKey))
+        state.isMirroring = false
+        state.mirroredSerial = nil
+        state.isMirroring = true
+        state.mirroredSerial = "def"
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(told.count == (isNew ? 0 : 1)) // once
+
+        // Its button switches sharing on, for the phone in the mirror. (Without a line to a phone it stays at "connecting".)
+        if !isNew {
+            button()
+            #expect(share.clipboard.syncIsWanted && share.clipboard.sync == .connecting("Galaxy A54"))
+            #expect(state.tool(.copyFromPhone)?.isEnabled == true)
+            state.isMirroring = false
+            #expect(share.clipboard.sync == .waiting)
+        }
+        state.isMirroring = false
     }
 }
 

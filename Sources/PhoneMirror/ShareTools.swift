@@ -14,6 +14,9 @@ final class ShareTools: ToolArea {
     /// Until 1.6 the mirror passed every copied text on by itself. People who used it then are told once that this
     /// is a switch now.
     static let toldKey = "clipboardChangeTold"
+    var tellAfter: Duration = .seconds(6) // the mirror first
+    /// Shows a notice with a button. Nothing, until the app has really started: the tests make areas, too.
+    var tell: (ActionNotice, @escaping () -> Void) -> Void = { _, _ in }
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -55,12 +58,14 @@ final class ShareTools: ToolArea {
         clipboard.tell = { ActionNoticePanel.shared.show($0) }
         clipboard.handOver = { SendWindowController.shared.show($0) }
         clipboard.worked = { [weak state] in state?.somethingWorked() }
+        tell = { ActionNoticePanel.shared.show($0, action: $1) }
         services.register(defaults: defaults)
     }
 
     func mirrorChanged(_ state: AppState) {
-        // While a lost phone is being looked for, `mirroredSerial` stays set although no mirror runs.
-        let phone = state.isMirroring ? state.clipboardPhone : nil
+        // Only the phone that is in the mirror: while a mirror starts, its number comes a moment later, and while
+        // a lost phone is being looked for, the number stays although no mirror runs.
+        let phone = state.clipboardPhone.flatMap { $0.isMirrored ? $0 : nil }
         clipboard.follow(phone)
         if phone != nil { tellAboutTheChange() } else { telling?.cancel() }
     }
@@ -68,11 +73,11 @@ final class ShareTools: ToolArea {
     private func tellAboutTheChange() {
         guard !defaults.bool(forKey: Self.toldKey), !clipboard.syncIsWanted else { return }
         telling?.cancel()
-        telling = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(6)) // the mirror first
+        telling = Task { [weak self, tellAfter] in
+            try? await Task.sleep(for: tellAfter)
             guard !Task.isCancelled, let self else { return }
             self.defaults.set(true, forKey: Self.toldKey)
-            ActionNoticePanel.shared.show(.clipboardChange) { [weak self] in self?.clipboard.syncIsWanted = true }
+            self.tell(.clipboardChange) { [weak self] in self?.clipboard.syncIsWanted = true }
         }
     }
 
