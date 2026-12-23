@@ -156,6 +156,8 @@ final class ApkXML {
 
     subscript(_ attribute: String) -> ApkValue? { attributes[attribute] }
     func number(_ attribute: String) -> Double? { attributes[attribute]?.number }
+    /// For choices ("the second one"). A file can hold 1e38 there, and turning that into a whole number would end the app.
+    func choice(_ attribute: String) -> Int? { number(attribute).flatMap { Int(exactly: $0.rounded(.towardZero)) } }
 
     static func parse(_ data: Data) -> ApkXML? {
         let file = ApkBytes(data)

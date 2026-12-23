@@ -206,7 +206,7 @@ enum CapturePreview {
                 generator.maximumSize = CGSize(width: pixels, height: pixels)
                 if let picture = try? await generator.image(at: .zero).image { look.image = NSImage(cgImage: picture, size: .zero) }
                 let seconds = (try? await asset.load(.duration))?.seconds ?? 0
-                look.detail = seconds > 0 ? "\(RecordingClock.text(Int(seconds.rounded()))) · \(bytes)" : bytes
+                look.detail = seconds > 0 && seconds < 1e6 ? "\(RecordingClock.text(Int(seconds.rounded()))) · \(bytes)" : bytes
             }
             return look
         }.value

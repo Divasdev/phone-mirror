@@ -277,6 +277,30 @@ private struct Dice: RandomNumberGenerator {
     _ = IconPainter.icon(.adaptive(back: .vector(far), front: .color(0x8000_0000)), size: 64)
 }
 
+/// Every number an icon can hold, far too big: that may look odd, but it must not end the app. (Turning 1e38 into
+/// a whole number did, until the review of 2026-12-23.)
+@Test func absurdNumbersInAnIconNeverCrash() async {
+    typealias Element = ApkMaker.Element
+    for number in [Float(1e38), -1e38, .greatestFiniteMagnitude, .leastNonzeroMagnitude] {
+        func all(_ names: [String]) -> [(String, ApkMaker.Value)] { names.map { ($0, .float(number)) } }
+        let path = Element("path", [("pathData", .text("M0,0 L90,90 A5,5 0 0 1 9,9 z")), ("fillColor", .color(0xFF00_FF00)), ("strokeColor", .color(0xFFFF_0000))]
+                           + all(["strokeWidth", "strokeLineCap", "strokeLineJoin", "strokeMiterLimit", "fillAlpha", "strokeAlpha", "fillType"]))
+        let group = Element("group", all(["pivotX", "pivotY", "translateX", "translateY", "rotation", "scaleX", "scaleY"]), [path])
+        var files = ApkMaker.modern
+        files["res/front.xml"] = ApkMaker.xml(Element("vector", [("viewportWidth", .float(108)), ("viewportHeight", .float(108)), ("alpha", .float(number))], [path, group]))
+        _ = await icon(files)
+        files["res/old.png"] = ApkMaker.png(.red, size: 48)
+        let sides = all(["left", "top", "right", "bottom", "width", "height"]), insets = all(["insetLeft", "insetTop", "insetRight", "insetBottom"])
+        let bitmap = Element("bitmap", [("src", .text("res/old.png"))] + all(["gravity"]))
+        let shape = Element("shape", all(["shape"]), [Element("gradient", [("startColor", .color(0xFF00_0000)), ("endColor", .color(0xFFFF_FFFF))]
+                                                              + all(["angle", "type", "gradientRadius", "centerX", "centerY"])), Element("corners", all(["radius"]))])
+        for drawing in [bitmap, shape, Element("inset", insets, [bitmap]), Element("layer-list", [], [Element("item", sides, [bitmap]), Element("item", sides, [shape])])] {
+            files["res/icon.xml"] = ApkMaker.xml(drawing)
+            _ = await icon(files)
+        }
+    }
+}
+
 @Test func unpackingStopsAtTheLimit() throws {
     func gzip(_ data: Data) throws -> Data {
         let process = Process(), input = Pipe(), output = Pipe()

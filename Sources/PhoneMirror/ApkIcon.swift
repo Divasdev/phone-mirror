@@ -109,7 +109,7 @@ final class ApkIconReader {
         case "bitmap":
             guard let source = xml["src"], case .picture(let image, _)? = await drawing(source, depth: depth + 1) else { return nil }
             // Drawn at its own size when it is told where to go instead of being stretched.
-            let place = xml.number("gravity").map { Int($0) } ?? 0x77
+            let place = xml.choice("gravity") ?? 0x77
             let picture = IconDrawing.picture(image, dp: place & 0x77 == 0x77 ? nil : Double(max(image.width, image.height)) / 4)
             guard let tint = xml["tint"], let color = await color(tint) else { return picture }
             return .tinted(picture, color)
@@ -245,8 +245,8 @@ final class ApkIconReader {
                 shape.strokeAlpha = min(max(child.number("strokeAlpha") ?? 1, 0), 1)
                 shape.strokeWidth = min(max(child.number("strokeWidth") ?? 0, 0), 1e5)
                 shape.evenOdd = child.number("fillType") == 1
-                shape.cap = [.butt, .round, .square][min(max(Int(child.number("strokeLineCap") ?? 0), 0), 2)]
-                shape.join = [.miter, .round, .bevel][min(max(Int(child.number("strokeLineJoin") ?? 0), 0), 2)]
+                shape.cap = [.butt, .round, .square][min(max(child.choice("strokeLineCap") ?? 0, 0), 2)]
+                shape.join = [.miter, .round, .bevel][min(max(child.choice("strokeLineJoin") ?? 0, 0), 2)]
                 shape.miter = min(max(child.number("strokeMiterLimit") ?? 4, 1), 100)
                 parts.append(.shape(shape))
             default: break
