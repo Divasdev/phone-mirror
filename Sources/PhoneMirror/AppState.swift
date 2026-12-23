@@ -324,7 +324,7 @@ final class AppState: ObservableObject {
         return "Phone not found"
     }
 
-    /// e.g. "Mirroring: Low latency (Wi-Fi) · 58 fps (+2 skipped)"
+    /// e.g. "Mirroring: Smooth (Wi-Fi) · 58 fps (+2 skipped)"
     var mirroringLine: String? {
         guard isMirroring, let mirroringLabel else { return nil }
         var text = "Mirroring: \(mirroringLabel)"
@@ -504,24 +504,18 @@ final class AppState: ObservableObject {
     }
 
     /// Turn the chosen preset into concrete settings. "Auto" looks at the connection:
-    /// USB → Best, Wi-Fi → Low latency, weak Wi-Fi → Low latency at half the bitrate.
+    /// USB → Best, fast Wi-Fi → Sharp, other Wi-Fi → Smooth, weak Wi-Fi → smaller, half the data.
     func streamSettings(for target: Device) async -> StreamSettings {
         switch preset {
         case .best:       return .best
         case .smooth:     return .smooth
+        case .sharp:      return .sharp
         case .lowLag:     return .dataSaver
-        case .lowLatency: return .lowLatency()
+        case .lowLatency: return .lowLatency
         case .auto:
-            if target.connection == .usb {
-                var settings = StreamSettings.best
-                settings.label = "Auto → Best (USB)"
-                return settings
-            }
+            if target.connection == .usb { return .auto(usb: true, quality: nil) }
             busyMessage = "Checking Wi-Fi quality…"
-            if await recentQuality(for: target)?.rating == .poor {
-                return .lowLatency(bitRate: "2M", label: "Auto → Low latency, 2 Mbps (weak Wi-Fi)")
-            }
-            return .lowLatency(label: "Auto → Low latency (Wi-Fi)")
+            return .auto(usb: false, quality: await recentQuality(for: target))
         }
     }
 

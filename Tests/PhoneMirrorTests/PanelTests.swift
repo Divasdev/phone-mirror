@@ -103,6 +103,32 @@ func releaseFeed() throws -> NewVersion {
     #expect(await current.check(force: true) == .upToDate)
 }
 
+@Test func autoPicksThePictureForTheConnection() {
+    func size(_ settings: StreamSettings) -> String? { settings.arguments.first { $0.hasPrefix("--max-size=") } }
+    let calm = PingResult(times: [4, 5, 4, 5], sent: 6), bad = PingResult(times: [40, 90, 35, 120], sent: 6)
+    #expect(size(.auto(usb: true, quality: nil)) == "--max-size=1920")
+    #expect(StreamSettings.auto(usb: true, quality: nil).label == "Auto → Best (USB)")
+    // Twice the data only when both ends are known to be off 2.4 GHz and the link is calm.
+    let fast = ConnectionQuality(link: .router, phoneBand: .ghz5, macBand: .ghz5, ping: calm)
+    #expect(size(.auto(usb: false, quality: fast)) == "--max-size=1600")
+    #expect(size(.auto(usb: false, quality: ConnectionQuality(link: .hotspot, macBand: .ghz5, ping: calm))) == "--max-size=1600")
+    #expect(size(.auto(usb: false, quality: ConnectionQuality(link: .router, phoneBand: .ghz5, macBand: .ghz5, canPing: false))) == "--max-size=1600")
+    for quality in [nil, ConnectionQuality(link: .router, phoneBand: .ghz2_4, macBand: .ghz2_4, ping: calm),
+                    ConnectionQuality(link: .router, phoneBand: .ghz5, macBand: .ghz2_4, ping: calm),
+                    ConnectionQuality(link: .router, phoneBand: nil, macBand: .ghz5, ping: calm),
+                    ConnectionQuality(link: .router, phoneBand: .ghz5, macBand: nil, canPing: false)] {
+        let settings = StreamSettings.auto(usb: false, quality: quality)
+        #expect(size(settings) == "--max-size=1280" && settings.arguments.contains("--video-bit-rate=4M"))
+    }
+    let weak = StreamSettings.auto(usb: false, quality: ConnectionQuality(link: .router, phoneBand: .ghz5, macBand: .ghz5, ping: bad))
+    #expect(size(weak) == "--max-size=1024" && weak.arguments.contains("--video-bit-rate=2M"))
+    // Every picture has a size of its own: without one, a phone that can't encode its whole screen
+    // falls back to 488x1088.
+    for settings in [StreamSettings.best, .lowLatency, .smooth, .sharp, .weak, .dataSaver] {
+        #expect(size(settings) != nil && settings.arguments.contains { $0.hasPrefix("--max-fps=") })
+    }
+}
+
 @Test func controlPanelOffersEveryQualityPresetExactlyOnce() {
     let choices = QualityPreset.panelOrder
     #expect(Set(choices) == Set(QualityPreset.allCases))

@@ -334,15 +334,16 @@ struct MenuContent: View {
 }
 
 extension QualityPreset {
-    static let panelOrder: [Self] = [.auto, .lowLag, .lowLatency, .smooth, .best]
+    static let panelOrder: [Self] = [.auto, .lowLag, .lowLatency, .smooth, .sharp, .best]
 
     var detail: String {
         switch self {
         case .auto: return "Match the connection"
         case .lowLag: return "Less data · 30 fps"
-        case .lowLatency: return "Fast response · 60 fps"
-        case .smooth: return "Wi-Fi · 60 fps"
-        case .best: return "USB · 60 fps"
+        case .lowLatency: return "Quickest · less sharp"
+        case .smooth: return "Clear · any Wi-Fi"
+        case .sharp: return "Fast Wi-Fi · 5 GHz"
+        case .best: return "Sharpest · USB cable"
         }
     }
 
@@ -352,6 +353,7 @@ extension QualityPreset {
         case .lowLag: return "Data saver"
         case .lowLatency: return "Low latency"
         case .smooth: return "Smooth"
+        case .sharp: return "Sharp"
         case .best: return "Best"
         }
     }

@@ -325,8 +325,9 @@ private struct Unchecked<Value>: @unchecked Sendable {
     #expect(basics.contains("--force-adb-forward"))
 }
 
-@Test func usbPresetIsCappedAt60Frames() {
-    #expect(StreamSettings.best.scrcpyArguments(hardwareEncoder: nil, safeMode: false) == ["--max-fps=60"])
+@Test func usbPresetNamesItsSizeAndIsCappedAt60Frames() {
+    #expect(StreamSettings.best.scrcpyArguments(hardwareEncoder: nil, safeMode: false)
+            == ["--max-size=1920", "--video-bit-rate=16M", "--max-fps=60"])
 }
 
 @Test func pocketModeDarkensThePhoneKeepsItAwakeAndLocksItAfterwards() {

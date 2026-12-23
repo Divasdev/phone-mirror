@@ -2,15 +2,16 @@ import Foundation
 
 /// Quality presets shown as radio choices in the menu.
 ///
-/// The Wi-Fi numbers come from measurements on a POCO X4 Pro (Snapdragon 695) over a
-/// 2.4 GHz home network (see Tools/latency_bench.py):
+/// The numbers come from measurements on a POCO X4 Pro (Snapdragon 695), mostly over a 2.4 GHz home
+/// network (Tools/latency_bench.py; the tables are in README.md):
+///  - The picture's size decides how sharp it is, much more than the bitrate does: at the same
+///    4 Mbps, 1280 px keeps far more detail than 800 px, for about 8 ms (2026-12-22).
 ///  - Constant bitrate ("CBR") matters most: in variable-bitrate mode the encoder
 ///    overshoots (6 Mbps asked → ~9.7 Mbps sent while scrolling) and causes lag spikes.
-///  - Smaller video = smaller frames = faster delivery: 800 px was ~9 ms faster than 1024 px.
 ///  - The 60 fps cap must stay: without it the phone tries ~100 fps, the encoder falls
 ///    behind and latency jumps by ~130 ms.
 enum QualityPreset: String, CaseIterable, Identifiable {
-    case auto, lowLatency, smooth, lowLag, best
+    case auto, lowLatency, smooth, sharp, lowLag, best
     var id: String { rawValue }
 
     var title: String {
@@ -18,6 +19,7 @@ enum QualityPreset: String, CaseIterable, Identifiable {
         case .auto:       return "Auto"
         case .lowLatency: return "Low latency (Wi-Fi)"
         case .smooth:     return "Smooth (Wi-Fi)"
+        case .sharp:      return "Sharp (fast Wi-Fi)"
         case .lowLag:     return "Data saver"   // stored as "lowLag" for older settings
         case .best:       return "Best (USB)"
         }
@@ -44,26 +46,43 @@ struct StreamSettings {
     /// one frame", the smallest meaningful value.
     static let lowLatencyOptions = "bitrate-mode:int=2,priority:int=0,latency:int=1"
 
-    /// scrcpy's own picture settings, capped at 60 fps. The phone's screen runs faster than
-    /// that, and feeding its encoder ~100 fps made it fall behind by ~130 ms when measured;
-    /// the Mac can't show more than 60 anyway.
-    static let best = StreamSettings(label: "Best (USB)", arguments: ["--max-fps=60"])
+    /// For the cable. The size is always given: many phones can't encode their full screen (this one
+    /// stops at 1920x1088), and scrcpy's own way out of that is a picture of only 488x1088. 1920 px is
+    /// also more than a mirror window is high on a MacBook's screen.
+    /// 60 fps: the phone's screen runs faster than that, and feeding its encoder ~100 fps made it fall
+    /// behind by ~130 ms when measured; the Mac can't show more than 60 anyway.
+    static let best = StreamSettings(label: "Best (USB)",
+                                     arguments: ["--max-size=1920", "--video-bit-rate=16M", "--max-fps=60"])
 
-    static func lowLatency(bitRate: String = "4M", label: String = "Low latency (Wi-Fi)") -> StreamSettings {
+    /// A Wi-Fi picture: H.264 from the hardware encoder at a constant bitrate.
+    private static func wifi(_ label: String, size: Int, bitRate: String) -> StreamSettings {
         StreamSettings(label: label,
-                       arguments: ["--video-codec=h264", "--max-size=800",
+                       arguments: ["--video-codec=h264", "--max-size=\(size)",
                                    "--video-bit-rate=\(bitRate)", "--max-fps=60"],
                        codecOptions: lowLatencyOptions,
                        wantsHardwareEncoder: true)
     }
 
-    static let smooth = StreamSettings(label: "Smooth (Wi-Fi)",
-                                       arguments: ["--max-size=1024", "--video-bit-rate=4M", "--max-fps=60"],
-                                       codecOptions: cbr)
+    static let lowLatency = wifi("Low latency (Wi-Fi)", size: 800, bitRate: "4M")
+    static let smooth = wifi("Smooth (Wi-Fi)", size: 1280, bitRate: "4M")
+    static let sharp = wifi("Sharp (fast Wi-Fi)", size: 1600, bitRate: "8M")
+    /// Only chosen by Auto.
+    static let weak = wifi("weak Wi-Fi", size: 1024, bitRate: "2M")
 
     static let dataSaver = StreamSettings(label: "Data saver",
-                                          arguments: ["--max-size=800", "--video-bit-rate=2M", "--max-fps=30"],
+                                          arguments: ["--max-size=1024", "--video-bit-rate=2M", "--max-fps=30"],
                                           codecOptions: cbr)
+
+    /// What "Auto" picks for this connection. `quality` is nil when it couldn't be measured.
+    static func auto(usb: Bool, quality: ConnectionQuality?) -> StreamSettings {
+        var settings: StreamSettings
+        if usb { settings = .best }
+        else if quality?.rating == .poor { settings = .weak }
+        else if quality?.isFastWiFi == true { settings = .sharp }
+        else { settings = .smooth }
+        settings.label = "Auto → " + settings.label
+        return settings
+    }
 
     /// The final scrcpy arguments for this preset.
     /// - Parameters:

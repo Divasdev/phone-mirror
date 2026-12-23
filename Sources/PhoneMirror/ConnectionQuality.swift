@@ -33,6 +33,16 @@ struct ConnectionQuality {
         }
     }
 
+    /// Room for twice the data: a good link, and both ends are known not to be on 2.4 GHz.
+    var isFastWiFi: Bool {
+        guard rating == .good, let macBand, macBand != .ghz2_4 else { return false }
+        switch link {
+        case .usb:     return false
+        case .hotspot: return true
+        case .router:  return phoneBand.map { $0 != .ghz2_4 } ?? false
+        }
+    }
+
     /// Show the "Switch to 5 GHz or use Hotspot mode" tip?
     var needsTip: Bool {
         guard link != .usb else { return false }
