@@ -180,6 +180,8 @@ final class PhoneAlerts {
 
     /// Told when something stands in the way, and when it is gone again.
     var onProblem: (Problem?) -> Void = { _ in }
+    /// While this says true (somebody presents), the phone isn't asked. What is new then comes afterwards.
+    var isHeld: () -> Bool = { false }
     private var problem: Problem? { didSet { if problem != oldValue { onProblem(problem) } } }
 
     private let poster: AlertPoster
@@ -228,9 +230,10 @@ final class PhoneAlerts {
     }
 
     func look() async {
+        guard !isHeld() else { return }
         guard let (adb, serial) = await source() else { return }
         let answer = await adb.notifications(serial: serial)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isHeld() else { return }
         switch answer {
         case .nothing:
             break
@@ -342,6 +345,7 @@ extension AppState {
             return (self.alertsShowText, self.mutedAlertApps, (self.phoneApps?.apps ?? []) + self.favorites)
         })
         alerts.onProblem = { [weak self] in self?.alertsProblem = $0 }
+        alerts.isHeld = { [weak self] in self?.capture.presentation.isPresenting ?? false }
         return alerts
     }
 
