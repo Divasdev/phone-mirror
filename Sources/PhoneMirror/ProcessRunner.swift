@@ -50,8 +50,9 @@ enum ProcessRunner {
         for key in ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG"] {
             if let value = current[key] { env[key] = value }
         }
-        // Fixed, trusted PATH (not the user's PATH).
-        env["PATH"] = "/opt/homebrew/bin:/usr/bin:/bin"
+        // Fixed, trusted PATH (not the user's PATH). Homebrew's folder, which any program of this user can
+        // write to, only while its scrcpy is the one in use.
+        env["PATH"] = (ToolLocator.usesBuiltInScrcpy ? "" : "/opt/homebrew/bin:") + "/usr/bin:/bin"
         // Tell scrcpy exactly which adb to use.
         if let adbPath { env["ADB"] = adbPath }
         // The scrcpy inside the app needs to know where its own files are.

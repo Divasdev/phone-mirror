@@ -296,7 +296,7 @@ struct UpdateView: View {
                     Text("This update fixes a security problem. Please install it soon.")
                         .fontWeight(.semibold)
                 } icon: {
-                    Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.shield.fill").foregroundStyle(Color.caution)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -328,7 +328,7 @@ struct UpdateView: View {
             }.frame(maxWidth: .infinity, alignment: .leading).padding(16).mirrorGroup()
             if let problem = model.problem {
                 Label("Phone Mirror couldn’t update itself: \(problem).", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color.caution).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(model.canUpdateItself ? "Phone Mirror downloads the update, checks its signature and starts again. Your settings stay."
                                            : "Your settings carry over when you update.")

@@ -492,7 +492,7 @@ struct PairingView: View {
 
     @ViewBuilder private var problemLine: some View {
         if let problem = pairing.codeProblem {
-            Text(problem).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            Text(problem).foregroundStyle(Color.caution).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -501,7 +501,7 @@ struct PairingView: View {
             if busy {
                 ProgressView().controlSize(.small)
             } else if let icon {
-                Image(systemName: icon).foregroundStyle(.orange)
+                Image(systemName: icon).foregroundStyle(Color.caution)
             }
             Text(text).fixedSize(horizontal: false, vertical: true)
         }

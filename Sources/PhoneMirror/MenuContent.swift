@@ -209,9 +209,7 @@ struct MenuContent: View {
         VStack(alignment: .leading, spacing: 9) {
             Label("Your phone asks for permission", systemImage: "hand.raised.fill")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.caution)
-            GuideStep(1, "Unlock your phone.")
-            GuideStep(2, "Tick “Always allow from this computer”.")
-            GuideStep(3, "Tap Allow. This panel notices by itself.")
+            PermissionSteps()
             Text("No question on the phone? Unplug the cable and plug it in again.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

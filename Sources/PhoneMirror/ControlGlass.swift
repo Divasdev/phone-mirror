@@ -217,3 +217,12 @@ struct GuideStep: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// What to do when the phone asks about USB debugging.
+struct PermissionSteps: View {
+    var body: some View {
+        GuideStep(1, "Unlock your phone.")
+        GuideStep(2, "Tick “Always allow” if this is your own Mac.")
+        GuideStep(3, "Tap Allow. Phone Mirror notices by itself.")
+    }
+}
