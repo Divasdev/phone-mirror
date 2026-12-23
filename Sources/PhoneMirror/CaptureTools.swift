@@ -22,6 +22,8 @@ final class CaptureTools: ToolArea {
     let store: CaptureStore
     let card = CaptureCard()
     let list = CapturesWindowController()
+    let copyText: CopyTextModel
+    private let copyTextWindow: CopyTextWindowController
 
     // MARK: Settings
 
@@ -35,6 +37,8 @@ final class CaptureTools: ToolArea {
     init(defaults: UserDefaults) {
         self.defaults = defaults
         store = CaptureStore(defaults: defaults)
+        copyText = CopyTextModel(defaults: defaults)
+        copyTextWindow = CopyTextWindowController(model: copyText)
         showsCard = defaults.object(forKey: "showCaptureCard") as? Bool ?? true
         screenshotDelay = Self.delay(defaults, "screenshotCountdown")
         recordingDelay = Self.delay(defaults, "recordingCountdown")
@@ -42,6 +46,14 @@ final class CaptureTools: ToolArea {
         recording.onDone = { [weak self] in self?.recordingDone($0) }
         card.onCopy = { [weak self] in self?.copy($0) }
         card.onSave = { [weak self] in self?.save($0) }
+        card.onCopyText = { [weak self] item in
+            switch item {
+            case .file(let url, _):  self?.copyTextWindow.show(.file(url))
+            case .picture(let png):  self?.copyTextWindow.show(.picture(png))
+            }
+        }
+        copyText.copy = { [weak self] in self?.copy($0) }
+        copyText.savePicture = { [weak self] in self?.save($0) }
         // Only changes that come now and then are passed on: they draw the whole panel again. The clocks and the
         // list have views of their own.
         changes = [recording.objectWillChange.sink { [weak self] in self?.objectWillChange.send() },
@@ -61,6 +73,9 @@ final class CaptureTools: ToolArea {
         let hasPhone = state.currentPhone?.isReady == true && state.toolsFound
         let missing = "Connect a phone first."
         return [
+            Tool(id: .copyText, title: "Copy Text", symbol: "text.viewfinder", tint: .indigo,
+                 help: hasPhone ? "Reads the text on the phone’s screen, so you can copy it. It stays on this Mac." : missing,
+                 isEnabled: hasPhone) { [weak self] in self?.readText(state) },
             Tool(id: .screenshotToClipboard, title: "Copy Screenshot", symbol: "camera.on.rectangle", tint: .green,
                  help: hasPhone ? "Puts a picture of the phone’s screen on the clipboard, without saving a file." : missing,
                  isEnabled: hasPhone && (!state.isBusy || countdown.isRunning)) { state.takeScreenshot(toClipboard: true) },
@@ -80,10 +95,17 @@ final class CaptureTools: ToolArea {
         cameraClock.reset()
         card.close()
         list.close()
+        copyTextWindow.close()
     }
 
     func showList() {
         list.show(store: store, pasteboard: world.pasteboard)
+    }
+
+    /// "Copy Text": of the phone in use now. A new picture later on is of that same phone.
+    func readText(_ state: AppState) {
+        guard let adb = state.adb, let phone = state.currentPhone else { return state.show(.phoneNotFound()) }
+        copyTextWindow.show(.phone(adb, phone.serial))
     }
 
     // MARK: Files
@@ -143,7 +165,13 @@ final class CaptureTools: ToolArea {
         }
     }
 
-    // MARK: The card's buttons
+    // MARK: The clipboard
+
+    private func copy(_ text: String) {
+        let pasteboard = world.pasteboard()
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
 
     private func copy(_ item: CaptureCard.Item) {
         switch item {
