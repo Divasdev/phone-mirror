@@ -276,7 +276,7 @@ final class AppState: ObservableObject {
     init(defaults: UserDefaults = .standard, shareOptions: @escaping () -> QuickShareReceiver.Options? = {
         guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
         return .init(name: QuickShareReceiver.macName(), saveFolder: folder)
-    }) {
+    }, tools: (adb: ADB, scrcpy: URL)? = nil) { // the tests bring a pretend phone
         self.shareOptions = shareOptions
         self.defaults = defaults
         usage = UsageCount(defaults: defaults)
@@ -286,8 +286,8 @@ final class AppState: ObservableObject {
         mac = MacTools(defaults: defaults)
         share = ShareTools(defaults: defaults)
         capture = CaptureTools(defaults: defaults)
-        adb = ToolLocator.findADB().map { ADB(executable: $0) }
-        scrcpyURL = ToolLocator.findScrcpy()
+        adb = tools?.adb ?? ToolLocator.findADB().map { ADB(executable: $0) }
+        scrcpyURL = tools?.scrcpy ?? ToolLocator.findScrcpy()
         isFirstLaunch = defaults.object(forKey: "settingsVersion") == nil
 
         // Version 2 of the settings introduced "Auto"; switch to it once.

@@ -13,6 +13,7 @@ extension AppState {
         } else if favorites.count < Self.maxFavorites {
             favorites.append(app)
         }
+        mac.icons.tidy(self)
     }
 
     static func loadFavorites(_ defaults: UserDefaults) -> [PhoneApp] {
@@ -26,37 +27,6 @@ extension AppState {
 
     func saveFavorites() {
         defaults.set(favorites.map { ["name": $0.name, "package": $0.package] }, forKey: "favoriteApps")
-    }
-}
-
-/// A coloured tile with the app's first letter. (The real icons are inside the apps on the phone;
-/// fetching them would mean copying every app to the Mac.)
-struct AppTile: View {
-    let app: PhoneApp
-    var size: CGFloat = 26
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(Self.palette[Self.colour(app.package)].gradient)
-            .overlay {
-                Text(app.name.first.map { String($0).uppercased() } ?? "?")
-                    .font(.system(size: size * 0.5, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-            }
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-
-    private static let palette: [Color] = [
-        Color(red: 0.20, green: 0.48, blue: 0.86), Color(red: 0.16, green: 0.62, blue: 0.48),
-        Color(red: 0.86, green: 0.42, blue: 0.24), Color(red: 0.53, green: 0.38, blue: 0.80),
-        Color(red: 0.80, green: 0.30, blue: 0.46), Color(red: 0.15, green: 0.58, blue: 0.68),
-        Color(red: 0.78, green: 0.56, blue: 0.14), Color(red: 0.38, green: 0.45, blue: 0.56),
-    ]
-
-    /// The same colour for the same app, every time (Swift's own hash changes with every launch).
-    static func colour(_ package: String) -> Int {
-        let hash = package.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-        return Int((hash ^ (hash >> 13)) % 8)
     }
 }
 
