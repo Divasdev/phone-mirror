@@ -12,6 +12,7 @@ final class CaptureTools: ToolArea {
         didSet {
             card.showsPanel = world.showsWindows
             countdown.showsPanel = world.showsWindows
+            presentation.showsWindows = world.showsWindows
         }
     }
 
@@ -24,6 +25,7 @@ final class CaptureTools: ToolArea {
     let list = CapturesWindowController()
     let copyText: CopyTextModel
     private let copyTextWindow: CopyTextWindowController
+    let presentation: Presentation
 
     // MARK: Settings
 
@@ -39,6 +41,7 @@ final class CaptureTools: ToolArea {
         store = CaptureStore(defaults: defaults)
         copyText = CopyTextModel(defaults: defaults)
         copyTextWindow = CopyTextWindowController(model: copyText)
+        presentation = Presentation(defaults: defaults)
         showsCard = defaults.object(forKey: "showCaptureCard") as? Bool ?? true
         screenshotDelay = Self.delay(defaults, "screenshotCountdown")
         recordingDelay = Self.delay(defaults, "recordingCountdown")
@@ -56,6 +59,7 @@ final class CaptureTools: ToolArea {
         copyText.savePicture = { [weak self] in self?.save($0) }
         // Only changes that come now and then are passed on: they draw the whole panel again. The clocks and the
         // list have views of their own.
+        presentation.onPresenting = { [weak self] in self?.objectWillChange.send() }
         changes = [recording.objectWillChange.sink { [weak self] in self?.objectWillChange.send() },
                    countdown.$left.map { $0 != nil }.removeDuplicates().dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }]
     }
@@ -65,7 +69,10 @@ final class CaptureTools: ToolArea {
         return Countdown.choices.contains(saved) ? saved : 0
     }
 
-    func connect(_ state: AppState) { self.state = state }
+    func connect(_ state: AppState) {
+        self.state = state
+        presentation.mirror = { [weak state] in state?.scrcpy.processID }
+    }
 
     // MARK: Tools
 
@@ -76,6 +83,9 @@ final class CaptureTools: ToolArea {
             Tool(id: .copyText, title: "Copy Text", symbol: "text.viewfinder", tint: .indigo,
                  help: hasPhone ? "Reads the text on the phone’s screen, so you can copy it. It stays on this Mac." : missing,
                  isEnabled: hasPhone) { [weak self] in self?.readText(state) },
+            Tool(id: .presentation, title: presentation.isPresenting ? "End Presentation" : "Present", symbol: "play.rectangle", tint: .purple,
+                 help: hasPhone || presentation.isPresenting ? "The phone in a clean window or on a whole display, with drawing tools." : missing,
+                 isOn: presentation.isPresenting, isEnabled: hasPhone || presentation.isPresenting) { [weak self] in self?.present(state) },
             Tool(id: .screenshotToClipboard, title: "Copy Screenshot", symbol: "camera.on.rectangle", tint: .green,
                  help: hasPhone ? "Puts a picture of the phone’s screen on the clipboard, without saving a file." : missing,
                  isEnabled: hasPhone && (!state.isBusy || countdown.isRunning)) { state.takeScreenshot(toClipboard: true) },
@@ -84,12 +94,18 @@ final class CaptureTools: ToolArea {
         ]
     }
 
-    var isBusy: Bool { recording.isJoining || countdown.isRunning }
+    var isBusy: Bool { recording.isJoining || countdown.isRunning || presentation.isPresenting }
+    var hidesToolbar: Bool { presentation.isPresenting }
+
+    /// A mirror that starts again during a presentation (after a pause of the recording, say) is hidden again.
+    func mirrorChanged(_ state: AppState) { if state.isMirroring { presentation.hideMirror() } }
 
     private var isQuitting = false
 
     func quit(_ state: AppState) {
         isQuitting = true
+        presentation.forgetHeld()
+        presentation.end()
         countdown.cancel()
         recording.finishForQuit()
         cameraClock.reset()
@@ -99,13 +115,26 @@ final class CaptureTools: ToolArea {
     }
 
     func showList() {
+        presentation.leaveFullScreen()
         list.show(store: store, pasteboard: world.pasteboard)
     }
 
     /// "Copy Text": of the phone in use now. A new picture later on is of that same phone.
     func readText(_ state: AppState) {
         guard let adb = state.adb, let phone = state.currentPhone else { return state.show(.phoneNotFound()) }
+        presentation.leaveFullScreen()
         copyTextWindow.show(.phone(adb, phone.serial))
+    }
+
+    /// Starts a presentation of the phone in use now, or ends the running one.
+    func present(_ state: AppState) {
+        if presentation.isPresenting { return presentation.end() }
+        guard let adb = state.adb, let phone = state.currentPhone, phone.isReady else { return state.show(.phoneNotFound()) }
+        let serial = phone.serial
+        presentation.start(.init(name: phone.model?.replacingOccurrences(of: "_", with: " ") ?? "your phone",
+                                 video: Presentation.video(usb: phone.connection == .usb, quality: state.quality),
+                                 makeLink: { PhoneLink(adb: adb, serial: serial, options: $0) },
+                                 waitForPhone: { await Reconnect.waitForPhone(serial, adb: adb, waits: [1, 2, 3, 5, 8]) { _ in } != nil }))
     }
 
     // MARK: Files

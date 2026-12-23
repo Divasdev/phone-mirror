@@ -689,7 +689,7 @@ final class AppState: ObservableObject {
         // It worked for a while and ended normally: a good moment for a first-time thank-you, and on
         // later days for asking for support (once a day; SupportCard.swift).
         if stoppedByUser || exitCode == 0, let launched, Date().timeIntervalSince(launched.startedAt) >= 30 {
-            ThankYouNote.showIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch)
+            if !capture.presentation.isPresenting { ThankYouNote.showIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch) }
             somethingWorked()
         }
         // A newer version found while mirroring waited until now, so it never interrupted.
@@ -877,7 +877,7 @@ final class AppState: ObservableObject {
     /// connecting, not over another of the app's windows, and not while "Later" is running.
     func presentUpdateIfDue() {
         guard let version = availableUpdate else { return }
-        let busy = isMirroring || isBusy || ThankYouWindowController.shared.isVisible
+        let busy = isMirroring || isBusy || areas.contains { $0.isBusy } || ThankYouWindowController.shared.isVisible
             || UpdateWindowController.shared.isVisible || SupportCard.shared.isVisible
         guard updates.mayPresent(version, busy: busy) else { return }
         UpdateWindowController.shared.show(version, installed: Self.appVersion)
@@ -974,6 +974,7 @@ final class AppState: ObservableObject {
     func show(_ error: FriendlyError) {
         lastError = error
         busyMessage = nil
+        if capture.presentation.holds(error) { return } // not in front of an audience; it is shown afterwards
         error.present()
     }
 

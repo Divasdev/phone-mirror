@@ -41,6 +41,9 @@ final class PhoneLink: @unchecked Sendable {
         var watchClipboard = false
         /// Wake a sleeping phone. Off: a link in the background must not light the screen.
         var wake = false
+        /// Keeps the phone from dozing off while the link is open (as if someone touched it now and then; no
+        /// setting of the phone is changed). Needs `control`.
+        var keepActive = false
     }
 
     enum Problem: Error, Equatable {
@@ -197,6 +200,7 @@ final class PhoneLink: @unchecked Sendable {
         if !options.control { result.append("control=false") }
         if !options.watchClipboard { result.append("clipboard_autosync=false") }
         if !options.wake { result.append("power_on=false") }
+        if options.keepActive, options.control { result.append("keep_active=true") }
         return result
     }
 

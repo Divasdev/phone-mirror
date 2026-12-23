@@ -6,6 +6,28 @@ struct CaptureToolsSettings: View {
 
     var body: some View {
         CaptureFilesSettings(capture: capture, store: capture.store)
+        PresentationSettings(presentation: capture.presentation)
+    }
+}
+
+/// How the phone is presented. The same choices are in the presentation itself, under Options.
+private struct PresentationSettings: View {
+    @ObservedObject var presentation: Presentation
+
+    var body: some View {
+        SettingsGroup("Presentation", note: "“Present” is under More in the panel. Nothing on the phone is changed for a presentation.") {
+            SettingRow("Background", icon: "paintpalette.fill", tint: .purple, first: true) {
+                ColorPicker("Background", selection: Binding(get: { Color(nsColor: presentation.background) },
+                                                             set: { presentation.background = NSColor($0) }), supportsOpacity: false).labelsHidden()
+            }
+            SettingSwitch("Frame around the phone", icon: "iphone.gen3", tint: .gray, isOn: $presentation.showsFrame)
+            SettingSwitch("Show where I touch", "A ring under the mouse pointer while it presses on the phone.",
+                          icon: "hand.tap.fill", tint: .blue, isOn: $presentation.showsTouches)
+            SettingSwitch("Highlight the pointer", "A soft yellow light, so people can follow it.",
+                          icon: "cursorarrow.rays", tint: .orange, isOn: $presentation.highlightsPointer)
+            SettingSwitch("Hide the mirror window while presenting", "It carries on, also with a recording, and comes back afterwards.",
+                          icon: "macwindow", tint: .teal, isOn: $presentation.hidesMirror)
+        }
     }
 }
 
