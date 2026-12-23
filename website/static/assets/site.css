@@ -114,7 +114,7 @@ header.top { --p: 0; position: sticky; top: 14px; z-index: 20; padding: 0 14px; 
 }
 .brand img { width: calc(36px - 10px * var(--p)); height: calc(36px - 10px * var(--p)); }
 .top nav { display: flex; gap: calc(28px - 8px * var(--p)); margin-left: auto; font-size: calc(1rem - .08rem * var(--p)); }
-.top nav a { color: var(--ink); opacity: .78; text-decoration: none; }
+.top nav a { color: var(--ink); opacity: .78; text-decoration: none; white-space: nowrap; }
 .top nav a:hover,
 .page-home nav a[data-nav="home"], .page-setup nav a[data-nav="setup"],
 .page-security nav a[data-nav="security"] { opacity: 1; font-weight: 600; }
@@ -126,6 +126,8 @@ header.top { --p: 0; position: sticky; top: 14px; z-index: 20; padding: 0 14px; 
   .top .btn.small { padding: calc(10px - 2px * var(--p)) calc(17px - 2px * var(--p)); font-size: .92rem; }
   .brand img { width: calc(32px - 6px * var(--p)); height: calc(32px - 6px * var(--p)); }
   .top nav a[data-nav="home"], .brand span { display: none; }
+  .top nav a.support span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .top nav a.support { font-size: 1.15rem; padding: 6px 2px; }
 }
 
 /* ---------- Buttons ---------- */
@@ -242,10 +244,24 @@ a.chip:hover { transform: translateY(-1px); }
 .letter p + p { margin-top: 14px; }
 .letter .sign { margin-top: 18px; font: italic 2.1rem/1 var(--display); color: var(--ink); }
 /* Product Hunt: the badge under the hero's download button, the card under the note */
-.ph-badge { display: inline-block; margin-top: 22px; line-height: 0; }
+.hero-extras { display: flex; flex-wrap: wrap; gap: 14px 18px; justify-content: center; align-items: flex-start; margin-top: 22px; }
+.ph-badge { display: inline-block; line-height: 0; }
 .ph-badge img { max-width: 100%; height: auto; }
 .ph-embed { max-width: 500px; margin: 26px auto 0; }
 @media (max-width: 560px) { .letter { padding: 26px 22px; } }
+
+/* Supporting Phone Mirror: a link in the top bar and the footer, Razorpay's own button in the hero */
+a.support { display: inline-flex; align-items: center; gap: 6px; }
+a.support svg { width: .95em; height: .95em; flex: none; color: #d3245f; transition: transform .18s ease; }
+a.support:hover svg { transform: scale(1.18); }
+.razorpay-embed-btn { position: relative; width: 270px; height: 68px; overflow: hidden; }
+.razorpay-embed-btn iframe { position: absolute; left: 0; top: -10px; /* level with the badge next to it */ opacity: 0; border: 0; color-scheme: light; transition: opacity .25s ease; }
+.razorpay-embed-btn.ready iframe { opacity: 1; }
+.razorpay-embed-btn.ready a.support { visibility: hidden; }
+.razorpay-embed-btn a.support {
+  height: 54px; width: 250px; justify-content: center; border-radius: 10px; color: var(--ink); font-weight: 600; text-decoration: none;
+  background: rgba(255, 255, 255, .75); border: 1px solid var(--edge);
+}
 
 /* Features: a grid of glass tiles, different sizes */
 .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; margin-top: 44px; }

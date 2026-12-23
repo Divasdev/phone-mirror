@@ -214,6 +214,8 @@ final class AppState: ObservableObject {
     /// The tests put something else here, so that no card pops up on the screen while they run.
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
     let shortcuts: Shortcuts
+    /// Which tools stand in the panel and in the toolbar (PanelTools.swift).
+    let placement: ToolPlacement
     /// The app's areas beside mirroring (Tools.swift).
     let mac: MacTools
     let share: ShareTools
@@ -271,7 +273,7 @@ final class AppState: ObservableObject {
     private var pocketWakeUps: [Date] = []
 
     /// True the very first time the app runs on this Mac (nothing saved yet).
-    private let isFirstLaunch: Bool
+    let isFirstLaunch: Bool
 
     init(defaults: UserDefaults = .standard, shareOptions: @escaping () -> QuickShareReceiver.Options? = {
         guard let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else { return nil }
@@ -283,6 +285,7 @@ final class AppState: ObservableObject {
         updates = UpdateCheck(defaults: defaults)
         support = SupportAsk(defaults: defaults)
         shortcuts = Shortcuts(defaults: defaults)
+        placement = ToolPlacement(defaults: defaults)
         mac = MacTools(defaults: defaults)
         share = ShareTools(defaults: defaults)
         capture = CaptureTools(defaults: defaults)
@@ -679,7 +682,7 @@ final class AppState: ObservableObject {
         // mirror doesn't record unless "Record the Phone's Screen" is clicked again.
         recordingWanted = false
         // It worked for a while and ended normally: a good moment for a first-time thank-you, and on
-        // later days for asking for support (once a day; SupportCard.swift).
+        // later days for asking for support (once a week at most; SupportCard.swift).
         if stoppedByUser || exitCode == 0, let launched, Date().timeIntervalSince(launched.startedAt) >= 30 {
             ThankYouNote.showIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch)
             somethingWorked()

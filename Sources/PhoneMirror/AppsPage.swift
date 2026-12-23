@@ -92,7 +92,7 @@ struct AppsPage: View {
             HStack {
                 Button(action: back) {
                     Label("Phone apps", systemImage: "chevron.left").font(.headline).contentShape(Rectangle())
-                }.accessibilityLabel("Back from Phone apps")
+                }.keyboardShortcut(.cancelAction).accessibilityLabel("Back from Phone apps")
                 Spacer()
                 if state.isLoadingApps {
                     ProgressView().controlSize(.small)

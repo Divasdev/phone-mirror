@@ -8,12 +8,16 @@ final class PreferencesWindow {
                                  styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Phone Mirror Settings"
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: PreferencesView().environmentObject(AppState.shared))
+        window.contentViewController = NSHostingController(rootView: PreferencesView(selection: selection).environmentObject(AppState.shared))
         window.setContentSize(NSSize(width: 520, height: 600))
         window.center()
         return window
     }()
-    func show() {
+    private let selection = PreferencesView.Selection(.mirroring)
+
+    /// Opens at a page, or where it was left.
+    func show(_ page: PreferencesView.Page? = nil) {
+        if let page { selection.page = page }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
@@ -29,9 +33,8 @@ struct PreferencesView: View {
     @EnvironmentObject private var state: AppState
     @StateObject private var selection: Selection
 
-    init(page: Page = .mirroring) {
-        _selection = StateObject(wrappedValue: Selection(page))
-    }
+    init(page: Page = .mirroring) { self.init(selection: Selection(page)) }
+    init(selection: Selection) { _selection = StateObject(wrappedValue: selection) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +47,7 @@ struct PreferencesView: View {
                     switch selection.page {
                     case .mirroring: mirroring
                     case .tools:
+                        ToolPlacementSettings(placement: state.placement)
                         // Each area draws its own groups (MacTools.swift, ShareTools.swift, CaptureTools.swift).
                         MacToolsSettings(mac: state.mac)
                         ShareToolsSettings(share: state.share)

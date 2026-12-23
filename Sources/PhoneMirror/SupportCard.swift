@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// "Support Phone Mirror" (the owner's decision of 2026-12-23): a button right below Mirror Phone,
-/// and a small card that comes up once a day, in front of the other apps, when something has just
-/// worked: a mirror that ran for a while, an app window, a transfer. Nothing in the app is locked.
+/// and a small card that comes up at most once a week, in front of the other apps, when something has just
+/// worked: a mirror that ran for a while, an app window, a transfer. Nothing in the app is locked, and the
+/// card can be switched off for good on the card itself.
 ///
 /// The app never touches a payment. It opens one fixed page at Razorpay in the browser, with the
 /// chosen amount filled in. So it can't know whether somebody paid either: the next time the card is
-/// due it asks that first, and a click on "Yes" or "I've already supported" ends the cards for good.
+/// due it asks that first, and "Yes, It Did", "Already Supported" and "Don't Show Again" end the cards for good.
 @MainActor
 final class SupportAsk: ObservableObject {
     /// What the card shows.
@@ -25,6 +26,10 @@ final class SupportAsk: ObservableObject {
     static let askedKey = "supportAskedDay"    // the last day the card came up ("2026-12-23")
     static let openedKey = "supportPageOpened" // the page was opened; how it went isn't known yet
     static let supporterKey = "supporter"      // the person said that they have supported
+    static let neverKey = "supportNever"       // "Don't Show Again"
+
+    /// Days between two cards. Also between the thank-you note and the first one.
+    nonisolated static let pause = 7
 
     @Published private(set) var isSupporter: Bool
     @Published private(set) var step: Step
@@ -48,12 +53,18 @@ final class SupportAsk: ObservableObject {
     /// Nobody is asked before the app has worked for them. The thank-you note marks that moment.
     var isOffered: Bool { defaults.bool(forKey: ThankYouNote.shownKey) }
 
-    /// May the card come up by itself? Once a day at most, and never for somebody who has supported.
+    /// May the card come up by itself? Once in seven days at most, and never again for somebody who has
+    /// supported or said "Don't Show Again".
     var isDue: Bool {
-        isOffered && !isSupporter && defaults.string(forKey: Self.askedKey) != UsageCount.day(now())
+        guard isOffered, !isSupporter, !defaults.bool(forKey: Self.neverKey) else { return false }
+        guard let asked = defaults.string(forKey: Self.askedKey) else { return true }
+        return asked <= UsageCount.day(now().addingTimeInterval(-Double(Self.pause) * 24 * 3600)) // "2026-12-16" <= "2026-12-23"
     }
 
-    /// The card is about to be shown: that was it for today.
+    /// "Don't Show Again". The button in the panel stays: it asks nothing.
+    func neverAgain() { defaults.set(true, forKey: Self.neverKey) }
+
+    /// The card is about to be shown: that was it for a week.
     func begin() {
         defaults.set(UsageCount.day(now()), forKey: Self.askedKey)
         amount = Self.suggested
@@ -71,7 +82,7 @@ final class SupportAsk: ObservableObject {
         if !isSupporter { defaults.set(true, forKey: Self.openedKey) }
     }
 
-    /// "Yes, It Did" or "I've already supported".
+    /// "Yes, It Did" or "Already Supported".
     func hasSupported() {
         isSupporter = true
         defaults.set(true, forKey: Self.supporterKey)
@@ -99,7 +110,8 @@ extension AppState {
         }
     }
 
-    /// No mirror, no transfer, no problem to solve, and none of the app's other windows that want an answer.
+    /// No mirror, recording, presentation or transfer, no problem to solve, and none of the app's other
+    /// windows that want an answer, such as the first setup.
     var isCalm: Bool {
         isFreeToUpdate && reconnecting == nil && lastError == nil
             && !ThankYouWindowController.shared.isVisible && !UpdateWindowController.shared.isVisible
@@ -235,8 +247,12 @@ struct SupportCardView: View {
     }
 
     @ViewBuilder private var ask: some View {
-        words("Support Phone Mirror",
-              "Hi, I’m Divas. I make this app on my own. If it just helped you, a little support helps me keep making it better.")
+        words("Enjoying Phone Mirror? ❤️",
+              "I built Phone Mirror to make using Android on Mac easier for everyone. If it’s made your day a little easier, a small contribution would help me keep improving it.")
+        VStack(spacing: 4) {
+            Text("Thank you for being part of this journey.").font(.system(size: 13)).foregroundStyle(.primary.opacity(0.78))
+            Text("— Divas Sharma").font(.system(size: 15, weight: .medium, design: .serif)).italic()
+        }
         HStack(spacing: 8) {
             ForEach(SupportAsk.amounts, id: \.self) { amount in chip(amount) }
         }
@@ -245,17 +261,25 @@ struct SupportCardView: View {
                 support.openPage(amount: support.amount)
                 close()
             } label: {
-                Label("Support with ₹\(String(support.amount))", systemImage: "heart.fill")
+                Label("Support Now · ₹\(String(support.amount))", systemImage: "heart.fill")
             }
             .buttonStyle(SupportStyle(filled: true))
             .help("Opens the payment page (Razorpay) in your browser")
-            Button("Not Today", action: close).buttonStyle(SupportStyle(filled: false))
+            Button("Remind Me Later", action: close).buttonStyle(SupportStyle(filled: false))
+                .help("Asks again in a week at the earliest")
         }
-        Button { support.hasSupported() } label: {
-            Text("I’ve already supported").font(.callout).underline().contentShape(Rectangle())
+        HStack(spacing: 22) {
+            quiet("Already Supported", help: "Ends this reminder") { support.hasSupported() }
+            quiet("Don’t Show Again", help: "Ends this reminder. The Support button in the panel stays.") {
+                support.neverAgain()
+                close()
+            }
         }
-        .buttonStyle(ControlPress()).foregroundStyle(.secondary)
-        .help("Ends this daily reminder")
+    }
+
+    private func quiet(_ title: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.callout).underline().padding(.vertical, 3).contentShape(Rectangle()) }
+            .buttonStyle(ControlPress()).foregroundStyle(.secondary).help(help)
     }
 
     @ViewBuilder private var check: some View {
@@ -305,32 +329,64 @@ private struct SupportStyle: ButtonStyle {
     }
 }
 
-/// The button right below Mirror Phone. Smaller and calmer than that one, so nobody hits it by mistake.
+/// The button right below Mirror Phone: easy to see, but it never looks like the main button, so nobody
+/// hits it by mistake. The heart beats once when the panel opens and when the pointer comes near.
 struct SupportButton: View {
     @ObservedObject var support: SupportAsk
     /// Called after the page was opened (the panel floats above the browser, so it has to go away).
     let opened: () -> Void
+
+    private final class Hover: ObservableObject {
+        @Published var inside = false
+        @Published var beat = 0
+    }
+    @StateObject private var hover = Hover()
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         if support.isOffered {
             Button {
                 support.openPage()
                 opened()
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "heart.fill").font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.pink).accessibilityHidden(true)
-                    Text(support.isSupporter ? "Thank You for Your Support" : "Support Phone Mirror")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .frame(maxWidth: .infinity).frame(height: 32)
-                .background(.pink.opacity(0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .contentShape(Rectangle())
-            }
+            } label: { label }
             .buttonStyle(PanelPress())
+            .onHover { inside in
+                hover.inside = inside
+                if inside { hover.beat += 1 }
+            }
+            .onAppear { hover.beat += 1 }
             .help(support.isSupporter ? "Opens the payment page again, if you’d like to support once more"
                                       : "Opens the payment page (Razorpay) in your browser")
+            .accessibilityLabel(support.isSupporter ? "Thank you for your support" : "Support Phone Mirror")
+            .accessibilityHint("Opens the payment page in your browser")
             .padding(.top, 8)
         }
+    }
+
+    private var label: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let words = scheme == .dark ? Color(red: 1, green: 0.66, blue: 0.78) : Color(red: 0.70, green: 0.07, blue: 0.32)
+        return HStack(spacing: 10) {
+            Image(systemName: "heart.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                .symbolEffect(.bounce, value: hover.beat).symbolEffectsRemoved(still)
+                .frame(width: 26, height: 26).background(Color.support.gradient, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(support.isSupporter ? "Thank You for Your Support" : "Support Phone Mirror")
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(words)
+                if !support.isSupporter {
+                    Text("Made by one person. A little helps a lot.").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+            }.lineLimit(1)
+            Spacer(minLength: 0)
+            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).foregroundStyle(words.opacity(0.7))
+        }
+        .padding(.horizontal, 11).frame(height: support.isSupporter ? 38 : 44)
+        .background(Color.support.opacity(hover.inside ? 0.2 : 0.13), in: shape)
+        .overlay(shape.strokeBorder(Color.support.opacity(contrast == .increased ? 0.9 : 0.32), lineWidth: 1))
+        .contentShape(shape)
+        .animation(still ? nil : .easeOut(duration: 0.15), value: hover.inside)
+        .accessibilityElement(children: .ignore)
     }
 }

@@ -250,9 +250,10 @@ struct SetupView: View {
                 }.padding(.top, 4)
             } else if guide.phone == .waitingForAllow {
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("Allow this Mac on your phone", systemImage: "lock.open").font(.headline)
-                    Text("Unlock your phone and tap Allow on the USB debugging prompt. Only choose “Always allow” on a Mac you trust.")
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(18).mirrorGroup()
+                    Label("Your phone asks for permission", systemImage: "hand.raised.fill").font(.headline).foregroundStyle(Color.caution)
+                    PermissionSteps()
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(16).mirrorGroup()
+                Text("No question on the phone? Unplug the cable and plug it in again.").font(.callout).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     GuideStep(1, "Open Settings → About phone and tap Build number seven times to reveal Developer options.")
@@ -265,8 +266,8 @@ struct SetupView: View {
                     ProgressView().controlSize(.small)
                     Text("Waiting for your phone…").font(.headline)
                 }
+                Text(guide.engineLine).font(.caption).foregroundStyle(.secondary)
             }
-            if !guide.phone.isReady { Text(guide.engineLine).font(.caption).foregroundStyle(.secondary) }
         }.fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -32,14 +32,9 @@ extension AppState {
     func panelNotices(connected: Bool) -> [PanelNotice] {
         var list: [PanelNotice] = []
         if let message = busyMessage { list.append(.init(id: "busy", text: message, isBusy: true)) }
-        if recordingActive {
-            list.append(.init(id: "recording", text: "Recording. Mirror settings are locked.", symbol: "record.circle", tone: .recording))
-        } else if needsApply {
+        if needsApply, !recordingActive {
             list.append(.init(id: "apply", text: "Changes restart the mirror.", action: { [weak self] in self?.applyStreamChanges() },
                               button: "Apply Now"))
-        }
-        if let battery, battery.isWarm, let temperature = battery.temperature {
-            list.append(.init(id: "warm", text: "Phone is warm · \(Int(temperature.rounded())) °C", symbol: "thermometer.high", tone: .warning))
         }
         if visibility != .off, case .failed = quickShareStatus, let line = quickShareLine {
             list.append(.init(id: "share-problem", text: line, symbol: "exclamationmark.triangle.fill", tone: .warning))
@@ -81,12 +76,36 @@ extension AppState {
     }
 }
 
+/// A recording that is running can't be overlooked: a red line at the top of the panel, with Stop.
+struct RecordingBanner: View {
+    @EnvironmentObject private var state: AppState
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        HStack(spacing: 8) {
+            Image(systemName: "record.circle.fill").font(.system(size: 14, weight: .semibold))
+                .symbolEffect(.pulse, options: .repeating, isActive: !still)
+            Text("Recording").fontWeight(.semibold)
+            Text("Mirror settings are locked").opacity(0.85).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Button { state.stopRecording() } label: {
+                Text("Stop").font(.system(size: 11.5, weight: .bold)).padding(.horizontal, 11).frame(height: 21)
+                    .background(.white.opacity(0.22), in: Capsule()).contentShape(Capsule())
+            }.disabled(state.isBusy).accessibilityLabel("Stop Recording")
+        }
+        .font(.system(size: 11.5)).foregroundStyle(.white)
+        .padding(.leading, 10).padding(.trailing, 6).frame(height: 32)
+        .background(Color(red: 0.75, green: 0.13, blue: 0.18).gradient, in: shape)
+    }
+}
+
 struct PanelNotices: View {
     @EnvironmentObject private var state: AppState
     let connected: Bool
 
     var body: some View {
-        let (shown, more) = PanelNotice.arrange(state.panelNotices(connected: connected))
+        let (shown, more) = PanelNotice.arrange(state.panelNotices(connected: connected), room: state.recordingActive ? 2 : 3)
         VStack(alignment: .leading, spacing: 6) {
             ForEach(shown) { line($0) }
             if !more.isEmpty {
@@ -130,7 +149,7 @@ struct PanelNotices: View {
                 Button(title, action: action).foregroundStyle(.blue).fontWeight(.semibold).disabled(state.isBusy)
             }
         }
-        .foregroundStyle(notice.tone == .warning ? AnyShapeStyle(.orange) : notice.tone == .recording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+        .foregroundStyle(notice.tone == .warning ? AnyShapeStyle(Color.caution) : notice.tone == .recording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         .help(notice.text)
     }
 }

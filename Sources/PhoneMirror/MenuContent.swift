@@ -3,13 +3,16 @@ import SwiftUI
 struct MenuContent: View {
     @EnvironmentObject private var state: AppState
 
+    enum Page { case controls, quality, visibility, apps, tools }
     private final class Navigation: ObservableObject {
-        enum Page { case controls, quality, visibility, apps }
-        @Published var page = Page.controls
+        @Published var page: Page
+        init(_ page: Page) { self.page = page }
     }
-    @StateObject private var navigation = Navigation()
+    @StateObject private var navigation: Navigation
     /// Puts the panel away. It floats above every normal window, so it would cover what it opened.
     @Environment(\.dismiss) private var dismiss
+
+    init(page: Page = .controls) { _navigation = StateObject(wrappedValue: Navigation(page)) }
 
     private var connected: Bool { state.currentPhone != nil || state.isMirroring }
     private var needsPermission: Bool {
@@ -18,36 +21,67 @@ struct MenuContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            connection.padding(.horizontal, 5).padding(.bottom, 15)
+            connection.padding(.horizontal, 5).padding(.bottom, 13)
+            if connected { alarms }
             if connected, navigation.page == .apps {
                 AppsPage { navigation.page = .controls }
+            } else if connected, navigation.page == .tools {
+                MoreToolsPage(back: { navigation.page = .controls }, use: use)
             } else {
                 if connected {
                     PhonePicker()
                     mirror
                     SupportButton(support: state.support) { dismiss() }
-                    actions.padding(.vertical, 7)
+                    quickTools.padding(.vertical, 6)
                     if !state.favorites.isEmpty {
-                        FavoritesRow { navigation.page = .apps }.padding(.bottom, 9)
+                        FavoritesRow { navigation.page = .apps }.padding(.bottom, 8)
                     }
                 } else {
                     connect.padding(.bottom, 12)
                 }
                 controls
-                if connected, navigation.page == .controls { switches }
+                // While recording, these are locked anyway.
+                if connected, navigation.page == .controls, !state.recordingActive { switches }
             }
             PanelNotices(connected: connected)
-            footer.padding(.top, 9)
+            footer.padding(.top, 8)
         }
         .frame(width: 310)
         .buttonStyle(ControlPress())
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 9)
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 8)
         .fixedSize(horizontal: false, vertical: true)
+        .background { if connected { panelKeys } }
         .mirrorBackground()
         .onDisappear { navigation.page = .controls }
         .onChange(of: connected) { _, _ in navigation.page = .controls }
+    }
+
+    /// The panel's own keys work whether or not their tool stands in the first row.
+    private var panelKeys: some View {
+        ZStack {
+            ForEach([("f", Tool.ID.files), ("s", .screenshot), ("r", .record), ("a", .apps)], id: \.0) { key, id in
+                Button("") { if let tool = state.tool(id), tool.isEnabled { use(tool) } }
+                    .keyboardShortcut(KeyEquivalent(Character(key)))
+            }
+        }
+        .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func use(_ tool: Tool) {
+        if tool.id == .apps { return navigation.page = .apps }
+        tool.action()
+        if tool.closesPanel { dismiss() }
+    }
+
+    /// What must not be missed: a recording that is running, and a phone that needs attention.
+    @ViewBuilder private var alarms: some View {
+        VStack(spacing: 7) {
+            if state.recordingActive { RecordingBanner() }
+            if let warning = PanelWarning.current(battery: state.battery, quality: state.quality) { PanelWarningView(warning: warning) }
+        }
+        .padding(.bottom, state.recordingActive || PanelWarning.current(battery: state.battery, quality: state.quality) != nil ? 9 : 0)
     }
 
     private var connection: some View {
@@ -72,18 +106,18 @@ struct MenuContent: View {
             }
         } label: {
             HStack(spacing: 12) {
-                PhonePortrait()
+                PhonePortrait().saturation(connected ? 1 : 0).opacity(connected ? 1 : 0.6)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(state.currentPhone?.model ?? (connected ? "Android phone" : "Phone Mirror"))
-                            .font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                            .font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.secondary)
                     }
                     HStack(spacing: 5) {
-                        Circle().fill(connected ? Color.green : needsPermission ? .orange : .secondary)
+                        Circle().fill(statusColor)
                             .frame(width: 7, height: 7)
-                        Text(linkDetail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        Text(linkDetail).font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                     }
                 }
                 Spacer(minLength: 0)
@@ -95,7 +129,7 @@ struct MenuContent: View {
                             .font(.system(size: 16))
                     }
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(battery.isWarm || battery.percent <= 15 ? Color.orange : .secondary)
+                    .foregroundStyle(battery.isWarm || battery.percent <= 15 ? Color.caution : .secondary)
                     .fixedSize().help(battery.menuLine).accessibilityLabel(battery.menuLine)
                 }
             }
@@ -105,6 +139,12 @@ struct MenuContent: View {
         .accessibilityLabel("\(state.currentPhone?.model ?? "Phone Mirror"), connection options")
         .accessibilityValue([linkDetail, state.battery?.menuLine].compactMap { $0 }.joined(separator: ", "))
         .help("Connection options and network details")
+    }
+
+    /// Green only while everything is fine.
+    private var statusColor: Color {
+        guard connected else { return needsPermission ? .orange : .secondary }
+        return state.quality?.rating == .poor ? .orange : .green
     }
 
     private var linkDetail: String {
@@ -124,25 +164,78 @@ struct MenuContent: View {
         if state.reconnecting != nil { cancelReconnect } else { connectButtons }
     }
 
-    private var connectButtons: some View {
-        VStack(spacing: 10) {
-            Button { state.showSetup() } label: {
-                Label(state.toolsFound ? "Connect Phone" : "Open Setup", systemImage: "plus")
-            }
-            .buttonStyle(MirrorButtonStyle())
-            if state.toolsFound {
-                Button { state.mirror() } label: {
-                    Label("Reconnect and Mirror", systemImage: "arrow.clockwise")
-                        .font(.callout.weight(.medium))
+    @ViewBuilder private var connectButtons: some View {
+        if !state.toolsFound {
+            Button { open(state.showSetup) } label: { Label("Open Setup", systemImage: "wrench.and.screwdriver") }
+                .buttonStyle(MirrorButtonStyle())
+        } else if needsPermission {
+            permission
+        } else {
+            VStack(spacing: 10) {
+                // Whoever has used a phone over Wi-Fi before most likely wants that one back.
+                if state.savedIP != nil || state.settingsModel != nil {
+                    reconnect.buttonStyle(MirrorButtonStyle())
+                } else {
+                    Button { open(state.showSetup) } label: { Label("Connect Phone", systemImage: "plus") }
+                        .buttonStyle(MirrorButtonStyle())
                 }
-                .keyboardShortcut("m").disabled(state.isBusy)
-                .help("Look for a previously connected phone (⌘M)")
+                VStack(spacing: 0) {
+                    Button { open(state.showSetup) } label: { row("Use a cable", "cable.connector", value: "Best picture") }
+                    divider
+                    Button { open(state.showPairing) } label: { row("Pair without a cable", "qrcode", value: "Android 11+") }
+                        .disabled(state.adb == nil)
+                    if state.savedIP == nil, state.settingsModel == nil {
+                        divider
+                        reconnect.help("Look for a phone that was connected before (⌘M)")
+                    }
+                }
+                .buttonStyle(PanelPress(radius: 9, spread: 8))
+                .padding(.horizontal, 13).padding(.vertical, 2).mirrorGroup()
             }
         }
     }
 
+    @ViewBuilder private var reconnect: some View {
+        let known = state.savedIP != nil || state.settingsModel != nil
+        Button { state.mirror() } label: {
+            if known { Label("Reconnect and Mirror", systemImage: "arrow.clockwise") }
+            else { row("Look for my phone", "arrow.clockwise", value: "Used before") }
+        }
+        .keyboardShortcut("m").disabled(state.isBusy)
+    }
+
+    /// The phone is there but asks its owner first.
+    private var permission: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label("Your phone asks for permission", systemImage: "hand.raised.fill")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.caution)
+            PermissionSteps()
+            Text("No question on the phone? Unplug the cable and plug it in again.")
+                .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13).mirrorGroup()
+    }
+
+    /// Opens a window and puts the panel away, which would cover it.
+    private func open(_ show: () -> Void) {
+        show()
+        dismiss()
+    }
+
     @ViewBuilder private var mirror: some View {
-        if state.reconnecting != nil { cancelReconnect } else { mirrorButton }
+        if state.reconnecting != nil {
+            cancelReconnect
+        } else {
+            HStack(spacing: 8) {
+                mirrorButton
+                if let mini = state.tool(.miniMirror) {
+                    Button { use(mini) } label: { Image(systemName: mini.symbol) }
+                        .buttonStyle(SideButtonStyle(isOn: mini.isOn)).disabled(!mini.isEnabled)
+                        .help(mini.help).accessibilityLabel(mini.title).accessibilityValue(mini.isOn ? "On" : "")
+                }
+            }
+        }
     }
 
     private var cancelReconnect: some View {
@@ -162,68 +255,26 @@ struct MenuContent: View {
                         .padding(.trailing, 13).accessibilityHidden(true)
                 }
         }
-        .buttonStyle(MirrorButtonStyle(stopping: state.isMirroring))
+        .buttonStyle(MirrorButtonStyle(stopping: state.isMirroring, quiet: state.recordingActive))
         .keyboardShortcut("m")
         .disabled(!state.isMirroring && (state.isBusy || !state.toolsFound))
     }
 
-    private var actions: some View {
-        HStack(spacing: 0) {
-            Button { state.showFiles() } label: { action("Files", "folder") }
-                .keyboardShortcut("f").disabled(state.adb == nil)
-            Button { state.takeScreenshot() } label: { action("Capture", "viewfinder") }
-                .accessibilityLabel("Take Screenshot").help("Screenshot to the Desktop (⌘S)")
-                .keyboardShortcut("s").disabled(state.adb == nil || state.isBusy)
-            Button {
-                if state.recordingWanted { state.stopRecording() } else { state.startRecording() }
-            } label: {
-                action(state.recordingWanted ? "Stop" : "Record",
-                       state.recordingWanted ? "stop.circle.fill" : "record.circle")
-                    .foregroundStyle(state.recordingWanted ? Color.red : Color.primary)
-            }
-            .keyboardShortcut("r")
-            .accessibilityLabel(state.recordingWanted ? "Stop Recording" : "Record Screen")
-            .disabled(!state.toolsFound || state.isBusy || (!state.recordingWanted && state.recordingActive))
-            camera
-            Button { navigation.page = .apps } label: { action("Apps", "square.grid.2x2") }
-                .keyboardShortcut("a").disabled(!state.toolsFound)
-                .help("Open a phone app, or pin the ones you use most (⌘A)")
+    /// The four tools the person chose, and the way to all the others.
+    private var quickTools: some View {
+        HStack(alignment: .top, spacing: 2) {
+            ForEach(state.tools(in: .panel)) { ToolTile(tool: $0, use: use) }
+            ToolTile(tool: Tool(id: .apps, title: "More", symbol: "ellipsis.circle", tint: .blue,
+                                help: "All tools, and which of them the panel shows") {}) { _ in navigation.page = .tools }
+                .contextMenu { Button("Customize…") { PreferencesWindow.shared.show(.tools); dismiss() } }
         }
         .buttonStyle(PanelPress())
-    }
-
-    private var camera: some View {
-        Menu {
-            if state.cameraWindow != nil {
-                Button(state.cameraRecording != nil ? "Stop Camera Recording" : "Close Camera") { state.closeCamera() }
-            } else {
-                Button("Back Camera") { state.openCamera(.back) }
-                Button("Front Camera") { state.openCamera(.front) }
-                Divider()
-                Button("Record Back Camera") { state.openCamera(.back, recording: true) }
-                Button("Record Front Camera") { state.openCamera(.front, recording: true) }
-                Text("Videos go to your Movies folder, with sound.")
-            }
-        } label: {
-            action("Camera", state.cameraRecording != nil ? "video.circle.fill" : "video")
-                .foregroundStyle(state.cameraRecording != nil ? Color.red : state.cameraWindow != nil ? .blue : .primary)
-        }
-        .disabled(!state.toolsFound || state.isBusy)
-        .accessibilityLabel("Phone camera")
-    }
-
-    private func action(_ title: String, _ icon: String) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(height: 23).accessibilityHidden(true)
-            Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity).frame(height: 54).contentShape(Rectangle())
     }
 
     private var controls: some View {
         VStack(spacing: 0) {
             switch navigation.page {
-            case .controls, .apps:
+            case .controls, .apps, .tools:
                 Button { navigation.page = .visibility } label: {
                     row("Quick Share", "antenna.radiowaves.left.and.right", value: state.visibility.rawValue)
                 }
@@ -285,7 +336,7 @@ struct MenuContent: View {
             Label(title, systemImage: "chevron.left")
                 .font(.headline).frame(maxWidth: .infinity, alignment: .leading).frame(height: 35)
                 .contentShape(Rectangle())
-        }.accessibilityLabel("Back from \(title)")
+        }.keyboardShortcut(.cancelAction).accessibilityLabel("Back from \(title)")
     }
 
     private func choice(_ title: String, detail: String? = nil, selected: Bool,
@@ -321,16 +372,16 @@ struct MenuContent: View {
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).accessibilityHidden(true)
                 }.foregroundStyle(.secondary).font(.callout)
             }
-        }.frame(height: 36).contentShape(Rectangle())
+        }.frame(height: 34).contentShape(Rectangle())
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
-            Button { PreferencesWindow.shared.show() } label: {
+            Button { open { PreferencesWindow.shared.show() } } label: {
                 Label("Settings", systemImage: "gearshape").frame(height: 28)
             }.keyboardShortcut(",")
             Spacer()
-            Button { state.showSetup() } label: {
+            Button { open(state.showSetup) } label: {
                 Image(systemName: "questionmark.circle").font(.system(size: 15)).frame(width: 28, height: 28)
             }.accessibilityLabel("Getting Started").help("Getting Started")
             Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")

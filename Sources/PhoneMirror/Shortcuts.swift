@@ -304,7 +304,7 @@ struct ShortcutsView: View {
         }
         if !shortcuts.taken.isEmpty {
             Label("Another app already uses \(shortcuts.taken.compactMap { shortcuts.combos[$0]?.label }.sorted().joined(separator: ", ")). Choose different keys.",
-                  systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                  systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Color.caution)
         }
         HStack(alignment: .top) {
             Text("Click a shortcut, then press the new keys, with at least two of ⌘ ⌥ ⌃. Press Delete to remove it. Phone Mirror only notices these keys and can’t see what you type.")

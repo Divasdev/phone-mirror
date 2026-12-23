@@ -4,6 +4,28 @@
 // no inline scripts). This file runs before /_vercel/insights/script.js because it comes first.
 window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 
+// Razorpay's "Support Phone Mirror" button in the hero. Their own script would only add this frame, but it
+// would run inside this page, next to the download button. So the page adds the same frame by itself, and
+// nothing from outside runs here. Added after everything else, so that it never slows the page down.
+var support = document.querySelector(".razorpay-embed-btn");
+if (support) {
+  var addSupport = function () {
+    var frame = document.createElement("iframe"), data = support.dataset;
+    frame.src = "https://cdn.razorpay.com/static/embed_btn/embed.html?" + ["url", "text", "color", "size"].map(function (key) {
+      return key + "=" + encodeURIComponent(data[key]);
+    }).join("&") + "&referrer=" + encodeURIComponent(location.origin + "/");
+    frame.title = "Support Phone Mirror (Razorpay)";
+    frame.width = 270;
+    frame.height = 100;
+    frame.scrolling = "no";
+    // It may show its button and open the payment page in a new tab. It can't move this page elsewhere.
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    frame.addEventListener("load", function () { support.classList.add("ready"); });
+    support.appendChild(frame);
+  };
+  if (document.readyState === "complete") { addSupport(); } else { window.addEventListener("load", addSupport); }
+}
+
 // "Download" buttons start the download, then show the page that explains how to open it.
 document.querySelectorAll("a[data-then]").forEach(function (link) {
   link.addEventListener("click", function () {

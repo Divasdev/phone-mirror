@@ -18,11 +18,12 @@ private final class Setting {
         SupportAsk(defaults: defaults, now: { self.today }, open: { self.opened.append($0.absoluteString) })
     }
     func nextDay() { today.addTimeInterval(24 * 3600) }
+    func nextWeek() { today.addTimeInterval(7 * 24 * 3600) }
     func remove() { defaults.removePersistentDomain(forName: suite) }
 }
 
 @MainActor
-@Test func supportIsAskedForOnceADayAndNeverOnTheDayOfTheThankYou() throws {
+@Test func supportIsAskedForOnceAWeekAtMostAndNotRightAfterTheThankYou() throws {
     let setting = try Setting()
     defer { setting.remove() }
     let support = setting.ask()
@@ -31,17 +32,37 @@ private final class Setting {
     #expect(!support.isOffered && !support.isDue)
     ThankYouNote.markShown(defaults: setting.defaults, now: setting.today)
     #expect(support.isOffered)
-    #expect(!support.isDue) // thanked today, so not asked today
-
-    setting.nextDay()
+    for _ in 0..<7 { // thanked today, so not asked for a week
+        #expect(!support.isDue)
+        setting.nextDay()
+    }
     #expect(support.isDue)
     support.begin()
     #expect(support.step == .ask)
-    #expect(!support.isDue) // that was today's
-    #expect(!setting.ask().isDue) // also after the app was started again
-
-    setting.nextDay()
+    for _ in 0..<7 { // that was this week's
+        #expect(!support.isDue)
+        #expect(!setting.ask().isDue) // also after the app was started again
+        setting.nextDay()
+    }
     #expect(support.isDue)
+
+    // Version 1.7 as it was tried on 23 December saved the same kind of day: it simply counts from there.
+    setting.defaults.set(UsageCount.day(setting.today), forKey: SupportAsk.askedKey)
+    #expect(!support.isDue)
+}
+
+@MainActor
+@Test func dontShowAgainIsForGoodButTheButtonStays() throws {
+    let setting = try Setting()
+    defer { setting.remove() }
+    let support = setting.ask()
+    ThankYouNote.markShown(defaults: setting.defaults, now: setting.today)
+    setting.nextWeek()
+    #expect(support.isDue)
+    support.neverAgain()
+    setting.today.addTimeInterval(400 * 24 * 3600)
+    #expect(!support.isDue && !setting.ask().isDue)
+    #expect(support.isOffered && !support.isSupporter)
 }
 
 @MainActor
@@ -51,26 +72,26 @@ private final class Setting {
     let support = setting.ask()
     ThankYouNote.markShown(defaults: setting.defaults, now: setting.today)
 
-    setting.nextDay()
+    setting.nextWeek()
     support.begin()
     support.openPage(amount: 199)
     #expect(setting.opened == ["https://pages.razorpay.com/phonemirror?amount=199"])
     #expect(!support.isSupporter) // opening the page isn't paying
 
-    // It didn't work out: back to the amounts, and an ordinary card on the day after.
-    setting.nextDay()
+    // It didn't work out: back to the amounts, and an ordinary card a week later.
+    setting.nextWeek()
     support.begin()
     #expect(support.step == .check)
     support.notYet()
     #expect(support.step == .ask)
-    setting.nextDay()
+    setting.nextWeek()
     support.begin()
     #expect(support.step == .ask)
 
     // The button in the panel counts as opening the page, too. This time it worked.
     support.openPage()
     #expect(setting.opened.last == "https://pages.razorpay.com/phonemirror?amount=99")
-    setting.nextDay()
+    setting.nextWeek()
     support.begin()
     #expect(support.step == .check)
     support.hasSupported()
@@ -135,13 +156,15 @@ private final class Setting {
         }
     }
     let middle = panel.frame.width / 2
-    try await click(middle, 67) // Not Today
+    try await click(middle, 70) // Remind Me Later
     #expect(closed == 1 && setting.opened.isEmpty)
-    try await click(panel.frame.width - 60, 164) // the right amount, 199
+    try await click(panel.frame.width - 60, 167) // the right amount, 199
     #expect(support.amount == 199)
-    try await click(middle, 112) // Support with ₹199
+    try await click(middle, 115) // Support Now
     #expect(closed == 2)
     #expect(setting.opened == ["https://pages.razorpay.com/phonemirror?amount=199"])
+    try await click(middle + 65, 31) // Don't Show Again
+    #expect(closed == 3 && setting.defaults.bool(forKey: SupportAsk.neverKey))
     #expect(!panel.isKeyWindow)
 }
 
@@ -180,5 +203,5 @@ private final class Setting {
     try await somethingWorks()
     #expect(shown == 1)
     try await somethingWorks()
-    #expect(shown == 1) // once a day
+    #expect(shown == 1) // not twice in a week
 }
