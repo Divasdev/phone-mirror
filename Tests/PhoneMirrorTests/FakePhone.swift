@@ -213,7 +213,7 @@ struct FakePhone {
             return data
         if with_control:
             connection = connections[-1]
-            sizes = {0: 13, 2: 31, 3: 20, 4: 1, 5: 0, 6: 0, 7: 0, 8: 1, 11: 0, 17: 0, 18: 1}
+            sizes = {0: 13, 2: 31, 3: 20, 4: 1, 5: 0, 6: 0, 7: 0, 8: 1, 10: 1, 11: 0, 17: 0, 18: 1}
             while True:
                 kind = take(connection, 1)
                 if kind[0] == 1:
@@ -234,6 +234,9 @@ struct FakePhone {
                         connection.sendall(b"\0" + struct.pack(">I", len(words)) + words)
                 with open(os.path.join(here, "link-control.bin"), "ab") as f:
                     f.write(kind + body)
+                if flag("link-breaks"):
+                    os.remove(os.path.join(here, "link-breaks"))
+                    os._exit(1)
         else:
             take(connections[0], 1)
     elif command == "shell":

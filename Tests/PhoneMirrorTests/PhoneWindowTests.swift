@@ -53,13 +53,20 @@ import Testing
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let state = AppState(defaults: defaults, shareOptions: { nil })
-    let apps = (1...6).map { PhoneApp(name: "App \($0)", package: "com.example.app\($0)", builtIn: false) }
+    let apps = (1...12).map { PhoneApp(name: "App \($0)", package: "com.example.app\($0)", builtIn: false) }
     for app in apps { state.toggleFavorite(app) }
     #expect(state.favorites == Array(apps.prefix(AppState.maxFavorites)))
     state.toggleFavorite(apps[0])
-    #expect(AppState(defaults: defaults).favorites == Array(apps[1...4]))
+    #expect(AppState(defaults: defaults).favorites == Array(apps[1...9]))
+    // Moved about, and never over the edge.
+    state.moveFavorite(apps[1].package, to: 2)
+    state.moveFavorite(apps[9].package, to: -5)
+    state.moveFavorite(apps[4].package, to: 99)
+    #expect(state.favorites.map(\.package) == [9, 2, 3, 1, 5, 6, 7, 8, 4].map { apps[$0].package })
+    #expect(AppState(defaults: defaults).favorites == state.favorites)
     // Edited settings can't smuggle in something the phone's shell would read.
-    defaults.set([["name": "X", "package": "com.example;reboot"], ["name": "Y"], ["name": "Z", "package": "com.example.z"]], forKey: "favoriteApps")
+    defaults.set([["name": "X", "package": "com.example;reboot"], ["name": "Y"], ["name": "Z", "package": "com.example.z"],
+                  ["name": "Z again", "package": "com.example.z"]], forKey: "favoriteApps")
     #expect(AppState(defaults: defaults).favorites.map(\.name) == ["Z"])
 }
 
@@ -91,4 +98,183 @@ import Testing
     let game = PhoneApp(name: "Game", package: "com.example.game", builtIn: false)
     #expect(PhoneWindowOptions.app(game, shape: .phone, realKeyboard: false, gamepad: true, audio: true, overWiFi: false,
                                    alwaysOnTop: false).contains("--gamepad=uhid"))
+}
+
+@MainActor
+@Test func aDraggedAppMakesTheOthersMakeRoom() {
+    func target(_ from: Int, _ x: CGFloat, _ y: CGFloat, count: Int) -> Int {
+        FavoritesRow.target(from: from, by: CGSize(width: x, height: y), width: 60, count: count)
+    }
+    #expect(target(0, 20, 0, count: 5) == 0)      // not half way yet
+    #expect(target(0, 40, 0, count: 5) == 1)
+    #expect(target(0, 900, 0, count: 5) == 4)     // stays in its row
+    #expect(target(1, 0, 60, count: 10) == 6)     // the place below
+    #expect(target(1, 0, 60, count: 5) == 1)      // there is no row below
+    #expect(target(4, 0, 60, count: 7) == 6)      // the last one, when the place is empty
+    #expect(target(6, -999, -999, count: 7) == 0)
+}
+
+@Test func anAppThatRefusesIsRecognised() {
+    #expect(AppRefusal("[server] WARN: Cannot create launch intent for app com.example.a") == .refused)
+    #expect(AppRefusal("java.lang.SecurityException: Permission Denial: starting Intent { act=x } from null with launchDisplayId=5") == .refused)
+    #expect(AppRefusal("[server] WARN: No app found for package \"com.example.a\"") == .notInstalled)
+    #expect(AppRefusal("[server] INFO: New display: 1080x2160/420 (id=5)") == nil)
+    #expect(AppRefusal("SecurityException: Injecting input events requires the caller") == nil)
+
+    let start = "Display #0 (activities from top to bottom):\n"
+    let mine = "    mResumedActivity: ActivityRecord{1 u0 com.example.a/.Main t12}\n", home = "    topResumedActivity=ActivityRecord{2 u0 com.miui.home/.Launcher t1}\n"
+    let other = "Display #5 (activities from top to bottom):\n"
+    #expect(AppRefusal.wentElsewhere("com.example.a", start + mine + other))
+    #expect(!AppRefusal.wentElsewhere("com.example.a", start + home + other + mine))
+    #expect(!AppRefusal.wentElsewhere("com.example.a", start + mine + other + mine)) // in both places: fine
+    #expect(!AppRefusal.wentElsewhere("com.example.a", start + mine))                // the answer doesn't name the new display
+    #expect(!AppRefusal.wentElsewhere("com.example", start + mine + other))          // another app with a similar name
+    #expect(!AppRefusal.wentElsewhere("com.example.a", ""))
+}
+
+@Test func aWindowKeepsItsPlace() {
+    // An upright phone app: 380 x 760 under a title bar of 32.
+    let place = WindowPlace(window: CGRect(x: 100, y: 50, width: 380, height: 792), shape: .phone, titleBar: 28)
+    #expect(place == WindowPlace(x: 100, y: 82, height: 760))
+    #expect(place.window(.phone, titleBar: 32) == CGRect(x: 100, y: 50, width: 380, height: 792))
+    // The same app turned: 760 x 380. It starts upright again, as tall as it was wide.
+    #expect(WindowPlace(window: CGRect(x: 0, y: 0, width: 760, height: 412), shape: .phone, titleBar: 32).height == 760)
+    #expect(WindowPlace(window: CGRect(x: 0, y: 0, width: 960, height: 632), shape: .tablet, titleBar: 32) == WindowPlace(x: 0, y: 32, height: 600))
+    #expect(place.arguments == ["--window-x=100", "--window-y=82", "--window-height=760"])
+}
+
+@Test func aWindowAlwaysLandsOnADisplay() {
+    let main = CGRect(x: 0, y: 25, width: 1440, height: 800), left = CGRect(x: -1920, y: 0, width: 1920, height: 1055)
+    let there = WindowPlace(x: -1000, y: 200, height: 700)
+    #expect(there.fitted(.phone, on: [main, left], titleBar: 32) == there)
+    let moved = there.fitted(.phone, on: [main], titleBar: 32) // that display is gone
+    #expect(main.contains(moved.window(.phone, titleBar: 32)))
+    #expect(moved.height == 700)
+    for (x, y, height) in [(1400, 700, 760), (-50, -900, 3000), (0, 0, 10), (5000, 5000, 760)] {
+        for shape in AppWindowShape.allCases {
+            let fitted = WindowPlace(x: x, y: y, height: height).fitted(shape, on: [main], titleBar: 32)
+            #expect(main.insetBy(dx: -1, dy: -1).contains(fitted.window(shape, titleBar: 32)))
+            #expect(fitted.height >= 200)
+        }
+    }
+}
+
+@MainActor
+@Test func whatDidNotOpenIsSaidOnce() {
+    #expect(AppState.leftOut(missing: [], tooMany: []) == nil)
+    let one = AppState.leftOut(missing: ["Chat"], tooMany: [])
+    #expect(one?.title == "One app didn’t open." && one?.advice == "“Chat” isn’t on this phone.")
+    let many = AppState.leftOut(missing: ["Chat"], tooMany: ["Maps", "Notes"])
+    #expect(many?.title == "3 apps didn’t open.")
+    #expect(many?.advice.contains("“Maps” and “Notes”") == true && many?.advice.contains("4 windows") == true)
+}
+
+// MARK: - With the pretend phone and the pretend scrcpy
+
+private func phoneApp(_ letter: String) -> PhoneApp { PhoneApp(name: letter.uppercased(), package: "com.example.\(letter)", builtIn: false) }
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aSecondClickDoesNotOpenAnAppTwice() async throws {
+    let phone = try AppsPhone(apps: ["com.example.a"])
+    let (state, clean) = try phone.app()
+    defer { clean() }
+    state.openInWindow(phoneApp("a"))
+    #expect(state.busyMessage == "Opening A…")
+    #expect(await waitFor { state.phoneWindows.count == 1 && !state.isBusy })
+    // From the pinned apps the same app comes with other details; it is still the same app.
+    state.openInWindow(PhoneApp(name: "A", package: "com.example.a", builtIn: true))
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(phone.windows.count == 1 && state.phoneWindows.count == 1)
+    #expect(phone.windows[0].contains("-s APPS1") || phone.windows[0].contains("--serial=APPS1"))
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func anAppThatRefusesIsOfferedInTheMirror() async throws {
+    let phone = try AppsPhone(apps: ["com.example.a", "com.example.b"])
+    let (state, clean) = try phone.app()
+    defer { clean() }
+    var said: [FriendlyError] = []
+    state.presentError = { said.append($0) }
+    state.mac.lookAfter = .milliseconds(100)
+
+    try phone.set("refuses-com.example.a")
+    state.openInWindow(phoneApp("a"))
+    #expect(await waitFor { !said.isEmpty })
+    #expect(said.first?.wayOut?.title == "Open in Mirror" && state.phoneWindows.isEmpty)
+
+    // Android said nothing, but the app is on the phone's own screen and the window is empty.
+    try phone.set("displays.txt", "Display #0 (activities):\n  mResumedActivity: ActivityRecord{1 u0 com.example.b/.Main t1}\nDisplay #5 (activities):\n")
+    state.openInWindow(phoneApp("b"))
+    #expect(await waitFor { said.count == 2 })
+    #expect(said.last?.title.contains("“B”") == true && said.last?.wayOut != nil)
+    #expect(await waitFor { state.phoneWindows.isEmpty })
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func severalWindowsOpenOneAfterTheOther() async throws {
+    let phone = try AppsPhone(apps: ["a", "b", "c", "d", "e"].map { "com.example.\($0)" })
+    let (state, clean) = try phone.app()
+    defer { clean() }
+    try phone.set("takes-long")
+    let plans = ["a", "x", "b", "c", "d", "e"].map { AppState.WindowPlan(app: phoneApp($0), shape: .phone, place: WindowPlace(x: 40, y: 80, height: 500)) }
+    let running = Task { await state.openWindowsNow(plans, on: nil, called: "Work") }
+    #expect(await waitFor { phone.windows.count == 1 })
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(phone.windows.count == 1) // the second one waits until the first has its picture
+    let problem = await running.value
+    #expect(phone.windows.count == AppState.maxPhoneWindows && state.phoneWindows.count == AppState.maxPhoneWindows)
+    #expect(problem?.title == "2 apps didn’t open.")
+    #expect(problem?.advice.contains("“X” isn’t on this phone.") == true && problem?.advice.contains("“E”") == true)
+    #expect(phone.windows.allSatisfy { $0.contains("--window-x=") && $0.contains("--window-height=500") })
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func lostWindowsAreOfferedAgainAndNeverOpenByThemselves() async throws {
+    let phone = try AppsPhone(apps: ["com.example.a", "com.example.b"])
+    let (state, clean) = try phone.app()
+    defer { clean() }
+    var said: [FriendlyError] = []
+    state.presentError = { said.append($0) }
+    #expect(await state.openWindowsNow([.init(app: phoneApp("a"), shape: .phone), .init(app: phoneApp("b"), shape: .tablet)], on: nil, called: nil) == nil)
+    #expect(state.mac.notices(for: state).isEmpty)
+
+    try phone.set("gone")
+    try phone.set("unplugged")
+    #expect(await waitFor { state.phoneWindows.isEmpty })
+    state.devices = []
+    #expect(await waitFor { !said.isEmpty })
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(said.count == 1 && said[0].title == "“A” and “B” lost the connection to your phone.")
+    #expect(state.mac.notices(for: state).isEmpty) // the phone isn't back yet
+
+    phone.unset("gone")
+    phone.unset("unplugged")
+    state.devices = [Device(serial: "OTHER", state: "device", model: "Other", connection: .usb)]
+    #expect(state.mac.notices(for: state).isEmpty) // another phone is not that phone
+    state.devices = [phone.device]
+    let notice = try #require(state.mac.notices(for: state).first)
+    #expect(notice.button == "Open Again" && phone.windows.count == 2)
+    notice.action?()
+    #expect(await waitFor { state.phoneWindows.count == 2 && !state.isBusy })
+    #expect(phone.windows[2].contains("com.example.a") && phone.windows[3].contains("--new-display=1920x1200/240"))
+    #expect(state.mac.notices(for: state).isEmpty)
+    // Nothing about it on disk.
+    #expect(!"\(state.defaults.dictionaryRepresentation())".contains("com.example."))
+}
+
+@MainActor
+@Test func anAppWindowHasTheAppsOwnIconInTheDock() throws {
+    let engine = FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-tests-engine-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: engine, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: engine) }
+    try ApkMaker.png(.gray, size: 16).write(to: engine.appendingPathComponent("disconnected.png"))
+    let icons = AppIcons(folder: engine.appendingPathComponent("none")) { $0 }
+    icons.put(.init(image: try #require(IconPainter.picture(ApkMaker.png(.green, size: 512))), fillsSquare: true), for: "com.example.a")
+    let icon = try #require(AppDockIcon.make(for: phoneApp("a"), icons: icons, engineFolder: engine.path))
+    #expect(icon.environment["SCRCPY_ICON_DIR"] == icon.folder.path)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: icon.folder.path).sorted() == ["disconnected.png", "scrcpy.png"])
+    #expect(try FileManager.default.attributesOfItem(atPath: icon.folder.path)[.posixPermissions] as? Int == 0o700)
+    icon.remove()
+    #expect(!FileManager.default.fileExists(atPath: icon.folder.path))
+    #expect(AppDockIcon.make(for: phoneApp("a"), icons: icons, engineFolder: nil) == nil) // Homebrew's scrcpy keeps its own
 }

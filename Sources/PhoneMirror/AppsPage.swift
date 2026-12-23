@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Pinned apps: up to five, shown in the panel for one-click opening. Only the names the person
-/// pinned are saved, on this Mac.
+/// Pinned apps: up to ten, in the panel for one-click opening. Up to five stand in one row; more make a second one.
+/// Only the names the person pinned are saved, on this Mac.
 extension AppState {
-    static let maxFavorites = 5
+    static let maxFavorites = 10
 
     func isFavorite(_ app: PhoneApp) -> Bool { favorites.contains { $0.package == app.package } }
 
@@ -13,12 +13,24 @@ extension AppState {
         } else if favorites.count < Self.maxFavorites {
             favorites.append(app)
         }
+        mac.icons.tidy(self)
+    }
+
+    /// Puts a pinned app at another place in the row.
+    func moveFavorite(_ package: String, to index: Int) {
+        guard let from = favorites.firstIndex(where: { $0.package == package }) else { return }
+        let to = min(max(index, 0), favorites.count - 1)
+        guard to != from else { return }
+        var list = favorites
+        list.insert(list.remove(at: from), at: to)
+        favorites = list
     }
 
     static func loadFavorites(_ defaults: UserDefaults) -> [PhoneApp] {
         let saved = defaults.array(forKey: "favoriteApps") as? [[String: String]] ?? []
+        var seen = Set<String>()
         return Array(saved.compactMap { entry -> PhoneApp? in
-            guard let package = entry["package"], Validation.isSafePackageName(package) else { return nil }
+            guard let package = entry["package"], Validation.isSafePackageName(package), seen.insert(package).inserted else { return nil }
             return PhoneApp(name: QuickShareInbound.cleanLabel(entry["name"] ?? "", fallback: package),
                             package: package, builtIn: false)
         }.prefix(maxFavorites))
@@ -29,57 +41,51 @@ extension AppState {
     }
 }
 
-/// A coloured tile with the app's first letter. (The real icons are inside the apps on the phone;
-/// fetching them would mean copying every app to the Mac.)
-struct AppTile: View {
+/// Everything that can be done with one phone app, the same wherever it is shown.
+struct AppMenu: View {
+    @EnvironmentObject private var state: AppState
     let app: PhoneApp
-    var size: CGFloat = 26
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(Self.palette[Self.colour(app.package)].gradient)
-            .overlay {
-                Text(app.name.first.map { String($0).uppercased() } ?? "?")
-                    .font(.system(size: size * 0.5, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-            }
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-
-    private static let palette: [Color] = [
-        Color(red: 0.20, green: 0.48, blue: 0.86), Color(red: 0.16, green: 0.62, blue: 0.48),
-        Color(red: 0.86, green: 0.42, blue: 0.24), Color(red: 0.53, green: 0.38, blue: 0.80),
-        Color(red: 0.80, green: 0.30, blue: 0.46), Color(red: 0.15, green: 0.58, blue: 0.68),
-        Color(red: 0.78, green: 0.56, blue: 0.14), Color(red: 0.38, green: 0.45, blue: 0.56),
-    ]
-
-    /// The same colour for the same app, every time (Swift's own hash changes with every launch).
-    static func colour(_ package: String) -> Int {
-        let hash = package.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-        return Int((hash ^ (hash >> 13)) % 8)
+        let index = state.favorites.firstIndex { $0.package == app.package }
+        Button("Open in Its Own Window") { state.openInWindow(app) }
+        Button("Open in the Mirror") { state.openApp(app) }
+        Divider()
+        if let index {
+            Button("Move Left") { state.moveFavorite(app.package, to: index - 1) }.disabled(index == 0)
+            Button("Move Right") { state.moveFavorite(app.package, to: index + 1) }.disabled(index == state.favorites.count - 1)
+            Button("Unpin \(app.name)") { state.toggleFavorite(app) }
+        } else {
+            Button("Pin to the Panel") { state.toggleFavorite(app) }.disabled(state.favorites.count >= AppState.maxFavorites)
+        }
+        Button("Add to Mac…") { state.mac.dock.add(app, state) }.disabled(state.mac.dock.adding != nil)
     }
 }
 
-/// The pinned apps in the panel.
+/// The pinned apps in the panel. Drag one to move it; with the keyboard, Option and an arrow key do the same.
 struct FavoritesRow: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.accessibilityReduceMotion) private var still
+    @StateObject private var drag = Drag()
     var showApps: () -> Void
 
+    static let columns = 5
+    private static let rowHeight: CGFloat = 63, gap: CGFloat = 2
+
+    private final class Drag: ObservableObject {
+        @Published var package: String?
+        @Published var offset = CGSize.zero
+        /// Where the app was picked up, and where in the row it is now.
+        var start = 0, width: CGFloat = 60
+        var endedAt = Date.distantPast
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(state.favorites) { app in
-                let open = state.phoneWindows.contains { $0.content == .app(app) }
-                Button { state.launchApp(app) } label: {
-                    label(app.name) {
-                        AppTile(app: app, size: 34).overlay(alignment: .bottom) {
-                            Circle().fill(.primary.opacity(0.7)).frame(width: 4, height: 4).offset(y: 7).opacity(open ? 1 : 0)
-                        }
-                    }
-                }
-                .help("Open \(app.name)").accessibilityLabel("Open \(app.name)")
-                .contextMenu { Button("Unpin \(app.name)") { state.toggleFavorite(app) } }
-            }
-            if state.favorites.count < AppState.maxFavorites {
+        let apps = state.favorites
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: Self.columns), spacing: Self.gap) {
+            ForEach(apps) { app in tile(app) }
+            // Never a second row just for the plus.
+            if apps.count < AppState.maxFavorites, apps.count % Self.columns != 0 || apps.isEmpty {
                 Button(action: showApps) {
                     label("Pin app") {
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -90,8 +96,80 @@ struct FavoritesRow: View {
                 }.help("Choose the apps you open most")
             }
         }
+        .background { GeometryReader { space in Color.clear.onAppear { drag.width = space.size.width / CGFloat(Self.columns) } } }
         .buttonStyle(PanelPress())
         .disabled(state.isBusy || !state.toolsFound)
+        .environment(\.isInPanel, true)
+    }
+
+    private func tile(_ app: PhoneApp) -> some View {
+        let isOpen = state.openWindow(of: app.package) != nil, isDragged = drag.package == app.package
+        return Button {
+            guard Date().timeIntervalSince(drag.endedAt) > 0.3 else { return } // it was let go, not clicked
+            state.launchApp(app)
+        } label: {
+            label(app.name) {
+                AppTile(app: app, size: 34).overlay(alignment: .bottom) {
+                    Circle().fill(.primary.opacity(0.7)).frame(width: 4, height: 4).offset(y: 7).opacity(isOpen ? 1 : 0)
+                }
+            }
+        }
+        .offset(isDragged ? drag.offset : .zero).scaleEffect(isDragged ? 1.08 : 1).zIndex(isDragged ? 1 : 0)
+        .highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .onChanged { value in dragged(app, by: value.translation) }
+            .onEnded { _ in letGo() })
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            guard press.modifiers.contains(.option), let index = index(app) else { return .ignored }
+            withAnimation(still ? nil : .snappy(duration: 0.2)) {
+                state.moveFavorite(app.package, to: index + (press.key == .leftArrow ? -1 : 1))
+            }
+            return .handled
+        }
+        .help(isOpen ? "Bring \(app.name) to the front" : "Open \(app.name)")
+        .accessibilityLabel(app.name).accessibilityValue(isOpen ? "Open" : "").accessibilityHint(isOpen ? "Brings its window to the front" : "Opens it on this Mac")
+        .accessibilityAction(named: "Move left") { move(app, -1) }
+        .accessibilityAction(named: "Move right") { move(app, 1) }
+        .contextMenu { AppMenu(app: app) }
+    }
+
+    private func index(_ app: PhoneApp) -> Int? { state.favorites.firstIndex { $0.package == app.package } }
+    private func move(_ app: PhoneApp, _ step: Int) {
+        if let index = index(app) { state.moveFavorite(app.package, to: index + step) }
+    }
+
+    /// The app follows the pointer, and the others make room as soon as it is over their place.
+    private func dragged(_ app: PhoneApp, by way: CGSize) {
+        guard let now = index(app) else { return }
+        if drag.package != app.package {
+            drag.package = app.package
+            drag.start = now
+        }
+        let target = Self.target(from: drag.start, by: way, width: drag.width, count: state.favorites.count)
+        if target != now { withAnimation(still ? nil : .snappy(duration: 0.22)) { state.moveFavorite(app.package, to: target) } }
+        // Its own place has moved, so what is left of the way is less.
+        let home = Self.position(drag.start, width: drag.width), place = Self.position(target, width: drag.width)
+        drag.offset = CGSize(width: way.width + home.x - place.x, height: way.height + home.y - place.y)
+    }
+
+    private func letGo() {
+        drag.endedAt = Date()
+        withAnimation(still ? nil : .snappy(duration: 0.22)) {
+            drag.package = nil
+            drag.offset = .zero
+        }
+    }
+
+    static func position(_ index: Int, width: CGFloat) -> CGPoint {
+        CGPoint(x: CGFloat(index % columns) * width, y: CGFloat(index / columns) * (rowHeight + gap))
+    }
+
+    /// The place in the row that an app is over after it was dragged this far.
+    static func target(from index: Int, by way: CGSize, width: CGFloat, count: Int) -> Int {
+        guard width > 0, count > 0 else { return index }
+        let start = position(index, width: width)
+        let column = min(max(Int(((start.x + way.width) / width).rounded()), 0), columns - 1)
+        let row = min(max(Int(((start.y + way.height) / (rowHeight + gap)).rounded()), 0), (count - 1) / columns)
+        return min(row * columns + column, count - 1)
     }
 
     private func label<Tile: View>(_ name: String, @ViewBuilder tile: () -> Tile) -> some View {
@@ -160,6 +238,7 @@ struct AppsPage: View {
                 }
             }.font(.callout).frame(height: 24)
         }
+        .environment(\.isInPanel, true)
     }
 
     private var list: some View {
@@ -173,23 +252,30 @@ struct AppsPage: View {
     }
 
     private func row(_ app: PhoneApp) -> some View {
-        let pinned = state.isFavorite(app)
-        return HStack(spacing: 10) {
+        let pinned = state.isFavorite(app), isOpen = state.openWindow(of: app.package) != nil
+        return HStack(spacing: 4) {
             Button { state.launchApp(app) } label: {
                 HStack(spacing: 10) {
                     AppTile(app: app)
                     Text(app.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    if isOpen { Circle().fill(.primary.opacity(0.6)).frame(width: 4, height: 4).accessibilityLabel("Open") }
                     Spacer(minLength: 0)
                 }.frame(height: 37).contentShape(Rectangle())
-            }.buttonStyle(PanelPress(radius: 8, spread: 6)).disabled(state.isBusy)
+            }.buttonStyle(PanelPress(radius: 8, spread: 6)).disabled(state.isBusy).help(app.name)
             Button { state.toggleFavorite(app) } label: {
                 Image(systemName: pinned ? "pin.fill" : "pin").font(.system(size: 12))
-                    .foregroundStyle(pinned ? Color.blue : .secondary.opacity(0.7)).frame(width: 26, height: 30).contentShape(Rectangle())
+                    .foregroundStyle(pinned ? Color.blue : .secondary.opacity(0.8)).frame(width: 26, height: 30).contentShape(Rectangle())
             }
             .disabled(!pinned && state.favorites.count >= AppState.maxFavorites)
             .help(pinned ? "Unpin" : "Pin to the panel (up to \(AppState.maxFavorites))")
             .accessibilityLabel(pinned ? "Unpin \(app.name)" : "Pin \(app.name)")
+            Menu { AppMenu(app: app) } label: {
+                Image(systemName: "ellipsis").font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 22, height: 30).contentShape(Rectangle())
+            }
+            .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+            .help("More for \(app.name)").accessibilityLabel("More for \(app.name)")
         }
+        .contextMenu { AppMenu(app: app) }
     }
 
     private var empty: some View {

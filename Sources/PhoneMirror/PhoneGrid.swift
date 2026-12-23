@@ -54,7 +54,7 @@ struct PhoneGrid: NSViewRepresentable {
         grid.allowsMultipleSelection = true
         grid.allowsEmptySelection = true
         grid.backgroundColors = [.clear]
-        grid.register(GridItem.self, forItemWithIdentifier: GridItem.id)
+        grid.register(PhoneGridCell.self, forItemWithIdentifier: PhoneGridCell.id)
         grid.register(GridHeading.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: GridHeading.id)
         grid.dataSource = context.coordinator
         grid.delegate = context.coordinator
@@ -78,7 +78,7 @@ struct PhoneGrid: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
-        coordinator.grid?.visibleItems().forEach { ($0 as? GridItem)?.cell.leave() }
+        coordinator.grid?.visibleItems().forEach { ($0 as? PhoneGridCell)?.cell.leave() }
     }
 
     // MARK: -
@@ -126,8 +126,8 @@ struct PhoneGrid: NSViewRepresentable {
         }
 
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
-            let item = collectionView.makeItem(withIdentifier: GridItem.id, for: indexPath)
-            if let item = item as? GridItem, let entry = entry(at: indexPath) {
+            let item = collectionView.makeItem(withIdentifier: PhoneGridCell.id, for: indexPath)
+            if let item = item as? PhoneGridCell, let entry = entry(at: indexPath) {
                 item.cell.show(entry, look: parent.look, thumbnails: parent.thumbnails)
             }
             return item
@@ -144,11 +144,11 @@ struct PhoneGrid: NSViewRepresentable {
         }
 
         func collectionView(_ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem, forRepresentedObjectAt indexPath: IndexPath) {
-            (item as? GridItem)?.cell.leave()
+            (item as? PhoneGridCell)?.cell.leave()
         }
 
         func collectionView(_ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem, forRepresentedObjectAt indexPath: IndexPath) {
-            (item as? GridItem)?.cell.arrive()
+            (item as? PhoneGridCell)?.cell.arrive()
         }
 
         // MARK: Choosing
@@ -243,7 +243,7 @@ final class GridView: NSCollectionView {
               info.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: Self.filesOnly) else { return [] }
         let place = indexPathForItem(at: convert(info.draggingLocation, from: nil))
         let entry = place.flatMap { coordinator?.entry(at: $0) }
-        aim(at: entry?.file.isFolder == true ? place.flatMap { (item(at: $0) as? GridItem)?.cell } : nil)
+        aim(at: entry?.file.isFolder == true ? place.flatMap { (item(at: $0) as? PhoneGridCell)?.cell } : nil)
         actions.isTargeted(target == nil)
         return .copy
     }
@@ -355,7 +355,7 @@ final class GridHeading: NSView {
     }
 }
 
-final class GridItem: NSCollectionViewItem {
+final class PhoneGridCell: NSCollectionViewItem {
     static let id = NSUserInterfaceItemIdentifier("file")
     var cell: GridCell { view as! GridCell }
 

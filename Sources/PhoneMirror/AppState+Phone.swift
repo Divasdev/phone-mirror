@@ -151,6 +151,7 @@ extension AppState {
                                       details: result.combinedOutput))
         }
         phoneApps = (appListKey(phone), apps)
+        mac.icons.listRead(self)
     }
 
     /// A click on an app: its own Mac window or the mirror, whichever is chosen in the menu.

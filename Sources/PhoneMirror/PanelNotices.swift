@@ -36,6 +36,7 @@ extension AppState {
             list.append(.init(id: "apply", text: "Changes restart the mirror.", action: { [weak self] in self?.applyStreamChanges() },
                               button: "Apply Now"))
         }
+        list += mac.notices(for: self)
         if visibility != .off, case .failed = quickShareStatus, let line = quickShareLine {
             list.append(.init(id: "share-problem", text: line, symbol: "exclamationmark.triangle.fill", tone: .warning))
         }

@@ -41,6 +41,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// A phone app in the Dock was clicked (DockApps.swift). This can come before the app has finished starting.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        AppState.shared.mac.dock.open(urls, AppState.shared)
+    }
+
     /// Closing the Phone Files window must not quit the app: it lives in the menu bar.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false

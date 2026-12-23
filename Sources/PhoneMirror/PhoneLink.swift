@@ -44,6 +44,9 @@ final class PhoneLink: @unchecked Sendable {
         /// Keeps the phone from dozing off while the link is open (as if someone touched it now and then; no
         /// setting of the phone is changed). Needs `control`.
         var keepActive = false
+        /// Pocket mode without a mirror: Android must not doze off behind the dark screen (send `.screenPower(false)`
+        /// once the link is open), and the phone is locked when the link ends, also when it breaks.
+        var pocket = false
     }
 
     enum Problem: Error, Equatable {
@@ -201,6 +204,7 @@ final class PhoneLink: @unchecked Sendable {
         if !options.watchClipboard { result.append("clipboard_autosync=false") }
         if !options.wake { result.append("power_on=false") }
         if options.keepActive, options.control { result.append("keep_active=true") }
+        if options.pocket { result += ["keep_active=true", "power_off_on_close=true"] }
         return result
     }
 
@@ -521,6 +525,8 @@ enum PhoneCommand: Equatable {
     case getClipboard(Copy)
     case setClipboard(String, sequence: UInt64, paste: Bool)
     case torch(Bool)
+    /// Lights or darkens the phone's own screen. The picture goes on either way.
+    case screenPower(Bool)
 
     /// scrcpy's limit is 256 KB for the whole message.
     static let longestText = (1 << 18) - 14
@@ -567,6 +573,7 @@ enum PhoneCommand: Equatable {
             out.append(number: sequence)
             out.append(paste ? 1 : 0)
             out.append(text: text, limit: Self.longestText)
+        case .screenPower(let on): out.append(contentsOf: [10, on ? 1 : 0])
         case .rotate:     out.append(11)
         case .resetVideo: out.append(17)
         case .torch(let on): out.append(contentsOf: [18, on ? 1 : 0])

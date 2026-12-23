@@ -215,6 +215,7 @@ final class AppState: ObservableObject {
     let support: SupportAsk
     /// The tests put something else here, so that no card pops up on the screen while they run.
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
+    var presentError: (FriendlyError) -> Void = { $0.present() }
     let shortcuts: Shortcuts
     /// Which tools stand in the panel and in the toolbar (PanelTools.swift).
     let placement: ToolPlacement
@@ -295,6 +296,7 @@ final class AppState: ObservableObject {
         capture = CaptureTools(defaults: defaults)
         adb = tools?.adb ?? ToolLocator.findADB().map { ADB(executable: $0) }
         scrcpyURL = tools?.scrcpy ?? ToolLocator.findScrcpy()
+        mac.icons.mayRead = tools != nil || defaults === UserDefaults.standard
         isFirstLaunch = defaults.object(forKey: "settingsVersion") == nil
 
         // Version 2 of the settings introduced "Auto"; switch to it once.
@@ -423,6 +425,7 @@ final class AppState: ObservableObject {
     }
 
     func menuOpened() {
+        mac.icons.panelChanged(isOpen: true)
         expireVisibility()
         launchAtLogin = SMAppService.mainApp.status == .enabled
         Task {
@@ -444,6 +447,7 @@ final class AppState: ObservableObject {
     }
 
     func menuClosed() {
+        mac.icons.panelChanged(isOpen: false)
         refreshTimer?.invalidate()
         refreshTimer = nil
     }
@@ -514,7 +518,7 @@ final class AppState: ObservableObject {
 
     /// Last home Wi-Fi IP, and (if the last wireless connection was through the phone's
     /// hotspot) the Mac's current Wi-Fi router, which is the phone on a hotspot.
-    private func reconnectAddresses() -> [String] {
+    func reconnectAddresses() -> [String] {
         var addresses: [String] = []
         let hotspotIP = lastWasHotspot ? macRouterIP : nil
         if let hotspotIP { addresses.append(hotspotIP) }
@@ -979,7 +983,7 @@ final class AppState: ObservableObject {
         lastError = error
         busyMessage = nil
         if capture.presentation.holds(error) { return } // not in front of an audience; it is shown afterwards
-        error.present()
+        presentError(error)
     }
 
     func showLastErrorDetails() {
