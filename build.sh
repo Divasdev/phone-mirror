@@ -28,6 +28,12 @@ echo "==> 2/5 Creating the .app bundle…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_PATH" "$APP/Contents/MacOS/$EXECUTABLE"
+# Without the debug information: it holds the folders this was built in, and with them the Mac's user name.
+strip -S "$APP/Contents/MacOS/$EXECUTABLE"
+if LC_ALL=C grep -qaF "$HOME/" "$APP/Contents/MacOS/$EXECUTABLE"; then
+    echo "❌ The program still names the folder it was built in ($HOME). Not going on."
+    exit 1
+fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 if [ "$INSTALL" = "1" ]; then
     # This copy is the owner's own: its usage count goes in as test data, not the real numbers.
