@@ -83,6 +83,15 @@ enum Validation {
         return names.allSatisfy { isSafeFileName(String($0)) }
     }
 
+    /// A phone path between single quotes, for the few commands the phone's shell reads; nil when the path
+    /// can't stand there safely. Between single quotes that shell takes everything as it is except the quote
+    /// itself. The BYTES are searched, not Swift's characters: to Swift a quote followed by an accent mark is
+    /// one other character, so `contains("'")` doesn't find it, while the shell does.
+    static func quotedPhonePath(_ path: String) -> String? {
+        guard isSafePhonePath(path), !path.utf8.contains(UInt8(ascii: "'")) else { return nil }
+        return "'\(path)'"
+    }
+
     /// An Android app's package name, e.g. "com.whatsapp" or "org.mozilla.firefox": two or more
     /// parts joined by dots, each starting with a letter, made of letters, digits and "_".
     /// Nothing else gets through, so a name can be handed to the phone's shell safely.

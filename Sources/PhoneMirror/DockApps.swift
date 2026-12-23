@@ -90,7 +90,7 @@ enum LauncherBundle {
     }
 
     static func fileName(_ name: String) -> String {
-        let clean = QuickShareInbound.cleanFileName(name.replacingOccurrences(of: "/", with: "-"))
+        let clean = QuickShareInbound.cleanFileName(String(String.UnicodeScalarView(name.unicodeScalars.map { $0 == "/" ? "-" : $0 })))
         return String(clean.prefix(60)).trimmingCharacters(in: .whitespaces)
     }
 

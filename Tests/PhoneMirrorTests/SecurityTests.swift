@@ -147,10 +147,16 @@ private func sampleMessages() -> [Data] {
     #expect(refusedKeys > 1_500)
 }
 
+/// Names whose slashes Swift's characters don't show: glued to a joiner, an accent, a variation sign, or a sign
+/// that belongs to what follows it. Found in the review of 2026-12-23; until then the first one left the folder.
+private let hiddenSlashes = ["/\u{200D}../\u{200D}escaped.txt", "a/\u{301}b", "\u{600}/../\u{301}b", "/\u{FE0F}../\u{FE0F}c",
+                             "..\u{200D}/\u{200D}..\u{200D}/\u{200D}d", "\\\u{200D}..\\\u{301}e"]
+
 @Test func fileNamesAndLabelsFromAPhoneStayHarmless() {
     var rng = Seeded(state: 99)
     let nasty = ["../../../.ssh/authorized_keys", "/etc/passwd", ".hidden", "a\u{0}b", "a\nb.txt", "\u{202E}gpj.exe",
-                 String(repeating: "x", count: 5000), "", ".", "..", "~/.zshrc", "con\u{7F}trol", "back\\slash"]
+                 String(repeating: "x", count: 5000), "", ".", "..", "~/.zshrc", "con\u{7F}trol", "back\\slash",
+                 "x" + String(repeating: "\u{301}", count: 400) + ".jpg"] + hiddenSlashes
     var inputs = nasty
     for _ in 0..<3_000 {
         let scalars = (0..<Int.random(in: 0...60, using: &rng)).compactMap { _ in
@@ -161,11 +167,28 @@ private func sampleMessages() -> [Data] {
     for raw in inputs {
         let name = QuickShareInbound.cleanFileName(raw)
         #expect(!name.isEmpty)
-        #expect(!name.contains("/") && !name.hasPrefix("."))
+        // By code point: `contains("/")` doesn't see a "/" that is followed by an accent or a joiner.
+        #expect(!name.unicodeScalars.contains("/") && name.unicodeScalars.first != ".", "\(raw.debugDescription)")
+        #expect(Validation.isSafeFileName(name))
         #expect(!name.unicodeScalars.contains { $0.value < 0x20 || $0.value == 0x7F })
         #expect(name.utf8.count <= 255)
         _ = QuickShareInbound.cleanLabel(raw, fallback: "a phone")
     }
+}
+
+/// The few commands the phone's shell reads: no file name can end the quotes it stands in.
+@Test func aFileNameCannotBecomeACommandOnThePhone() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let mac = try phone.macFolder("mac")
+    #expect(Validation.quotedPhonePath("/sdcard/DCIM/$(id) `id`; id.jpg") == "'/sdcard/DCIM/$(id) `id`; id.jpg'") // harmless in quotes
+    for (number, name) in ["it's.jpg", "a'\u{301};id;'\u{301}.jpg", "a'\u{200D};id;'\u{200D}.jpg", "a\u{600}';id;\u{600}'.jpg"].enumerated() {
+        let path = "/sdcard/DCIM/" + name
+        #expect(Validation.quotedPhonePath(path) == nil)
+        #expect(phone.adb.sizeBlocking(of: path, serial: phone.serial) == nil)
+        #expect(!phone.adb.readStartBlocking(of: path, bytes: 65_536, into: mac.appendingPathComponent("\(number)"), serial: phone.serial))
+    }
+    #expect(phone.calls.isEmpty) // the phone was never asked
 }
 
 @Test func whatAdbAndScrcpyPrintIsReadSafely() {

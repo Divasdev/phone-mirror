@@ -130,10 +130,10 @@ extension ADB {
     }
 
     /// How big a file on the phone is right now, or nil. The phone's shell reads this command, so the path is
-    /// checked and stands between single quotes; a path with a quote in it isn't asked about.
+    /// checked and quoted; a path with a quote in it isn't asked about.
     func sizeBlocking(of phonePath: String, serial: String) -> Int64? {
-        guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath), !phonePath.contains("'") else { return nil }
-        let result = ProcessRunner.runBlocking(executable, ["-s", serial, "shell", "stat", "-c", "%s", "'\(phonePath)'"],
+        guard Validation.isSafeSerial(serial), let quoted = Validation.quotedPhonePath(phonePath) else { return nil }
+        let result = ProcessRunner.runBlocking(executable, ["-s", serial, "shell", "stat", "-c", "%s", quoted],
                                                environment: environment, timeout: 5)
         return result.succeeded ? Int64(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0 >= 0 ? $0 : nil } : nil
     }

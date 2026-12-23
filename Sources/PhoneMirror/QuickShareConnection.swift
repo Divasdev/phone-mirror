@@ -376,6 +376,8 @@ final class QuickShareInbound: @unchecked Sendable {
                 var made: (URL, FileHandle)?
                 for _ in 0..<20 where made == nil { // another program may take a name first: try the next one
                     let name = FileTransfers.freeName(for: Self.cleanFileName(file.name), taken: &taken)
+                    // Checked once more right where it counts: only ever a name inside this folder, never a path.
+                    guard Validation.isSafeFileName(name) else { throw Problem("a file has a name this Mac can’t use") }
                     let url = saveFolder.appendingPathComponent(name)
                     // O_EXCL: fail rather than open something that already exists.
                     let descriptor = Darwin.open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
@@ -537,17 +539,20 @@ final class QuickShareInbound: @unchecked Sendable {
     /// A file name that is safe to create in Downloads: only the last part of a path, no
     /// control characters, no ":" or "/", not hidden (no leading dot), and not too long.
     static func cleanFileName(_ raw: String) -> String {
-        let lastPart = raw.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? ""
+        // Everything here looks at single code points, never at Swift's characters: to Swift a "/" followed
+        // by an accent or an invisible joiner is one other character, but to the Mac's disk it is still a "/".
+        // The slashes are looked for last, when nothing is removed any more that could have hidden one.
         var scalars = String.UnicodeScalarView()
-        for scalar in lastPart.unicodeScalars {
+        for scalar in raw.unicodeScalars {
             let isControl = scalar.value < 0x20 || (0x7F...0x9F).contains(scalar.value)
             let isHiddenFormatting = (0x200B...0x200F).contains(scalar.value) || (0x202A...0x202E).contains(scalar.value)
                 || (0x2066...0x2069).contains(scalar.value) || scalar.value == 0xFEFF
             if isControl || isHiddenFormatting { continue }
             scalars.append(scalar == ":" ? "-" : scalar)
         }
-        var name = String(scalars).trimmingCharacters(in: .whitespaces)
-        while let first = name.first, first == "." || first.isWhitespace { name.removeFirst() }
+        let lastPart = scalars.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? Substring.UnicodeScalarView()
+        let visible = lastPart.drop { $0 == "." || $0.properties.isWhitespace }
+        var name = String(String.UnicodeScalarView(visible)).trimmingCharacters(in: .whitespaces)
         if name.isEmpty { return "file" }
 
         // Keep the ending (".jpg") when shortening.
@@ -556,8 +561,9 @@ final class QuickShareInbound: @unchecked Sendable {
             ending = String(name[dot...])
             name = String(name[..<dot])
         }
-        while name.utf8.count + ending.utf8.count > 200 { name.removeLast() }
-        return name + ending
+        while name.utf8.count + ending.utf8.count > 200 { name.unicodeScalars.removeLast() }
+        let clean = name + ending
+        return Validation.isSafeFileName(clean) ? clean : "file"
     }
 
     /// A device name or a title, made safe to show: one line, no invisible characters, short.

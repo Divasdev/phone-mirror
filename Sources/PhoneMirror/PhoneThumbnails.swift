@@ -407,13 +407,13 @@ extension ADB {
     func readStartBlocking(of path: String, bytes: Int64, into file: URL, serial: String,
                            onStart: ((Process) -> Void)? = nil) -> Bool {
         let block: Int64 = 16 * 1024
-        guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(path), !path.contains("'"),
+        guard Validation.isSafeSerial(serial), let quoted = Validation.quotedPhonePath(path),
               (block...4 * 1024 * 1024).contains(bytes) else { return false }
         let descriptor = open(file.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { return false }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         defer { try? handle.close() }
-        let result = ProcessRunner.runBlocking(executable, ["-s", serial, "exec-out", "dd if='\(path)' bs=\(block) count=\(bytes / block) 2>/dev/null"],
+        let result = ProcessRunner.runBlocking(executable, ["-s", serial, "exec-out", "dd if=\(quoted) bs=\(block) count=\(bytes / block) 2>/dev/null"],
                                                environment: environment, timeout: 15, standardOutput: handle, onStart: onStart)
         return result.succeeded
     }
