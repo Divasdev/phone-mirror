@@ -7,7 +7,8 @@ import Testing
 ///
 /// Files next to the scripts say how they behave: "slow" (the phone takes long to answer), "gone" (no phone),
 /// "unplugged" (the running windows lose it), "displays.txt" (which app is on which display),
-/// "refuses-<package>" (Android won't start it on another display).
+/// "refuses-<package>" (Android won't start it on another display), "more-phones.txt" (more lines for the list of
+/// phones), "same-phone.txt" (every phone in the list says this is its serial number).
 struct AppsPhone {
     let root: URL
     let serial: String
@@ -94,6 +95,8 @@ struct AppsPhone {
             print("package:" + app)
     elif line.startswith("pm path"):
         print("package:/data/app/x/base.apk")
+    elif line == "getprop ro.serialno":
+        print(text("same-phone.txt") or args[1])
     elif line.startswith("dumpsys activity"):
         sys.stdout.write(text("displays.txt"))
     elif line.startswith("unzip"):

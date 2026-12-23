@@ -512,7 +512,7 @@ final class AppState: ObservableObject {
 
     /// Last home Wi-Fi IP, and (if the last wireless connection was through the phone's
     /// hotspot) the Mac's current Wi-Fi router, which is the phone on a hotspot.
-    private func reconnectAddresses() -> [String] {
+    func reconnectAddresses() -> [String] {
         var addresses: [String] = []
         let hotspotIP = lastWasHotspot ? macRouterIP : nil
         if let hotspotIP { addresses.append(hotspotIP) }

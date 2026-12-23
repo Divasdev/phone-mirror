@@ -6,6 +6,7 @@ final class MacTools: ToolArea {
     let defaults: UserDefaults
     let icons: AppIcons
     let mini: MiniMirror
+    let dock: DockApps
 
     // App windows (PhoneWindows.swift, WindowPlaces.swift)
     /// The windows whose picture has arrived.
@@ -26,15 +27,17 @@ final class MacTools: ToolArea {
             : FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-icons-\(UUID().uuidString)")
         icons = AppIcons(folder: caches) { PhoneProfiles(defaults: defaults).id(for: $0) }
         mini = MiniMirror(defaults: defaults)
+        dock = DockApps(defaults: defaults)
         mini.onChange = { [weak self] in self?.objectWillChange.send() }
     }
 
     /// The apps the person chose to keep on this Mac. Only their icons are saved on its disk.
-    func keptApps(_ state: AppState) -> Set<String> { Set(state.favorites.map(\.package)) }
+    func keptApps(_ state: AppState) -> Set<String> { Set(state.favorites.map(\.package) + dock.launchers.map(\.app.package)) }
 
     func quit(_ state: AppState) {
         lostMessage?.cancel()
         mini.quit()
+        dock.quit()
         icons.stop()
     }
 
@@ -47,11 +50,16 @@ final class MacTools: ToolArea {
                  isOn: mini.isOpen, isEnabled: mini.isOpen || (state.adb != nil && hasPhone && !state.isBusy)) { [weak self, weak state] in
                 if let state { self?.mini.toggle(state) }
             },
+            Tool(id: .dockApps, title: "Dock Apps", symbol: "dock.arrow.down.rectangle", tint: .purple,
+                 help: "Phone apps with their own icon in the Dock and in Spotlight") { [weak self, weak state] in
+                if let state { self?.dock.show(state) }
+            },
         ]
     }
 
+    func appStarted(_ state: AppState) { dock.started(state) }
     func mirrorChanged(_ state: AppState) { mini.mirrorChanged(state) }
-    var isBusy: Bool { mini.isOpen }
+    var isBusy: Bool { mini.isOpen || dock.opening.isBusy || dock.adding != nil }
     var hidesToolbar: Bool { mini.hidesMirror }
 }
 

@@ -34,10 +34,15 @@ if [ "$INSTALL" = "1" ]; then
     /usr/libexec/PlistBuddy -c "Add :PMUsageCountTestMode bool true" "$APP/Contents/Info.plist"
 fi
 
+echo "    Compiling the small program for phone apps in the Dock…"
+mkdir -p "$APP/Contents/Helpers"
+clang -fobjc-arc -Os -Wall -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 -framework AppKit \
+    Launcher/main.m -o "$APP/Contents/Helpers/phone-app"
+
 if [ "$ENGINE" = "bundled" ]; then
     echo "    Putting the mirroring engine (scrcpy + adb) inside the app…"
     Scripts/fetch_engine.sh
-    mkdir -p "$APP/Contents/Helpers" "$APP/Contents/Resources/Engine"
+    mkdir -p "$APP/Contents/Resources/Engine"
     cp Vendor/engine/scrcpy Vendor/engine/adb "$APP/Contents/Helpers/"
     cp Vendor/engine/scrcpy-server Vendor/engine/scrcpy.png Vendor/engine/disconnected.png \
        "$APP/Contents/Resources/Engine/"
@@ -69,6 +74,7 @@ else
     echo "==> 4/5 Signing as ${SIGN_IDENTITY} (hardened runtime)…"
     TIMESTAMP="--timestamp" # Apple's notary service requires a signed time
 fi
+codesign --force --sign "$SIGN_IDENTITY" --options runtime $TIMESTAMP "$APP/Contents/Helpers/phone-app"
 if [ "$ENGINE" = "bundled" ]; then
     # From the inside out: scrcpy first, then the app around it. adb is left alone: it keeps
     # Google's own signature, which is checked here.

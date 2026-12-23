@@ -58,6 +58,7 @@ struct AppMenu: View {
         } else {
             Button("Pin to the Panel") { state.toggleFavorite(app) }.disabled(state.favorites.count >= AppState.maxFavorites)
         }
+        Button("Add to Mac…") { state.mac.dock.add(app, state) }.disabled(state.mac.dock.adding != nil)
     }
 }
 
