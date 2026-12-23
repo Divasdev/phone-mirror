@@ -45,6 +45,9 @@ final class FileTransfers: @unchecked Sendable {
     /// batch went once nothing is left to copy.
     var onActivity: ((String) -> Void)?
     var onFinished: ((Summary) -> Void)?
+    /// Bytes that have reached the phone so far, counted over the whole batch. Called on the main thread. When
+    /// somebody listens, the phone is asked once a second how much of a big file has arrived.
+    var onProgress: ((Int64) -> Void)?
 
     private let lock = NSLock()
     private var running: Process?
@@ -76,9 +79,13 @@ final class FileTransfers: @unchecked Sendable {
                 return
             }
             var taken = Set(existing.map { $0.name.lowercased() })
+            var arrived: Int64 = 0
 
             for (index, url) in urls.enumerated() {
-                if isCancelled { break }
+                if isCancelled {
+                    note(unsent: Array(urls[index...]))
+                    break
+                }
                 let original = url.lastPathComponent
                 guard Validation.isSafeFileName(original) else {
                     note(unsent: [url])
@@ -94,9 +101,16 @@ final class FileTransfers: @unchecked Sendable {
                 announce("Copying to your phone: \(original)" + Self.counter(index, of: urls.count))
 
                 let bytes = values.isDirectory == true ? nil : values.fileSize.map(Int64.init)
+                let growth = onProgress == nil || (bytes ?? 0) < Self.bigFile ? nil
+                    : GrowthWatch(of: folder.path(of: name), using: adb, serial: serial) { [arrived] size in
+                        self.report(arrived + min(size, bytes ?? 0))
+                    }
                 let result = adb.pushBlocking(url, to: folder.path(of: name), serial: serial,
                                               timeout: Self.timeout(forBytes: bytes), onStart: track)
-                if result.succeeded { note(sent: url) } else if !isCancelled { note(unsent: [url]) }
+                growth?.stop()
+                arrived += bytes ?? 0
+                report(arrived)
+                if result.succeeded { note(sent: url) } else { note(unsent: [url]) }
                 record(name, failure: result.succeeded ? nil : failureText(for: result))
             }
         }
@@ -218,6 +232,12 @@ final class FileTransfers: @unchecked Sendable {
         summary.unsent += urls
     }
 
+    private static let bigFile: Int64 = 8 << 20
+
+    private func report(_ bytes: Int64) {
+        DispatchQueue.main.async { self.onProgress?(bytes) }
+    }
+
     private func announce(_ text: String) {
         let waiting = queue.operationCount - 1 // everything except the copy that is running
         let line = waiting > 0 ? "\(text) · \(waiting) more waiting" : text
@@ -299,5 +319,30 @@ final class FileTransfers: @unchecked Sendable {
         // Anything else: adb's own last line.
         let lastLine = result.combinedOutput.split(separator: "\n").last.map(String.init) ?? "adb gave no reason"
         return lastLine.replacingOccurrences(of: "adb: error: ", with: "")
+    }
+}
+
+/// Asks the phone once a second how big a file has become there, while it is being copied. `adb push` itself only
+/// shows its progress in a Terminal. If the phone doesn't say, there is simply no number.
+private final class GrowthWatch: @unchecked Sendable {
+    private let timer: DispatchSourceTimer
+    private let lock = NSLock()
+    private var stopped = false
+
+    init(of path: String, using adb: ADB, serial: String, grown: @escaping (Int64) -> Void) {
+        timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "phonemirror.transfers.growth", qos: .utility))
+        timer.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(200))
+        timer.setEventHandler { [weak self] in
+            guard let size = adb.sizeBlocking(of: path, serial: serial), let self else { return }
+            self.lock.lock(); defer { self.lock.unlock() }
+            if !self.stopped { grown(size) }
+        }
+        timer.resume()
+    }
+
+    func stop() {
+        lock.lock(); defer { lock.unlock() }
+        stopped = true
+        timer.cancel()
     }
 }

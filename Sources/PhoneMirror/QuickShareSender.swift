@@ -21,6 +21,7 @@ enum OutgoingShare: Equatable {
 enum SendResult: Equatable {
     case sent
     case opened             // a link, on the phone that is connected to the app
+    case onClipboard        // a text, on that phone's clipboard
     case declined
     case noSpace
     case notSupported       // the phone doesn't take this kind of thing
@@ -104,10 +105,12 @@ final class QuickShareOutbound: @unchecked Sendable {
         static let goodbyeSeconds = 15.0
     }
 
-    /// One file, already open for reading, with the size it had when it was offered.
+    /// One file, with the size it had when it was offered. It is opened when its turn comes: a program may only
+    /// have 256 files open at once. By then it has to be the same file still, not another one with its name.
     struct Item {
         let offer: SharingFrame.FileOffer
-        let handle: FileHandle
+        let url: URL
+        let device: dev_t, number: ino_t
     }
 
     struct Unreadable: Error { let name: String }
@@ -129,6 +132,7 @@ final class QuickShareOutbound: @unchecked Sendable {
     private var channel: SecureChannel?
 
     private var items: [Item]
+    private var reading: FileHandle?
     private let text: (offer: SharingFrame.TextOffer, data: Data)?
     private let totalBytes: Int64
     private var current = 0
@@ -144,7 +148,7 @@ final class QuickShareOutbound: @unchecked Sendable {
     private var lastMoved = Date()
     private var lastKeepAlive = Date()
 
-    /// Opens every file first, so that one that can't be read is reported before anything is sent.
+    /// Tries every file first, so that one that can't be read is reported before anything is sent.
     init(_ share: OutgoingShare, to endpoint: NWEndpoint, queue: DispatchQueue, macName: String,
          qr: ShareQRCode? = nil, isAllowedPeer: @escaping (NWEndpoint) -> Bool, events: Events) throws {
         let parameters = NWParameters.tcp
@@ -157,7 +161,7 @@ final class QuickShareOutbound: @unchecked Sendable {
         self.events = events
         switch share {
         case .files(let urls):
-            items = try urls.map(Self.open)
+            items = try urls.map(Self.check)
             text = nil
             totalBytes = items.reduce(0) { $0 + $1.offer.size }
         case .text(let string):
@@ -171,8 +175,9 @@ final class QuickShareOutbound: @unchecked Sendable {
         }
     }
 
-    private static func open(_ url: URL) throws -> Item {
+    private static func check(_ url: URL) throws -> Item {
         guard let handle = try? FileHandle(forReadingFrom: url) else { throw Unreadable(name: url.lastPathComponent) }
+        defer { try? handle.close() }
         var facts = stat()
         guard fstat(handle.fileDescriptor, &facts) == 0, facts.st_mode & S_IFMT == S_IFREG else {
             throw Unreadable(name: url.lastPathComponent)
@@ -181,7 +186,17 @@ final class QuickShareOutbound: @unchecked Sendable {
             ?? (url.pathExtension.lowercased() == "apk" ? "application/vnd.android.package-archive" : "application/octet-stream")
         return Item(offer: .init(name: QuickShareInbound.cleanFileName(url.lastPathComponent),
                                  payloadID: .random(in: .min ... .max), size: Int64(facts.st_size), mimeType: mime),
-                    handle: handle)
+                    url: url, device: facts.st_dev, number: facts.st_ino)
+    }
+
+    private static func open(_ item: Item) -> FileHandle? {
+        guard let handle = try? FileHandle(forReadingFrom: item.url) else { return nil }
+        var facts = stat()
+        guard fstat(handle.fileDescriptor, &facts) == 0, facts.st_dev == item.device, facts.st_ino == item.number else {
+            try? handle.close()
+            return nil
+        }
+        return handle
     }
 
     // MARK: Start and stop (call these on `queue`)
@@ -370,7 +385,8 @@ final class QuickShareOutbound: @unchecked Sendable {
         var body = Data()
         if offset < size {
             let wanted = Int(min(Int64(Limits.piece), size - offset))
-            guard let read = try? item.handle.read(upToCount: wanted), !read.isEmpty else {
+            if offset == 0 { reading = Self.open(item) }
+            guard let read = try? reading?.read(upToCount: wanted), !read.isEmpty else {
                 return end(.failed("“\(item.offer.name)” changed or couldn’t be read while it was being sent"))
             }
             body = read
@@ -391,7 +407,8 @@ final class QuickShareOutbound: @unchecked Sendable {
         }
         offset += Int64(body.count)
         if isLast {
-            try? item.handle.close()
+            try? reading?.close()
+            reading = nil
             current += 1
             offset = 0
         }
@@ -463,7 +480,8 @@ final class QuickShareOutbound: @unchecked Sendable {
         stage = .closed
         watchdog?.cancel()
         watchdog = nil
-        for item in items { try? item.handle.close() }
+        try? reading?.close()
+        reading = nil
         items = []
 
         // Let what was just sent go out, then close. The timer is a backstop.

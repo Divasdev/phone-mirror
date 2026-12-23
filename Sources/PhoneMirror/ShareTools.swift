@@ -80,6 +80,7 @@ final class ShareTools: ToolArea {
         clipboard.quit()
         RecentPhotos.shared.quit()
         FileBrowser.shared.windowClosed()
+        PhoneSending.shared.windowClosed()
     }
 }
 

@@ -90,6 +90,27 @@ private func temporaryFiles(_ contents: [(String, Data)]) throws -> (folder: URL
     #expect(sender.progress == sender.progress.sorted())
 }
 
+/// Files are opened when it is their turn (a program can't have hundreds open), so one of them can be
+/// another file by then. That one isn't sent.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func aFileThatWasExchangedMeanwhileIsNotSent() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let (folder, files) = try temporaryFiles((0..<40).map { ("\($0).txt", Data("file \($0)".utf8)) })
+    defer { try? FileManager.default.removeItem(at: folder) }
+    #expect(try await Sender(.files(files), port: mac.port).run() == .sent)
+    try await waitUntil { mac.files.count == 40 }
+    #expect(mac.data("39.txt") == Data("file 39".utf8))
+
+    let sender = try Sender(.files(files), port: mac.port)
+    try FileManager.default.removeItem(at: files[20])
+    let other = folder.appendingPathComponent("other")
+    try Data("secret!".utf8).write(to: other)
+    try FileManager.default.moveItem(at: other, to: files[20])
+    guard case .failed(let why) = try await sender.run() else { Issue.record("it was sent"); return }
+    #expect(why.contains("20.txt"))
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(1))) func textAndLinksCanBeSent() async throws {
     for (text, expected) in [("Buy milk 🥛\nand bread", ShareResult.text("Buy milk 🥛\nand bread")),

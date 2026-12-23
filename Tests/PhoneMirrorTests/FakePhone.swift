@@ -258,6 +258,10 @@ struct FakePhone {
             print("Starting: Intent { act=%s }" % rest[3])
         elif line == "dumpsys power | grep -m 1 mWakefulness=":
             print("  mWakefulness=" + (text("wakefulness.txt") or "Awake"))
+        elif rest[:3] == ["stat", "-c", "%s"] and len(rest) == 4 and rest[3][0] == rest[3][-1] == "'" and "'" not in rest[3][1:-1]:
+            if not os.path.exists(local(rest[3][1:-1])):
+                fail("No such file or directory")
+            print(os.path.getsize(local(rest[3][1:-1])))
         elif line == "settings put global adb_wifi_enabled 0":
             if flag("connected"):
                 os.remove(os.path.join(here, "connected"))

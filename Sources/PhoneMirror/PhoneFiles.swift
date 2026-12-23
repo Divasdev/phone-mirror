@@ -129,6 +129,15 @@ extension ADB {
                                          environment: environment, timeout: timeout, onStart: onStart)
     }
 
+    /// How big a file on the phone is right now, or nil. The phone's shell reads this command, so the path is
+    /// checked and stands between single quotes; a path with a quote in it isn't asked about.
+    func sizeBlocking(of phonePath: String, serial: String) -> Int64? {
+        guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath), !phonePath.contains("'") else { return nil }
+        let result = ProcessRunner.runBlocking(executable, ["-s", serial, "shell", "stat", "-c", "%s", "'\(phonePath)'"],
+                                               environment: environment, timeout: 5)
+        return result.succeeded ? Int64(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0 >= 0 ? $0 : nil } : nil
+    }
+
     /// `adb pull -a`: copies a phone file or folder to this exact path on the Mac,
     /// keeping its date.
     func pullBlocking(_ phonePath: String, to local: URL, serial: String, timeout: TimeInterval,

@@ -98,6 +98,17 @@ extension ADB {
         return Validation.isSafePackageName(package) ? package : nil
     }
 
+    /// Shows the phone's Downloads folder on the phone, in whatever app the phone uses for it. False when it
+    /// has none. A sleeping phone is woken first.
+    func showDownloads(serial: String) async -> Bool {
+        guard Validation.isSafeSerial(serial) else { return false }
+        if await isAwake(serial: serial) == false {
+            _ = await run(["-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout: 6)
+        }
+        let result = await run(["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW_DOWNLOADS"], timeout: 8)
+        return result.succeeded && !result.combinedOutput.contains("Error")
+    }
+
     /// Opens a web address in the phone's browser. The phone's shell reads this command, so only
     /// addresses made of harmless characters get through, inside single quotes.
     func openLink(_ link: String, serial: String) async -> Bool {
@@ -109,10 +120,14 @@ extension ADB {
 
 extension AppState {
     /// The phone "Send to Phone" can reach without any scanning.
-    var phoneToSendTo: ConnectedPhone? {
-        guard let phone = currentPhone, phone.isReady else { return nil }
-        return ConnectedPhone(name: phone.model?.replacingOccurrences(of: "_", with: " ") ?? "Your phone", serial: phone.serial,
-                              isMirrored: isMirroring && mirroredSerial == phone.serial, isDark: phoneIsDark)
+    var phoneToSendTo: ConnectedPhone? { currentPhone.flatMap { $0.isReady ? connected($0) : nil } }
+    /// All of them, when several are connected.
+    var phonesToSendTo: [ConnectedPhone] { readyPhones.map(connected) }
+
+    private func connected(_ phone: Device) -> ConnectedPhone {
+        let mirrored = isMirroring && mirroredSerial == phone.serial
+        return ConnectedPhone(name: phone.shownName, serial: phone.serial, isMirrored: mirrored, isDark: mirrored && phoneIsDark,
+                              isWireless: phone.connection == .wifi)
     }
 
     /// The running mirror keeps the phone's screen dark right now.

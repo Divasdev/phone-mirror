@@ -138,6 +138,11 @@ final class SmartClipboard: ObservableObject {
 
     /// What is on the Mac's clipboard now.
     func contents() -> Contents {
+        let found = Self.contents(of: pasteboard)
+        return found == .nothing && access.answer() == .never ? .notAllowed : found
+    }
+
+    static func contents(of pasteboard: NSPasteboard) -> Contents {
         let types = pasteboard.types ?? []
         if types.contains(.fileURL),
            let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty {
@@ -149,8 +154,12 @@ final class SmartClipboard: ObservableObject {
             if type != .tiff { return .picture(data) }
             if PhoneThumbnail.safeSource(data) != nil, let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) { return .picture(png) }
         }
-        let offersSomething = types.contains { [.string, .fileURL, .png, .tiff].contains($0) }
-        return offersSomething || access.answer() == .never ? .notAllowed : .nothing
+        // It offers something and doesn't give it: macOS, or its owner, said no.
+        return types.contains { [.string, .fileURL, .png, .tiff].contains($0) } ? .notAllowed : .nothing
+    }
+
+    static func pictureName(_ data: Data) -> String {
+        "Picture from Mac." + (data.starts(with: [0xFF, 0xD8]) ? "jpg" : "png")
     }
 
     func pasteToPhone(_ phone: Phone?) {
@@ -159,8 +168,7 @@ final class SmartClipboard: ObservableObject {
         case .files(let files):
             handOver(.files(files))
         case .picture(let data):
-            let ending = data.starts(with: [0xFF, 0xD8]) ? "jpg" : "png"
-            handOver(.document(data, name: "Picture from Mac.\(ending)",
+            handOver(.document(data, name: Self.pictureName(data),
                                why: "Android can’t take a picture from the clipboard, so it goes to the phone’s Downloads folder as a file."))
         case .nothing:
             tell(ActionNotice(symbol: "clipboard", title: "Nothing to paste", detail: "Copy a text on this Mac first.", isProblem: true))

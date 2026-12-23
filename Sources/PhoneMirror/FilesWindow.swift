@@ -50,6 +50,8 @@ final class FilesWindowController: NSObject, NSWindowDelegate {
 /// else takes them. A window with files on the phone also lends itself to Quick Look.
 final class FilesWindow: NSWindow {
     var previewer: PhonePreviews?
+    /// Command-V while no text is being edited. False: nothing on the clipboard was of use.
+    var paste: (() -> Bool)?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let held = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -63,7 +65,9 @@ final class FilesWindow: NSWindow {
         switch key {
         case "a": return NSApp.sendAction(#selector(NSResponder.selectAll(_:)), to: nil, from: nil)
         case "c": return NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)
-        case "v": return NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+        case "v":
+            if let paste, !(firstResponder is NSText) { return paste() }
+            return NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
         case "x": return NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil)
         case "z": return NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
         default:  return false
