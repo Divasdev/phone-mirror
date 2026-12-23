@@ -66,6 +66,8 @@ Click the phone name at the top of the panel for network details, pairing, wirel
   new version starts; to new people, after their first mirror that ran for a while; never at the very first
   launch). Settings opens it again. Its buttons open an email to contactphonemirror@gmail.com and the Mac's share menu
   with the website's link; the app itself sends nothing.
+- **Something big is coming**: a note, shown once per Mac in 1.6.3, that says Phone Mirror 2.0 is on its way. Never at
+  the very first launch, never while mirroring, and not when a newer version is already out.
 - **Phone Files (drag & drop)**: a small window that shows the phone's folders. Drag files in to send them to
   the phone, drag files out to copy them to the Mac. See "Copying files" below.
 - **Quick Share**: choose a visibility duration and the Mac shows up in the Quick Share list of Android
@@ -372,6 +374,7 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/AppState+Quality.swift` | When and how the connection quality is measured |
 | `Sources/PhoneMirror/AppState+Phone.swift` | Take Screenshot, the battery line, Open an App |
 | `Sources/PhoneMirror/WirelessPairing.swift` | Pair Without Cable: the QR code, the pairing steps and its window |
+| `Sources/PhoneMirror/BigUpdateNote.swift` | "Something big is coming": the one-time note about 2.0 |
 | `Sources/PhoneMirror/ThankYouWindow.swift` | "A Note from Divas": the thank-you, when it is shown, its window |
 | `Sources/PhoneMirror/UpdateCheck.swift` | The daily look for a new version, and the update window |
 | `website/whats-new.json` | What is new in the current version: the update window and the download page read it |

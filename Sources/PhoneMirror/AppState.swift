@@ -316,6 +316,8 @@ final class AppState: ObservableObject {
             // A newer version? Looked for a little later, so it never competes with the start.
             try? await Task.sleep(for: .seconds(13))
             await checkForUpdateIfDue()
+            // Only once it is known that nothing newer is out: "2.0 is on its way" (BigUpdateNote.swift).
+            presentBigUpdateNoteIfDue()
         }
     }
 
@@ -577,6 +579,7 @@ final class AppState: ObservableObject {
         }
         // A newer version found while mirroring waited until now, so it never interrupted.
         presentUpdateIfDue()
+        if stoppedByUser || exitCode == 0 { presentBigUpdateNoteIfDue() }
         Task { await refresh() }
     }
 
@@ -721,9 +724,19 @@ final class AppState: ObservableObject {
     func presentUpdateIfDue() {
         guard let version = availableUpdate else { return }
         let busy = isMirroring || isBusy || ThankYouWindowController.shared.isVisible
-            || UpdateWindowController.shared.isVisible
+            || UpdateWindowController.shared.isVisible || BigUpdateWindowController.shared.isVisible
         guard updates.mayPresent(version, busy: busy) else { return }
         UpdateWindowController.shared.show(version, installed: Self.appVersion)
+    }
+
+    /// Tells people once that 2.0 is on its way (see BigUpdateNote.swift).
+    func presentBigUpdateNoteIfDue() {
+        let busy = isMirroring || isBusy || ThankYouWindowController.shared.isVisible
+            || UpdateWindowController.shared.isVisible
+        guard BigUpdateNote.isDue(defaults: defaults, isFirstLaunch: isFirstLaunch, busy: busy,
+                                  newerVersionIsOut: availableUpdate != nil) else { return }
+        defaults.set(true, forKey: BigUpdateNote.shownKey)
+        BigUpdateWindowController.shared.show(tellsAboutUpdates: updates.isOn)
     }
 
     /// The "Update to …" line at the top of the menu: shows the window, "Later" or not.

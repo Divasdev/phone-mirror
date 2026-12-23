@@ -147,3 +147,28 @@ private let png = ADB.pngSignature + Data("pretend picture".utf8)
     #expect(!ThankYouNote.isDue(.launch, defaults: defaults, isFirstLaunch: false))
     #expect(!ThankYouNote.isDue(.itJustWorked, defaults: defaults, isFirstLaunch: false))
 }
+
+@MainActor
+@Test func theBigUpdateNoteComesOnceAndNeverInTheWay() throws {
+    let suite = "phonemirror-tests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    func isDue(firstLaunch: Bool = false, busy: Bool = false, newer: Bool = false) -> Bool {
+        BigUpdateNote.isDue(defaults: defaults, isFirstLaunch: firstLaunch, busy: busy, newerVersionIsOut: newer)
+    }
+
+    // The thank-you note comes first; the two never come together.
+    #expect(!isDue())
+    defaults.set(true, forKey: ThankYouNote.shownKey)
+    #expect(isDue())
+
+    // Not at the very first launch, not while mirroring or over another window, and not when a newer
+    // version is already out.
+    #expect(!isDue(firstLaunch: true))
+    #expect(!isDue(busy: true))
+    #expect(!isDue(newer: true))
+
+    // Once shown, never again.
+    defaults.set(true, forKey: BigUpdateNote.shownKey)
+    #expect(!isDue())
+}

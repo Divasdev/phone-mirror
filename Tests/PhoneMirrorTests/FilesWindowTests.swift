@@ -280,6 +280,29 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     window.close()
 }
 
+/// Pictures of the "2.0 is on its way" note, with the update notice switched on and off:
+///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheBigUpdateNote
+@MainActor
+@Test(.timeLimit(.minutes(1))) func pictureOfTheBigUpdateNote() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    for (name, tells) in [("big-update.png", true), ("big-update-notices-off.png", false)] {
+        let host = NSHostingView(rootView: BigUpdateView(tellsAboutUpdates: tells))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 340),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = "Coming Soon"
+        window.isReleasedWhenClosed = false
+        window.appearance = pictureAppearance
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        host.layoutSubtreeIfNeeded()
+        try savePicture(of: window, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        window.close()
+    }
+}
+
 /// Pictures of the Quick Share card in its three main states, for the website:
 ///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheQuickShareCard
 @MainActor
