@@ -42,7 +42,7 @@ ROBOTS = "index, follow, max-image-preview:large, max-snippet:-1, max-video-prev
 # Like everything on the site, it may only say what the app does today.
 SUMMARY = ("Phone Mirror is a Mac menu bar app for Android screen mirroring. It shows your Android phone's "
            "screen in a window on your Mac, over a USB cable or Wi-Fi, and you control the phone with the "
-           "Mac's keyboard and pointer. It opens phone apps in their own windows and shares files both ways with Quick Share, like AirDrop. "
+           "Mac's keyboard and pointer. It opens phone apps in their own windows or from the Dock, and shares files both ways with Quick Share, like AirDrop. "
            "It is built on scrcpy, so it works like scrcpy for Mac without the Terminal.")
 FEATURES = [
     "A compact menu bar panel with labeled switches, six video quality presets and Liquid Glass on macOS 26 and later",
@@ -54,8 +54,12 @@ FEATURES = [
     "Receive files from the phone with Quick Share, like AirDrop, with no cable and nothing installed on the phone",
     "Send files, a text or a link from the Mac to the phone with Quick Share",
     "Drag files and folders both ways between the Mac and the phone",
-    "Take screenshots of the phone and record its screen as a video",
-    "Open phone apps in their own Mac windows (Android 10 or newer) and pin the ones used most",
+    "Take screenshots of the phone and record its screen as a video, with a timer and a pause",
+    "Mini Mirror: the phone in a small window that stays in a corner",
+    "Recent Photos: the phone's newest pictures to drag out, and previews with the space bar",
+    "Copy Text: reads the words on the phone's screen, on the Mac",
+    "Presentation mode with a pen, a highlighter and arrows",
+    "Open phone apps in their own Mac windows (Android 10 or newer), from the Dock, or several at once as a workspace",
     "Show the phone's notifications on the Mac, off until switched on (Android 11 or newer)",
     "A toolbar next to the mirror, and keyboard shortcuts that work from every app",
     "Show and record the phone's camera in a Mac window (Android 12 or newer)",

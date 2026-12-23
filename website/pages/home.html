@@ -10,7 +10,7 @@ italic: yes
 
 <section class="hero">
   <div class="wrap">
-    <a class="chip" href="#panel"><i></i>New in {{version}} · Phone apps in windows</a>
+    <a class="chip" href="#panel"><i></i>New in {{version}} · Mini Mirror and apps in the Dock</a>
     <h1>Your Android phone,<br><em class="scribble">on your Mac.<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9c38-6 78-8 120-5s96 6 172-1"/></svg></em></h1>
     <p class="lead"><span class="ink">A small menu bar app.</span> One click and your phone is in a window. Type on it, drag files across, and leave the phone in your pocket.</p>
     <div class="cta">
@@ -96,7 +96,7 @@ italic: yes
         <div>
           <h3>Quick Share, both ways</h3>
           <p>Set Quick Share visibility for 10 minutes, an hour, until you quit or always. On the phone, tap Share, then Quick Share, and pick your Mac. Click <b>Accept</b> and the file is in your Downloads folder.</p>
-          <p>The other way round: click <b>Send to Phone</b> and add files, a text or a link. A phone that is connected gets files and links with one click, even in your pocket. Any other phone scans the code.</p>
+          <p>The other way round: click <b>Send to Phone</b> and add files, a text or a link, or right-click a file in Finder. A phone that is connected gets files and links with one click, even in your pocket. Any other phone scans the code.</p>
           <p>No cable, no USB debugging, nothing to install on the phone. Both only have to be on the same Wi-Fi.</p>
         </div>
         <div class="art">
@@ -114,7 +114,7 @@ italic: yes
         <div class="art">
           <picture>
             <source srcset="/assets/menu-panel.webp" type="image/webp">
-            <img class="shot panel-shot" src="/assets/menu-panel.png" width="684" height="1022" loading="lazy" decoding="async"
+            <img class="shot panel-shot" src="/assets/menu-panel.png" width="684" height="980" loading="lazy" decoding="async"
                  alt="Phone Mirror panel with a connected Pixel 8: Mirror Phone, five actions, pinned apps, Quick Share, Send to Phone, video quality and five round switches.">
           </picture>
         </div>
@@ -123,7 +123,7 @@ italic: yes
 
       <div class="tile card span2">
         <h3>Pocket mode</h3>
-        <p>The phone's own screen goes dark and it stays awake. When you stop, it locks itself.</p>
+        <p>The phone's own screen goes dark and it stays awake. Switch it off and the phone is as it was. Stop the mirror and it locks itself.</p>
         <div class="art">
           <div class="miniphone" role="img" aria-label="A phone with its screen switched off."><div>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -135,7 +135,7 @@ italic: yes
         <div>
           <h3>Files, both ways</h3>
           <p>Open Files and choose a folder in the sidebar. Files follows the phone you’re mirroring, even if another is plugged in. Drag a file from Finder to send it to the phone. Drag one out to keep it on the Mac. Folders too.</p>
-          <p>Nothing is ever replaced or deleted. A taken name becomes “photo (2).jpg”.</p>
+          <p>Press Space to look at a file without saving it. Nothing is ever replaced or deleted: a taken name becomes “photo (2).jpg”.</p>
         </div>
         <div class="art">
           <picture>
@@ -148,7 +148,7 @@ italic: yes
 
       <div class="tile card span2">
         <h3>Your keyboard works</h3>
-        <p>Type on the phone with the Mac's keyboard. Copy on one, paste on the other.</p>
+        <p>Type on the phone with the Mac's keyboard. Copy on one and paste on the other, only when you ask for it.</p>
         <div class="art"><div class="keys" aria-hidden="true"><kbd>⌘</kbd><kbd>C</kbd><kbd>V</kbd></div></div>
       </div>
 
@@ -166,7 +166,7 @@ italic: yes
 
       <div class="tile card span2">
         <h3>Screenshots and recordings</h3>
-        <p>One click puts a full-size screenshot of the phone on your Desktop. Another records the screen as a video.</p>
+        <p>One click puts a full-size screenshot of the phone on your Desktop. Another records the screen as a video, with a timer and a pause.</p>
         <div class="art">
           <div class="readout" role="img" aria-label="Where they go: screenshots to the Desktop, recordings to the Movies folder.">
             <div><span>Screenshot</span>Desktop</div>
@@ -176,13 +176,46 @@ italic: yes
       </div>
 
       <div class="tile card span2">
-        <h3>Phone apps in windows <span class="new">{{version}}</span></h3>
-        <p>Open a phone app in a Mac window of its own, next to your other windows. Pin the ones you use most. Needs Android 10, and a few apps refuse.</p>
+        <h3>Phone apps on the Mac <span class="new">{{version}}</span></h3>
+        <p>Open a phone app in a Mac window of its own, put it in the Dock with its real icon, or open several at once as a workspace. Needs Android 10, and a few apps refuse.</p>
         <div class="art">
           <div class="menu" role="img" aria-label="A sample of the phone's app list in the menu: Calendar, Maps, Notes.">
             <div>Calendar</div>
             <div class="on">Maps</div>
             <div>Notes</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile card span2">
+        <h3>Mini Mirror <span class="new">{{version}}</span></h3>
+        <p>The phone in a small window that stays in a corner while you work. Tap and type in it. Double-click its bar for the big mirror.</p>
+        <div class="art">
+          <div class="readout" role="img" aria-label="Mini Mirror stays in a corner, above other windows.">
+            <div><span>Place</span>Any corner</div>
+            <div><span>Above</span>Other windows</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile card span2">
+        <h3>Recent Photos <span class="new">{{version}}</span></h3>
+        <p>Your phone's newest photos and screenshots in one window. Drag one into a mail or a document: you get the original.</p>
+        <div class="art">
+          <div class="readout" role="img" aria-label="A sample: 6 photos from today, 3 from yesterday.">
+            <div><span>Today</span>6 photos</div>
+            <div><span>Yesterday</span>3 photos</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tile card span2">
+        <h3>Copy Text and Present <span class="new">{{version}}</span></h3>
+        <p>Copy the words on the phone's screen, even where you can't select them. Or show the phone to others, with a pen and a highlighter.</p>
+        <div class="art">
+          <div class="menu" role="img" aria-label="Two sample tools: Copy Text and Present.">
+            <div>Copy Text</div>
+            <div>Present</div>
           </div>
         </div>
       </div>
@@ -292,7 +325,7 @@ italic: yes
       <details><summary>What is Phone Mirror?</summary><p>Phone Mirror is a Mac app for Android screen mirroring. It sits in the menu bar and shows your Android phone's screen in a window on your Mac, over a USB cable or Wi-Fi. You control the phone with the Mac's keyboard and pointer, drag files both ways, open phone apps in their own windows, and share both ways with Quick Share.</p></details>
       <details><summary>How do I mirror my Android phone's screen on my Mac?</summary><p>Download Phone Mirror and drag it into Applications. On the phone, turn on USB debugging, once. Plug the phone into the Mac, tap Allow on the phone, and click <b>Mirror Phone</b> in the menu bar. After that first time you can go wireless. The <a href="/setup/">setup guide</a> has the steps for your phone's brand.</p></details>
       <details><summary>Is Phone Mirror a scrcpy GUI for Mac?</summary><p>In practice, yes. Phone Mirror is built on scrcpy, the open-source tool that mirrors Android phones, and runs it for you from the Mac's menu bar, so you never type a command. It adds Quick Share, a window for files, wireless pairing with a QR code, screenshots and recording. <a href="/scrcpy/">See the two side by side</a>.</p></details>
-      <details><summary>Can I use WhatsApp and my other phone apps on my Mac?</summary><p>Yes. The mirror shows the phone's real screen, so every app works in it: you click with the pointer and type with the Mac's keyboard. On Android 10 or newer you can also open most apps in a Mac window of their own. Messages are sent from your phone, as always. A few apps, like some banking apps, hide their screen from any recording, and those show black.</p></details>
+      <details><summary>Can I use WhatsApp and my other phone apps on my Mac?</summary><p>Yes. The mirror shows the phone's real screen, so every app works in it: you click with the pointer and type with the Mac's keyboard. On Android 10 or newer you can also open most apps in a Mac window of their own, and put them in the Dock. Messages are sent from your phone, as always. A few apps, like some banking apps, hide their screen from any recording, and those show black.</p></details>
       <details><summary>Can I record my Android phone's screen or take screenshots on a Mac?</summary><p>Yes. <b>Capture</b> in the menu puts a full-size picture of the phone's screen on your Desktop, and <b>Record</b> records it as a video into your Movies folder, with the phone's sound when Audio is on.</p></details>
       <details><summary>Do I need to root my phone?</summary><p>No. Phone Mirror uses USB debugging, a normal setting in Android's Developer options. Nothing is rooted, unlocked or installed on the phone.</p></details>
       <details><summary>Do I have to install anything on my phone?</summary><p>No. Use Wireless debugging for QR pairing or USB debugging for a cable. For sending files with Quick Share you change nothing on the phone at all. Nothing stays installed on it.</p></details>
@@ -301,6 +334,8 @@ italic: yes
       <details><summary>Which phones work?</summary><p>Android phones with Android 5 or newer; sound needs Android 11 or newer. I built and tested it with a POCO X4 Pro on Android 13. Xiaomi, POCO and Redmi phones need one extra switch, and the <a href="/setup/">setup guide</a> shows where it is.</p></details>
       <details><summary>Does it work without a cable?</summary><p>Yes. On Android 11 or newer, click <b>Connect Phone → Pair over Wi-Fi</b> in the menu and scan the QR code from the phone's Wireless debugging screen: no cable at all. On older phones, plug the cable in once, click Go Wireless, then unplug; after the phone restarts you plug in once more. Either way, phone and Mac have to be on the same Wi-Fi, or the Mac can join the phone's hotspot.</p></details>
       <details><summary>Can I see my Android notifications on my Mac?</summary><p>Yes, on Android 11 or newer. Switch on <b>Alerts</b> in the panel. While the phone is connected, the app asks it every few seconds what is new and shows it as a Mac notification. You can hide the text or mute single apps in Settings. Phone Mirror saves and sends none of it.</p></details>
+      <details><summary>Can I copy text from my phone's screen to my Mac?</summary><p>Yes, in two ways. Select a text on the phone and use Copy from Phone, or ⌘C in the mirror. Where nothing can be selected, Copy Text reads the words from a picture of the screen. The Mac does the reading itself, and the picture is forgotten when you close the window.</p></details>
+      <details><summary>Can I use my phone as a webcam?</summary><p>Not with Phone Mirror. It shows and records the phone's camera in a window, but macOS only lets apps signed through Apple's paid developer programme add a camera for Zoom or FaceTime.</p></details>
       <details><summary>Will there be lag?</summary><p>With a cable it feels close to using the phone. Over Wi-Fi it depends on your network: a 5 GHz network or Hotspot Mode is smooth, a busy 2.4 GHz router can stutter. The menu shows you the frame rate and the connection quality.</p></details>
       <details><summary>What does “Apple could not verify ‘scrcpy’ (or ‘adb’) is free of malware” mean?</summary><p>scrcpy and adb are the open-source programs that mirror an Android phone and carry data to it. Phone Mirror uses both, and many Android tools do. macOS shows this message for any program Apple hasn't checked; it doesn't mean the program is harmful. To allow it, open System Settings → Privacy &amp; Security, scroll to Security and click <b>Open Anyway</b> next to its name. You do it once, and you never need to switch off your Mac's protection. <a href="/download/#helpers">More on the download page</a>.</p></details>
       <details><summary>Why does my Mac warn me when I open it?</summary><p>Apple checks apps for developers who pay for its yearly programme, and I haven't. So macOS asks you to confirm before it runs. The <a href="/download/#install">download page</a> shows the four steps, and the <a href="/security/#warning">security page</a> explains how to check the download yourself.</p></details>
@@ -310,7 +345,7 @@ italic: yes
       <details><summary>Why is a screen black in the mirror?</summary><p>Android hides some screens from every kind of screen capture: app locks, password fields and payment screens in banking apps. Phone Mirror gets a black picture for those and cannot change that. The mouse and keyboard still reach the phone, so you can often type the PIN on the Mac without seeing it; otherwise do that one step on the phone.</p></details>
       <details><summary>Why does Return start a new line instead of sending my message?</summary><p>The phone treats the Mac's Return key like the Return key of any keyboard, and most chat apps then start a new line. Many have a setting for it. In WhatsApp it is Settings → Chats → “Enter is send”; in Telegram it is Settings → Chat Settings → “Send with Enter”.</p></details>
       <details><summary>Why does the picture go soft for a moment when I swipe?</summary><p>The phone squeezes its screen into video before sending it. When everything moves at once, as in a swipe between home screens, it has to drop detail for an instant, and the picture sharpens again as soon as it settles.</p></details>
-      <details><summary>How do I get a newer version?</summary><p>From version 1.5 on, Phone Mirror tells you when a new version is out, and <b>Settings → General → Check for Updates…</b> looks right away. From version 1.7 on, <b>Update Now</b> in that window downloads it, checks its signature and starts it. Nothing is installed before you click. With an older version, download the new one from the <a href="/download/#update">download page</a> and drag it into Applications, choosing Replace. Your settings stay.</p></details>
+      <details><summary>How do I get a newer version?</summary><p>From version 1.5 on, Phone Mirror tells you when a new version is out, and <b>Settings → General → Check for Updates…</b> looks right away. From version 2.0 on, <b>Update Now</b> in that window downloads it, checks its signature and starts it. Nothing is installed before you click. With an older version, download the new one from the <a href="/download/#update">download page</a> and drag it into Applications, choosing Replace. Your settings stay.</p></details>
       <details><summary>Something isn't working. Who do I ask?</summary><p>Write to <a href="mailto:contactphonemirror@gmail.com">contactphonemirror@gmail.com</a>. Say which phone you have and what the first line of the menu says. The <a href="/setup/#fixes">quick fixes</a> cover the usual problems.</p></details>
     </div>
   </div>
