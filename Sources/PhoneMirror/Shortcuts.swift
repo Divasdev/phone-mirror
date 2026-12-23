@@ -10,7 +10,7 @@ import SwiftUI
 enum ShortcutAction: UInt32, CaseIterable, Identifiable {
     case mirror = 1, screenshot, record
     // The numbers are saved in the settings: new ones only at the end.
-    case miniMirror, copyFromPhone, pasteToPhone, sendSelection, recentPhotos, copyText, presentation, captures, screenshotToClipboard
+    case miniMirror, copyFromPhone, pasteToPhone, recentPhotos, copyText, presentation, captures, screenshotToClipboard
     var id: Self { self }
 
     var title: String {
@@ -21,7 +21,6 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .miniMirror: return "Show or hide the Mini Mirror"
         case .copyFromPhone: return "Copy from the phone"
         case .pasteToPhone:  return "Paste to the phone"
-        case .sendSelection: return "Send the selected text"
         case .recentPhotos:  return "Show recent photos"
         case .copyText:      return "Copy text from the screen"
         case .presentation:  return "Start or stop presenting"
@@ -37,7 +36,6 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .miniMirror: return "pip"
         case .copyFromPhone: return "arrow.down.doc"
         case .pasteToPhone:  return "arrow.up.doc"
-        case .sendSelection: return "text.cursor"
         case .recentPhotos:  return "photo.on.rectangle.angled"
         case .copyText:      return "text.viewfinder"
         case .presentation:  return "play.rectangle"
@@ -51,7 +49,7 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .screenshot: return .green
         case .record:     return .red
         case .miniMirror, .copyText: return .indigo
-        case .copyFromPhone, .pasteToPhone, .sendSelection: return .orange
+        case .copyFromPhone, .pasteToPhone: return .orange
         case .recentPhotos, .captures: return .teal
         case .presentation: return .purple
         case .screenshotToClipboard: return .green
@@ -66,7 +64,6 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .miniMirror: return .miniMirror
         case .copyFromPhone: return .copyFromPhone
         case .pasteToPhone: return .pasteToPhone
-        case .sendSelection: return .sendSelection
         case .recentPhotos: return .recentPhotos
         case .copyText: return .copyText
         case .presentation: return .presentation
@@ -88,7 +85,7 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .pasteToPhone:  key = kVK_ANSI_V
         case .copyText:      key = kVK_ANSI_T
         case .presentation:  key = kVK_ANSI_P
-        case .sendSelection, .recentPhotos, .captures, .screenshotToClipboard: return nil
+        case .recentPhotos, .captures, .screenshotToClipboard: return nil
         }
         return KeyCombo(keyCode: UInt32(key), modifiers: UInt32(controlKey | optionKey | cmdKey))
     }

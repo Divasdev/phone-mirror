@@ -36,7 +36,7 @@ private struct FakeHelper {
 @Test(.timeLimit(.minutes(1))) func thePhonesScreenCanBeLitAndMadeDarkAgain() async throws {
     let helper = try FakeHelper()
     defer { helper.remove() }
-    let start = "-s FAKE123 --no-terminal-title --force-adb-forward --no-window --no-video --no-audio --no-clipboard-autosync --turn-screen-off"
+    let start = "-s FAKE123 --no-terminal-title --force-adb-forward --no-clipboard-autosync --no-window --no-video --no-audio --turn-screen-off"
     let environment = ["PATH": "/usr/bin:/bin"]
     let screen = PhoneScreen()
 
@@ -131,7 +131,7 @@ private func wait(_ condition: () -> Bool) async throws {
     #expect(phone.read("Download/photo.jpg") == "already there")
     #expect(phone.read("Download/photo (2).jpg") == "new")
 
-    // A link opens in the browser. A text has to go another way.
+    // A link opens in the browser. A text goes on the phone's clipboard.
     sending.again(keepingFiles: false)
     sending.kind = .text
     sending.text = " https://example.com/page \n"
@@ -142,7 +142,7 @@ private func wait(_ condition: () -> Bool) async throws {
     #expect(phone.shellLog.contains("-d 'https://example.com/page'"))
     sending.again(keepingFiles: false)
     sending.text = "Buy milk"
-    #expect(sending.direct == nil && sending.share != nil)
+    #expect(sending.direct == .copyText && sending.share != nil)
 }
 
 @MainActor

@@ -143,7 +143,8 @@ import UniformTypeIdentifiers
     #expect(phone.read("Download/photo.jpg") == "already on the phone") // untouched
     #expect(phone.read("Download/photo (2).jpg") == "from the Mac")
     #expect(phone.read("Download/Album/one.txt") == "inside")            // folders go across whole
-    #expect(transfers.lastSummary == FileTransfers.Summary(copied: 2, failures: [], cancelled: false, changedPhone: true))
+    #expect(transfers.lastSummary == FileTransfers.Summary(copied: 2, failures: [], cancelled: false, changedPhone: true,
+                                                                  sent: [photo, album]))
 }
 
 @Test func savingToTheMacNeverReplacesAFile() async throws {
@@ -323,6 +324,8 @@ private struct Unchecked<Value>: @unchecked Sendable {
     // The default direction of scrcpy's connection failed on the real phone while the cable and
     // wireless debugging were both in use; connecting from the Mac always worked.
     #expect(basics.contains("--force-adb-forward"))
+    // scrcpy would pass on every copied text, in both directions. That is a switch in the settings now.
+    #expect(basics.contains("--no-clipboard-autosync"))
 }
 
 @Test func usbPresetNamesItsSizeAndIsCappedAt60Frames() {

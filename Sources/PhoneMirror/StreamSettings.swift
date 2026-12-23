@@ -117,13 +117,17 @@ struct MirrorOptions: Equatable {
     ///    "Server connection failed" in 7 of 10 starts over the cable while wireless debugging was
     ///    also on (the state right after "Go Wireless", before the cable is unplugged). With this
     ///    option every start worked: cable, Wi-Fi, and both together.
+    ///  - `--no-clipboard-autosync` stops scrcpy from copying the clipboard back and forth all the time, in
+    ///    both directions, without anybody having asked for it: passwords, too. Syncing is a switch now
+    ///    (SmartClipboard.swift). Command-C and Command-V inside the mirror work without it (read in
+    ///    scrcpy 5.0.1's input_manager.c); what no longer comes by itself is a text copied with the phone's own menu.
     static func basics(serial: String) -> [String] {
         connection(serial: serial) + ["--window-title=Phone Mirror"]
     }
 
     /// The same, without a window title: for the extra windows, which have their own.
     static func connection(serial: String) -> [String] {
-        ["-s", serial, "--no-terminal-title", "--force-adb-forward"]
+        ["-s", serial, "--no-terminal-title", "--force-adb-forward", "--no-clipboard-autosync"]
     }
 
     var pocketMode = false

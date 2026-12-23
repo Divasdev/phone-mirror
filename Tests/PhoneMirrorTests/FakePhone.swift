@@ -31,6 +31,13 @@ struct FakePhone {
         try contents.write(to: url, atomically: true, encoding: .utf8)
     }
 
+    func add(_ path: String, data: Data, modified: Date? = nil) throws {
+        let url = storage.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+        if let modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path) }
+    }
+
     func read(_ path: String) -> String? {
         try? String(contentsOf: storage.appendingPathComponent(path), encoding: .utf8)
     }
@@ -152,6 +159,14 @@ struct FakePhone {
             print("failed to connect to " + rest[0])
     elif command == "exec-out" and rest == ["screencap", "-p"]:
         sys.stdout.buffer.write(open(os.path.join(here, "screen.bin"), "rb").read())
+    elif command == "exec-out" and rest[0].startswith("dd if='"):
+        # The first part of a file, for a small picture of it.
+        import re
+        asked = re.fullmatch(r"dd if='([^']+)' bs=(\d+) count=(\d+) 2>/dev/null", rest[0])
+        if len(rest) != 1 or not asked:
+            fail("unknown dd")
+        if os.path.exists(local(asked[1])):
+            sys.stdout.buffer.write(open(local(asked[1]), "rb").read(int(asked[2]) * int(asked[3])))
     elif command == "forward":
         if rest[0] == "--remove":
             touch("forward-removed")
@@ -243,6 +258,10 @@ struct FakePhone {
             print("Starting: Intent { act=%s }" % rest[3])
         elif line == "dumpsys power | grep -m 1 mWakefulness=":
             print("  mWakefulness=" + (text("wakefulness.txt") or "Awake"))
+        elif rest[:3] == ["stat", "-c", "%s"] and len(rest) == 4 and rest[3][0] == rest[3][-1] == "'" and "'" not in rest[3][1:-1]:
+            if not os.path.exists(local(rest[3][1:-1])):
+                fail("No such file or directory")
+            print(os.path.getsize(local(rest[3][1:-1])))
         elif line == "settings put global adb_wifi_enabled 0":
             if flag("connected"):
                 os.remove(os.path.join(here, "connected"))
