@@ -54,6 +54,15 @@ struct ConnectedPhone: Equatable {
     }
 }
 
+/// What another part of the app, Finder or another app hands to this window. It is shown there first, together
+/// with the phone's name; nothing is sent before somebody clicks.
+enum HandOver: Equatable {
+    case files([URL])
+    case text(String)
+    /// Something that only exists in memory: it becomes a file. `why` is shown, so that nobody wonders.
+    case document(Data, name: String, why: String)
+}
+
 /// What the window shows, and the transfer behind it.
 @MainActor
 final class PhoneSending: ObservableObject {
@@ -121,6 +130,8 @@ final class PhoneSending: ObservableObject {
     private let ownNames: () -> Set<String>
     private let link: Link
     private let transfers = FileTransfers()
+    /// Files the window made itself, from a text or a picture. They go when the window closes.
+    private let drafts = PrivateFolder()
     private var watch: Task<Void, Never>?
     /// This window lit the phone's screen, so it also makes it dark again.
     private var litByUs = false
@@ -177,6 +188,25 @@ final class PhoneSending: ObservableObject {
 
     func remove(_ url: URL) { files.removeAll { $0 == url } }
 
+    func take(_ handed: HandOver) {
+        guard !step.isBusy else { return NSSound.beep() }
+        switch handed {
+        case .files(let urls): add(urls)
+        case .text(let text):
+            if case .done = step { step = .choosing }
+            kind = .text
+            self.text = text
+        case .document(let data, let name, let why):
+            guard let file = drafts.place(for: name),
+                  FileManager.default.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+                note = "There isn’t enough free space on this Mac."
+                return
+            }
+            add([file])
+            note = why
+        }
+    }
+
     var totalBytes: Int64 {
         files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
     }
@@ -221,6 +251,7 @@ final class PhoneSending: ObservableObject {
         autoTried = []
         stop()
         outbound = nil
+        drafts.remove()
         devices = []
         files = []
         text = ""
@@ -459,7 +490,7 @@ final class SendWindowController: NSObject, NSWindowDelegate {
     static let shared = SendWindowController()
     private var window: NSWindow?
 
-    func show() {
+    func show(_ handed: HandOver? = nil) {
         if window == nil {
             let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 520),
                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -473,6 +504,7 @@ final class SendWindowController: NSObject, NSWindowDelegate {
             self.window = window
         }
         PhoneSending.shared.windowOpened()
+        if let handed { PhoneSending.shared.take(handed) }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }

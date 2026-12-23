@@ -17,7 +17,7 @@ final class PhoneScreen {
 
     static func arguments(serial: String) -> [String] {
         MirrorOptions.connection(serial: serial)
-            + ["--no-window", "--no-video", "--no-audio", "--no-clipboard-autosync", "--turn-screen-off"]
+            + ["--no-window", "--no-video", "--no-audio", "--turn-screen-off"]
     }
 
     /// Switches the phone's screen on. False when the phone didn't go along with it.

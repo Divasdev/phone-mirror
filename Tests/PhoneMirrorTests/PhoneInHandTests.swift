@@ -36,7 +36,7 @@ private struct FakeHelper {
 @Test(.timeLimit(.minutes(1))) func thePhonesScreenCanBeLitAndMadeDarkAgain() async throws {
     let helper = try FakeHelper()
     defer { helper.remove() }
-    let start = "-s FAKE123 --no-terminal-title --force-adb-forward --no-window --no-video --no-audio --no-clipboard-autosync --turn-screen-off"
+    let start = "-s FAKE123 --no-terminal-title --force-adb-forward --no-clipboard-autosync --no-window --no-video --no-audio --turn-screen-off"
     let environment = ["PATH": "/usr/bin:/bin"]
     let screen = PhoneScreen()
 

@@ -324,6 +324,8 @@ private struct Unchecked<Value>: @unchecked Sendable {
     // The default direction of scrcpy's connection failed on the real phone while the cable and
     // wireless debugging were both in use; connecting from the Mac always worked.
     #expect(basics.contains("--force-adb-forward"))
+    // scrcpy would pass on every copied text, in both directions. That is a switch in the settings now.
+    #expect(basics.contains("--no-clipboard-autosync"))
 }
 
 @Test func usbPresetNamesItsSizeAndIsCappedAt60Frames() {
