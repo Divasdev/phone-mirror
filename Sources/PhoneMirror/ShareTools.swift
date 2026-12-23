@@ -8,6 +8,8 @@ final class ShareTools: ToolArea {
     let clipboard: SmartClipboard
     private var changes: AnyCancellable?
     private var telling: Task<Void, Never>?
+    /// "Send to Android" in Finder and other apps (FinderShare.swift).
+    private let services = SendServices { SendWindowController.shared.show($0) }
 
     /// Until 1.6 the mirror passed every copied text on by itself. People who used it then are told once that this
     /// is a switch now.
@@ -53,6 +55,7 @@ final class ShareTools: ToolArea {
         clipboard.tell = { ActionNoticePanel.shared.show($0) }
         clipboard.handOver = { SendWindowController.shared.show($0) }
         clipboard.worked = { [weak state] in state?.somethingWorked() }
+        services.register(defaults: defaults)
     }
 
     func mirrorChanged(_ state: AppState) {
@@ -101,7 +104,21 @@ extension ActionNotice {
 struct ShareToolsSettings: View {
     @ObservedObject var share: ShareTools
 
-    var body: some View { ClipboardSettings(clipboard: share.clipboard) }
+    var body: some View {
+        ClipboardSettings(clipboard: share.clipboard)
+        FinderSettings()
+    }
+}
+
+struct FinderSettings: View {
+    static let keyboard = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!
+
+    var body: some View {
+        SettingsGroup("Finder and other apps", note: "Right-click files in Finder and choose Send to Android. In other apps, select a text or a link, right-click and choose Send Text to Android. Both may be under Services. The Send to Phone window opens then, and nothing is sent before you click there.") {
+            SettingLink("Change the menu entries", "Give them keys or hide them: Keyboard → Keyboard Shortcuts → Services.",
+                        icon: "contextualmenu.and.cursorarrow", tint: .gray, first: true) { NSWorkspace.shared.open(Self.keyboard) }
+        }
+    }
 }
 
 struct ClipboardSettings: View {

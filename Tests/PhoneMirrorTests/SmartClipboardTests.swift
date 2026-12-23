@@ -353,6 +353,23 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
 }
 
 @MainActor
+@Test func theAreasToolsSayWhatIsMissing() throws {
+    let suite = "phonemirror-tests-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults)
+    var tools = state.share.tools(for: state)
+    #expect(tools.map(\.id) == [.recentPhotos, .copyFromPhone, .pasteToPhone])
+    #expect(tools.allSatisfy { !$0.isEnabled && !$0.isOn && $0.help.hasPrefix("Connect your phone") })
+    state.devices = [Device(serial: "abc", state: "device", model: "Pixel_8", connection: .usb),
+                     Device(serial: "192.168.1.5:5555", state: "device", model: "Galaxy_A54", connection: .wifi)]
+    tools = state.share.tools(for: state)
+    #expect(tools.allSatisfy { $0.isEnabled && !$0.isOn })
+    #expect(state.clipboardPhone == .init(serial: "abc", name: "Pixel 8"))
+    #expect(state.phonesToSendTo.map(\.name) == ["Pixel 8", "Galaxy A54"] && state.phonesToSendTo.map(\.isWireless) == [false, true])
+    #expect(!state.share.isBusy && state.share.clipboard.sync == .off)
+}
+
+@MainActor
 @Test(.timeLimit(.minutes(1))) func pictureOfTheClipboardNoticesAndSettings() async throws {
     guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
     _ = NSApplication.shared
@@ -383,7 +400,10 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     setup.clipboard.syncIsWanted = true
     setup.clipboard.follow(setup.pixel(mirrored: true))
     try await eventually { setup.clipboard.isSyncing }
-    let settings = pictureWindow(ClipboardSettings(clipboard: setup.clipboard).toggleStyle(.switch).padding(22).frame(width: 520).mirrorBackground(), title: "Settings")
+    let settings = pictureWindow(VStack(alignment: .leading, spacing: 14) {
+        ClipboardSettings(clipboard: setup.clipboard)
+        FinderSettings()
+    }.toggleStyle(.switch).padding(22).frame(width: 520).mirrorBackground(), title: "Settings")
     try await Task.sleep(for: .milliseconds(400))
     try savePicture(of: settings, to: URL(fileURLWithPath: folder).appendingPathComponent("clipboard-settings.png"))
     settings.close()
