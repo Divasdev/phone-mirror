@@ -20,6 +20,9 @@ final class FileTransfers: @unchecked Sendable {
         var failures: [String] = []   // one plain-English line per item that failed
         var cancelled = false
         var changedPhone = false      // something was sent to the phone
+        /// Mac files that did and didn't reach the phone, so that only the missing ones are sent again.
+        var sent: [URL] = []
+        var unsent: [URL] = []
     }
 
     /// A reason that can be shown to the person (also what Finder gets for a failed drag).
@@ -68,6 +71,7 @@ final class FileTransfers: @unchecked Sendable {
             // Look at what is already in the folder, so nothing gets replaced.
             announce("Checking the folder on your phone…")
             guard case .files(let existing, _) = adb.listBlocking(folder, serial: serial) else {
+                note(unsent: urls)
                 record(folder.title, failure: "couldn't look inside that folder on the phone, so nothing was copied")
                 return
             }
@@ -77,10 +81,12 @@ final class FileTransfers: @unchecked Sendable {
                 if isCancelled { break }
                 let original = url.lastPathComponent
                 guard Validation.isSafeFileName(original) else {
+                    note(unsent: [url])
                     record(original, failure: "its name has characters the phone can't use")
                     continue
                 }
                 guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]) else {
+                    note(unsent: [url])
                     record(original, failure: "it can't be read on this Mac")
                     continue
                 }
@@ -90,6 +96,7 @@ final class FileTransfers: @unchecked Sendable {
                 let bytes = values.isDirectory == true ? nil : values.fileSize.map(Int64.init)
                 let result = adb.pushBlocking(url, to: folder.path(of: name), serial: serial,
                                               timeout: Self.timeout(forBytes: bytes), onStart: track)
+                if result.succeeded { note(sent: url) } else if !isCancelled { note(unsent: [url]) }
                 record(name, failure: result.succeeded ? nil : failureText(for: result))
             }
         }
@@ -199,6 +206,16 @@ final class FileTransfers: @unchecked Sendable {
         } else {
             summary.copied += 1
         }
+    }
+
+    private func note(sent url: URL) {
+        lock.lock(); defer { lock.unlock() }
+        summary.sent.append(url)
+    }
+
+    private func note(unsent urls: [URL]) {
+        lock.lock(); defer { lock.unlock() }
+        summary.unsent += urls
     }
 
     private func announce(_ text: String) {

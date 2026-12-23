@@ -413,7 +413,7 @@ final class QuickShareInbound: @unchecked Sendable {
             guard file.received == file.size else { throw Problem("a file arrived incomplete") }
             try? file.handle.close()
             open[piece.id] = nil
-            Self.markAsDownloaded(file.url)
+            file.url.markAsFromPhone()
             saved.append(file.url)
         }
 
@@ -433,16 +433,6 @@ final class QuickShareInbound: @unchecked Sendable {
             try? FileManager.default.removeItem(at: file.url)
         }
         open.removeAll()
-    }
-
-    /// Marks a received file the way browsers mark downloads, so macOS checks it (for
-    /// example an app or a script) before it is opened for the first time.
-    private static func markAsDownloaded(_ url: URL) {
-        var values = URLResourceValues()
-        values.quarantineProperties = ["LSQuarantineType": "LSQuarantineTypeOtherDownload",
-                                       "LSQuarantineAgentName": "Phone Mirror"]
-        var url = url
-        try? url.setResourceValues(values)
     }
 
     // MARK: Sending

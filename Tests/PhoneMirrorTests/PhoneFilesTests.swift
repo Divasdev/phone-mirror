@@ -143,7 +143,8 @@ import UniformTypeIdentifiers
     #expect(phone.read("Download/photo.jpg") == "already on the phone") // untouched
     #expect(phone.read("Download/photo (2).jpg") == "from the Mac")
     #expect(phone.read("Download/Album/one.txt") == "inside")            // folders go across whole
-    #expect(transfers.lastSummary == FileTransfers.Summary(copied: 2, failures: [], cancelled: false, changedPhone: true))
+    #expect(transfers.lastSummary == FileTransfers.Summary(copied: 2, failures: [], cancelled: false, changedPhone: true,
+                                                                  sent: [photo, album]))
 }
 
 @Test func savingToTheMacNeverReplacesAFile() async throws {

@@ -15,7 +15,7 @@ struct PhoneFile: Equatable {
 }
 
 /// A folder inside the phone's shared storage, e.g. DCIM › Camera.
-struct PhoneFolder: Equatable {
+struct PhoneFolder: Hashable {
     /// The folder names below the shared storage; empty = the top of it.
     var names: [String] = []
 
@@ -62,21 +62,21 @@ extension ADB {
     }
 
     /// Lists a folder (read-only).
-    func list(_ folder: PhoneFolder, serial: String) async -> FolderListing {
+    func list(_ folder: PhoneFolder, serial: String, timeout: TimeInterval = 20) async -> FolderListing {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: listBlocking(folder, serial: serial))
+                continuation.resume(returning: listBlocking(folder, serial: serial, timeout: timeout))
             }
         }
     }
 
-    func listBlocking(_ folder: PhoneFolder, serial: String) -> FolderListing {
+    func listBlocking(_ folder: PhoneFolder, serial: String, timeout: TimeInterval = 20) -> FolderListing {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(folder.path) else {
             return .failed("Refused: that is not a folder in the phone's shared storage.")
         }
         // A camera folder can hold thousands of photos, so keep a long output.
         let result = ProcessRunner.runBlocking(executable, ["-s", serial, "ls", folder.path],
-                                               environment: environment, timeout: 20,
+                                               environment: environment, timeout: timeout,
                                                outputLimit: 8 * 1024 * 1024)
         guard result.succeeded else { return .failed(result.combinedOutput) }
         let parsed = ADB.parseListing(result.stdout)
