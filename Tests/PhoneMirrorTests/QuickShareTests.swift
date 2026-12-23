@@ -459,6 +459,27 @@ private func sampleData(_ count: Int) -> Data {
     #expect(marks?["LSQuarantineAgentName"] as? String == "Phone Mirror")
 }
 
+/// A "/" that Swift's characters don't show, because an invisible joiner follows it: the file still lands inside the
+/// folder and nowhere else. (Found in the review of 2026-12-23; see also SecurityTests.)
+@MainActor
+@Test(.timeLimit(.minutes(1))) func aHiddenSlashDoesNotLeaveTheDownloadsFolder() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let outside = "phonemirror-escaped-\(UUID().uuidString).txt"
+    let escaped = mac.folder.deletingLastPathComponent().appendingPathComponent(outside)
+    defer { try? FileManager.default.removeItem(at: escaped) }
+    let port = mac.port
+    try await Task.detached {
+        let phone = try PretendPhone(port: port)
+        _ = try phone.offer(files: [("/\u{200D}../\u{200D}\(outside)", Data("hi".utf8))])
+        try phone.sendFiles()
+        try phone.waitForGoodbye()
+    }.value
+    try await waitUntil { !mac.results.isEmpty }
+    #expect(!FileManager.default.fileExists(atPath: escaped.path))
+    #expect(mac.files == [outside])
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(1))) func decliningSavesNothing() async throws {
     let mac = try await TestMac()
