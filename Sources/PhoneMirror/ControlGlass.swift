@@ -9,6 +9,14 @@ extension View {
     }
 }
 
+extension Color {
+    /// Orange that stays readable as text: dark on a light background, light on a dark one.
+    static let caution = Color(nsColor: NSColor(name: nil) { look in
+        look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(srgbRed: 1, green: 0.72, blue: 0.35, alpha: 1)
+                                                              : NSColor(srgbRed: 0.62, green: 0.31, blue: 0, alpha: 1)
+    })
+}
+
 private struct WindowSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -85,10 +93,12 @@ struct MirrorButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceTransparency) private var opaque
     var stopping = false
+    /// Grey instead of red: while recording, red belongs to the recording alone.
+    var quiet = false
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        let tint = stopping ? Color(red: 0.75, green: 0.18, blue: 0.22)
+        let tint = quiet ? Color(red: 0.36, green: 0.39, blue: 0.44) : stopping ? Color(red: 0.75, green: 0.18, blue: 0.22)
                             : Color(red: 0.015, green: 0.37, blue: 0.89)
         configuration.label
             .font(.system(size: 14, weight: .semibold))
@@ -102,6 +112,25 @@ struct MirrorButtonStyle: ButtonStyle {
             }
             .contentShape(shape)
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.55)
+    }
+}
+
+/// The small square button beside the main one.
+struct SideButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorSchemeContrast) private var contrast
+    var isOn = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        configuration.label
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(isOn ? Color.white : .primary)
+            .frame(width: 44, height: 39)
+            .background(isOn ? AnyShapeStyle(Color(red: 0.015, green: 0.42, blue: 0.93).gradient) : AnyShapeStyle(.primary.opacity(0.1)), in: shape)
+            .overlay(shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.45 : 0.08), lineWidth: 0.8))
+            .contentShape(shape)
+            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
     }
 }
 
@@ -124,7 +153,7 @@ struct SwitchTile: View {
             VStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(isOn ? .white : .primary.opacity(0.8))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 34, height: 34)
                     .background {
                         Circle().fill(isOn ? AnyShapeStyle(Color(red: 0.015, green: 0.42, blue: 0.93).gradient)
                                            : AnyShapeStyle(.primary.opacity(0.1)))

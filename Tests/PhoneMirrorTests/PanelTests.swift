@@ -185,3 +185,57 @@ func releaseFeed() throws -> NewVersion {
     #expect(PanelNotice.arrange(many).shown.map(\.id) == ["a", "wireless"])
     #expect(PanelNotice.arrange(many).more.map(\.id) == ["b", "c", "d"])
 }
+
+@MainActor
+@Test func thePersonChoosesTheToolsOfThePanelAndTheToolbar() throws {
+    let suite = "placement-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let placement = ToolPlacement(defaults: defaults)
+    #expect(placement[.panel] == [.files, .screenshot, .record, .apps])
+    #expect(placement[.toolbar] == [.screenshot, .record])
+
+    // Four fit in the panel: another one only after one has gone.
+    #expect(!placement.canToggle(.camera, in: .panel))
+    placement.toggle(.camera, in: .panel)
+    #expect(!placement.has(.camera, in: .panel))
+    placement.toggle(.files, in: .panel)
+    placement.toggle(.camera, in: .panel)
+    #expect(placement[.panel] == [.screenshot, .record, .apps, .camera])
+    // The list of apps is a page of the panel and never a toolbar button.
+    placement.toggle(.apps, in: .toolbar)
+    #expect(!placement.has(.apps, in: .toolbar))
+    placement.toggle(.camera, in: .toolbar)
+    #expect(ToolPlacement(defaults: defaults)[.panel] == placement[.panel])     // remembered
+    #expect(ToolPlacement(defaults: defaults)[.toolbar] == [.screenshot, .record, .camera])
+
+    // Whatever is in the settings file: unknown names, doubles and too many are left out.
+    defaults.set(["files", "files", "rm -rf", "send", "record", "camera", "screenshot", "apps"], forKey: "panelTools")
+    #expect(ToolPlacement(defaults: defaults)[.panel] == [.files, .send, .record, .camera])
+    defaults.set([String](), forKey: "panelTools")
+    #expect(ToolPlacement(defaults: defaults)[.panel].isEmpty) // an empty row is a choice too
+    placement.reset()
+    #expect(ToolPlacement(defaults: defaults)[.panel] == ToolPlacement.Place.panel.standard)
+}
+
+@MainActor
+@Test func everyToolHasAPlaceOnTheToolsPage() {
+    let listed = Tool.Section.allCases.flatMap(\.ids)
+    #expect(Set(listed) == Set(Tool.ID.allCases))
+    #expect(listed.count == Tool.ID.allCases.count)
+    let tools = AppState(defaults: .init(suiteName: "tools-\(UUID())")!, shareOptions: { nil }).tools
+    #expect(Set(tools.map(\.id)).count == tools.count) // nobody describes a tool twice
+}
+
+@Test func batteryTemperatureAndConnectionWarnInPlainSight() throws {
+    let fine = PhoneBattery(percent: 80, charging: false, temperature: 30)
+    let slow = ConnectionQuality(link: .router, ping: .init(times: [90, 200, 40], sent: 4))
+    #expect(PanelWarning.current(battery: fine, quality: nil) == nil)
+    #expect(PanelWarning.current(battery: nil, quality: nil) == nil)
+    #expect(PanelWarning.current(battery: PhoneBattery(percent: 9, charging: true), quality: nil) == nil) // already on the charger
+    let low = try #require(PanelWarning.current(battery: PhoneBattery(percent: 9, charging: false), quality: nil))
+    #expect(low.title == "Phone battery 9%" && !low.advice.isEmpty)
+    #expect(PanelWarning.current(battery: fine, quality: slow)?.title == "Weak connection")
+    let both = try #require(PanelWarning.current(battery: PhoneBattery(percent: 9, charging: false, temperature: 44), quality: slow))
+    for word in ["9%", "44 °C", "Weak connection"] { #expect(both.title.contains(word)) }
+}

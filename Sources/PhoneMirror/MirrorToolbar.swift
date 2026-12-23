@@ -151,11 +151,16 @@ struct MirrorToolbarView: View {
             key("Volume up", "speaker.plus") { state.press(.volumeUp) }
             key("Volume down", "speaker.minus") { state.press(.volumeDown) }
             line
-            key("Take a screenshot", "camera") { state.takeScreenshot() }.disabled(state.isBusy)
-            key(state.recordingWanted ? "Stop recording" : "Record", state.recordingWanted ? "stop.circle.fill" : "record.circle") {
-                state.perform(.record)
+            ForEach(state.tools(in: .toolbar)) { tool in
+                if tool.choices.isEmpty {
+                    key(tool.title, tool.symbol, action: tool.action)
+                        .foregroundStyle(tool.isOn ? AnyShapeStyle(tool.tint) : AnyShapeStyle(.primary)).disabled(!tool.isEnabled)
+                } else {
+                    Menu { ToolChoices(tool: tool) } label: { Image(systemName: tool.symbol).font(.system(size: 15, weight: .medium)) }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 34, height: 32)
+                        .help(tool.title).accessibilityLabel(tool.title).disabled(!tool.isEnabled)
+                }
             }
-            .foregroundStyle(state.recordingWanted ? .red : .primary).disabled(state.isBusy)
             if state.mirroringInPocketMode {
                 line
                 key(state.phoneInHand ? "Make the phone’s screen dark again" : "Use the phone itself: light its screen",
@@ -166,6 +171,7 @@ struct MirrorToolbarView: View {
             line
             key("Hide this toolbar", "xmark", small: true) { state.showToolbar = false }.foregroundStyle(.secondary)
         }
+        .contextMenu { Button("Customize Toolbar…") { PreferencesWindow.shared.show(.tools) } }
         .padding(.vertical, 7).padding(.horizontal, 5)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.8))

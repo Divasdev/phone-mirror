@@ -7,6 +7,8 @@ import SwiftUI
 struct Tool: Identifiable {
     /// Saved in the settings by these names, so they never change.
     enum ID: String, CaseIterable, Identifiable {
+        // The app itself (PanelTools.swift)
+        case files, send, apps, screenshot, record, camera
         // Mac windows
         case miniMirror, workspaces, dockApps
         // Files and sharing
@@ -27,7 +29,24 @@ struct Tool: Identifiable {
     var isOn = false
     /// Possible right now. When not, `help` should say what is missing.
     var isEnabled = true
+    /// It opens a window, which the panel would cover.
+    var closesPanel = true
+    /// When there are several ways to use it, a click offers these in a menu and `action` does nothing.
+    var choices: [Choice] = []
     let action: @MainActor () -> Void
+
+    struct Choice: Identifiable {
+        let title: String
+        var newGroup = false
+        let action: @MainActor () -> Void
+        var id: String { title }
+
+        init(_ title: String, newGroup: Bool = false, action: @escaping @MainActor () -> Void) {
+            self.title = title
+            self.newGroup = newGroup
+            self.action = action
+        }
+    }
 }
 
 /// One of the app's areas: its tools, and what it has to know about the rest of the app.
@@ -59,7 +78,7 @@ extension AppState {
     /// All areas, for what concerns every one of them.
     var areas: [any ToolArea] { [mac, share, capture] }
 
-    var tools: [Tool] { areas.flatMap { $0.tools(for: self) } }
+    var tools: [Tool] { coreTools + areas.flatMap { $0.tools(for: self) } }
     func tool(_ id: Tool.ID) -> Tool? { tools.first { $0.id == id } }
 
     /// From a shortcut or the toolbar. Beeps when it isn't possible right now.
@@ -70,7 +89,7 @@ extension AppState {
 
     /// The panel only watches this object, so a change in an area is passed on.
     func connectAreas() {
-        areaChanges = [mac.objectWillChange, share.objectWillChange, capture.objectWillChange].map { changes in
+        areaChanges = [mac.objectWillChange, share.objectWillChange, capture.objectWillChange, placement.objectWillChange].map { changes in
             changes.sink { [weak self] in
                 self?.objectWillChange.send()
                 DispatchQueue.main.async { self?.updateToolbar() } // once the change is in place

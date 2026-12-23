@@ -448,6 +448,9 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     }
     let panel = MenuContent()
     try await capture(panel, "menu-idle.png")
+    state.savedIP = "192.168.1.2" // somebody who has used a phone over Wi-Fi before
+    try await capture(panel, "menu-known.png")
+    state.savedIP = nil
     state.devices = [Device(serial: "test", state: "unauthorized", model: nil, connection: .usb)]
     try await capture(panel, "menu-allow.png")
     state.devices = [Device(serial: "test", state: "device", model: "Samsung Galaxy S24 Ultra with a long custom name", connection: .usb)]
@@ -458,6 +461,12 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     state.quality = ConnectionQuality(link: .router, ping: .init(times: [7, 8, 9], sent: 3))
     state.favorites = ["Chat", "Maps", "Music", "Notes"].map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) }
     try await capture(panel, "menu.png")
+    try await capture(MenuContent(page: .tools), "menu-tools.png")
+    try await capture(MenuContent(page: .quality), "menu-quality.png")
+    let good = (state.battery, state.quality)
+    state.quality = ConnectionQuality(link: .router, ping: .init(times: [80, 150, 60], sent: 5))
+    try await capture(panel, "menu-weak.png")
+    (state.battery, state.quality) = good
     let one = state.devices
     state.devices = [Device(serial: "abc", state: "device", model: "Galaxy A54", connection: .usb)] + one
     state.chosenSerial = one[0].serial
@@ -499,6 +508,7 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     try await capture(panel, "menu-supporter.png")
     try await capture(MirrorToolbarView(), "toolbar.png")
     try await capture(PreferencesView(), "settings.png", settings: true)
+    try await capture(PreferencesView(page: .tools), "settings-tools.png", settings: true)
     try await capture(PreferencesView(page: .shortcuts), "settings-shortcuts.png", settings: true)
     try await capture(PreferencesView(page: .general), "settings-general.png", settings: true)
     try await capture(PreferencesView(page: .help), "settings-help.png", settings: true)
