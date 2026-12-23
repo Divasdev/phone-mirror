@@ -4,6 +4,25 @@
 // no inline scripts). This file runs before /_vercel/insights/script.js because it comes first.
 window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 
+// Razorpay's "Support Phone Mirror" button in the hero. Loaded after everything else, so that it never
+// slows the page down. Razorpay puts its button into a frame of its own; the plain link goes away then.
+var support = document.querySelector(".razorpay-embed-btn");
+if (support) {
+  var addSupport = function () {
+    var script = document.createElement("script");
+    script.id = "razorpay-embed-btn-js";
+    script.src = "https://cdn.razorpay.com/static/embed_btn/bundle.js";
+    script.onload = function () {
+      var frame = support.querySelector("iframe");
+      if (!frame) { return; }
+      frame.title = "Support Phone Mirror (Razorpay)";
+      frame.addEventListener("load", function () { support.classList.add("ready"); });
+    };
+    document.body.appendChild(script);
+  };
+  if (document.readyState === "complete") { addSupport(); } else { window.addEventListener("load", addSupport); }
+}
+
 // "Download" buttons start the download, then show the page that explains how to open it.
 document.querySelectorAll("a[data-then]").forEach(function (link) {
   link.addEventListener("click", function () {
