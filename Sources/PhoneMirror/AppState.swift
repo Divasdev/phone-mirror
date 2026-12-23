@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ServiceManagement
 
 /// One FPS reading from scrcpy's counter.
@@ -18,7 +19,12 @@ final class AppState: ObservableObject {
     // MARK: Live status (shown in the menu, changed only by AppState's own code)
 
     @Published var devices: [Device] = []
-    @Published var isMirroring = false { didSet { updateToolbar() } }
+    @Published var isMirroring = false {
+        didSet {
+            updateToolbar()
+            if isMirroring != oldValue { areas.forEach { $0.mirrorChanged(self) } }
+        }
+    }
     @Published var busyMessage: String?          // e.g. "Connecting…"
     @Published var lastError: FriendlyError?
     @Published var launchAtLogin = false
@@ -208,10 +214,16 @@ final class AppState: ObservableObject {
     /// The tests put something else here, so that no card pops up on the screen while they run.
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
     let shortcuts: Shortcuts
+    /// The app's areas beside mirroring (Tools.swift).
+    let mac: MacTools
+    let share: ShareTools
+    let capture: CaptureTools
+    var areaChanges: [AnyCancellable] = []
     @Published var mirroredSerial: String? {
         didSet {
             if oldValue != mirroredSerial {
                 FilesWindowController.shared.refreshIfVisible()
+                if mirroredSerial != nil { areas.forEach { $0.mirrorChanged(self) } }
             }
         }
     }
@@ -271,6 +283,9 @@ final class AppState: ObservableObject {
         updates = UpdateCheck(defaults: defaults)
         support = SupportAsk(defaults: defaults)
         shortcuts = Shortcuts(defaults: defaults)
+        mac = MacTools(defaults: defaults)
+        share = ShareTools(defaults: defaults)
+        capture = CaptureTools(defaults: defaults)
         adb = ToolLocator.findADB().map { ADB(executable: $0) }
         scrcpyURL = ToolLocator.findScrcpy()
         isFirstLaunch = defaults.object(forKey: "settingsVersion") == nil
@@ -301,6 +316,7 @@ final class AppState: ObservableObject {
         visibility = defaults.bool(forKey: "quickShareReceive") ? .always : .off
         usageCountOn = usage.isOn
         updateCheckOn = updates.isOn
+        connectAreas()
     }
 
     // MARK: Derived values for the menu
@@ -369,6 +385,7 @@ final class AppState: ObservableObject {
         connectQuickShare()
         applyQuickShare()
         applyPhoneAlerts()
+        areas.forEach { $0.appStarted(self) }
 
         // The anonymous usage count: now, then once an hour in case the day has changed.
         usage.appStarted()
@@ -836,7 +853,7 @@ final class AppState: ObservableObject {
 
     var isFreeToUpdate: Bool {
         !isMirroring && !isBusy && !recordingActive && phoneWindows.isEmpty && !PhoneSending.shared.step.isBusy
-            && !FileBrowser.shared.transfers.isBusy && !QuickSharePrompts.shared.isBusy
+            && !FileBrowser.shared.transfers.isBusy && !QuickSharePrompts.shared.isBusy && !areas.contains { $0.isBusy }
     }
 
     /// The "Update Now" button. Never in the middle of something: the app has to close for it.
@@ -950,6 +967,8 @@ final class AppState: ObservableObject {
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
         PhoneSending.shared.stopAndWait()     // tell a phone that is receiving right now
+        areas.forEach { $0.quit(self) }
+        LinkRegistry.shared.closeAllAndWait()
 
         // Quitting only to come back as the new version isn't a reason to disconnect the phone.
         guard autoDisableWirelessOnQuit, !isRestarting, let adb else { return }

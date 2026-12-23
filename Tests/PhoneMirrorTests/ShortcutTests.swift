@@ -11,13 +11,14 @@ import Testing
     #expect(!KeyCombo(keyCode: m, modifiers: UInt32(cmdKey | shiftKey)).isUsable)
     #expect(KeyCombo(keyCode: m, modifiers: UInt32(cmdKey | optionKey)).isUsable)
     #expect(!KeyCombo(keyCode: UInt32(kVK_Command), modifiers: UInt32(cmdKey | optionKey)).isUsable)
-    for action in ShortcutAction.allCases { #expect(action.standard.isUsable) }
-    #expect(Set(ShortcutAction.allCases.map(\.standard.saved)).count == ShortcutAction.allCases.count)
-    #expect(ShortcutAction.mirror.standard.label.hasPrefix("⌃⌥⌘"))
+    let standard = ShortcutAction.allCases.compactMap(\.standard)
+    #expect(standard.allSatisfy(\.isUsable) && standard.count >= 3)
+    #expect(Set(standard.map(\.saved)).count == standard.count)
+    #expect(ShortcutAction.mirror.standard?.label.hasPrefix("⌃⌥⌘") == true)
 }
 
-@Test func savedShortcutsAreReadStrictly() {
-    let combo = ShortcutAction.record.standard
+@Test func savedShortcutsAreReadStrictly() throws {
+    let combo = try #require(ShortcutAction.record.standard)
     #expect(KeyCombo(saved: combo.saved) == combo)
     for bad in ["", "46", "46-", "-46-6400", "a-b", "46-0", "999-6400"] { #expect(KeyCombo(saved: bad) == nil) }
 }
@@ -28,7 +29,7 @@ import Testing
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let shortcuts = Shortcuts(defaults: defaults) // never started: nothing is registered with macOS
-    #expect(shortcuts.isOn && shortcuts.combos.count == 3)
+    #expect(shortcuts.isOn && shortcuts.combos.count == ShortcutAction.allCases.filter { $0.standard != nil }.count)
     let new = KeyCombo(keyCode: UInt32(kVK_ANSI_P), modifiers: UInt32(cmdKey | controlKey))
     #expect(shortcuts.set(new, for: .mirror))
     #expect(!shortcuts.set(new, for: .record))
@@ -37,7 +38,20 @@ import Testing
 
     let again = Shortcuts(defaults: defaults)
     #expect(!again.isOn)
-    #expect(again.combos == [.mirror: new, .record: ShortcutAction.record.standard])
+    #expect(again.combos[.mirror] == new && again.combos[.screenshot] == nil && again.combos[.record] == ShortcutAction.record.standard)
     again.reset()
     #expect(Shortcuts(defaults: defaults).combos[.screenshot] == ShortcutAction.screenshot.standard)
+}
+
+/// Somebody who updates keeps their own keys, also when a new action would like to have the same ones.
+@MainActor
+@Test func newActionsNeverTakeKeysThatAreInUse() throws {
+    let suite = "shortcut-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let wanted = try #require(ShortcutAction.miniMirror.standard)
+    defaults.set(wanted.saved, forKey: ShortcutAction.record.defaultsKey)
+    let shortcuts = Shortcuts(defaults: defaults)
+    #expect(shortcuts.combos[.record] == wanted && shortcuts.combos[.miniMirror] == nil)
+    #expect(ShortcutAction.allCases.map(\.rawValue) == Array(1...UInt32(ShortcutAction.allCases.count))) // saved by number
 }

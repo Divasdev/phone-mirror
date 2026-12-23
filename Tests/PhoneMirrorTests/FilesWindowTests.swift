@@ -394,7 +394,7 @@ private var pictureAppearance: NSAppearance? {
 
 /// Draws a whole window (title bar included) into a PNG file.
 @MainActor
-private func savePicture(of window: NSWindow, to file: URL) throws {
+func savePicture(of window: NSWindow, to file: URL) throws {
     let frame = try #require(window.contentView?.superview)
     // Offscreen windows can defer creating the backing layer, especially in parallel runs.
     if frame.layer == nil {

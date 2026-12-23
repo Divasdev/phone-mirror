@@ -20,7 +20,7 @@ final class PreferencesWindow {
 }
 
 struct PreferencesView: View {
-    enum Page: String, CaseIterable { case mirroring = "Mirroring", shortcuts = "Shortcuts", general = "General", help = "Help" }
+    enum Page: String, CaseIterable { case mirroring = "Mirroring", tools = "Tools", shortcuts = "Shortcuts", general = "General", help = "Help" }
     final class Selection: ObservableObject {
         @Published var page: Page
         init(_ page: Page) { self.page = page }
@@ -38,11 +38,16 @@ struct PreferencesView: View {
             Picker("Settings", selection: $selection.page) {
                 ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 400).padding(.vertical, 18)
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 440).padding(.vertical, 18)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     switch selection.page {
                     case .mirroring: mirroring
+                    case .tools:
+                        // Each area draws its own groups (MacTools.swift, ShareTools.swift, CaptureTools.swift).
+                        MacToolsSettings(mac: state.mac)
+                        ShareToolsSettings(share: state.share)
+                        CaptureToolsSettings(capture: state.capture)
                     case .shortcuts: ShortcutsView(shortcuts: state.shortcuts)
                     case .general: general
                     case .help: help

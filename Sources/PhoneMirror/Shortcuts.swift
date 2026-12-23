@@ -9,6 +9,8 @@ import SwiftUI
 /// permission for it.
 enum ShortcutAction: UInt32, CaseIterable, Identifiable {
     case mirror = 1, screenshot, record
+    // The numbers are saved in the settings: new ones only at the end.
+    case miniMirror, copyFromPhone, pasteToPhone, sendSelection, recentPhotos, copyText, presentation, captures, screenshotToClipboard
     var id: Self { self }
 
     var title: String {
@@ -16,6 +18,15 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .mirror:     return "Start or stop mirroring"
         case .screenshot: return "Take a screenshot"
         case .record:     return "Start or stop recording"
+        case .miniMirror: return "Show or hide the Mini Mirror"
+        case .copyFromPhone: return "Copy from the phone"
+        case .pasteToPhone:  return "Paste to the phone"
+        case .sendSelection: return "Send the selected text"
+        case .recentPhotos:  return "Show recent photos"
+        case .copyText:      return "Copy text from the screen"
+        case .presentation:  return "Start or stop presenting"
+        case .captures:      return "Show screenshots and recordings"
+        case .screenshotToClipboard: return "Screenshot to the clipboard"
         }
     }
     var symbol: String {
@@ -23,6 +34,15 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .mirror:     return "rectangle.on.rectangle"
         case .screenshot: return "camera"
         case .record:     return "record.circle"
+        case .miniMirror: return "pip"
+        case .copyFromPhone: return "arrow.down.doc"
+        case .pasteToPhone:  return "arrow.up.doc"
+        case .sendSelection: return "text.cursor"
+        case .recentPhotos:  return "photo.on.rectangle.angled"
+        case .copyText:      return "text.viewfinder"
+        case .presentation:  return "play.rectangle"
+        case .captures:      return "photo.stack"
+        case .screenshotToClipboard: return "camera.on.rectangle"
         }
     }
     var tint: Color {
@@ -30,17 +50,47 @@ enum ShortcutAction: UInt32, CaseIterable, Identifiable {
         case .mirror:     return .blue
         case .screenshot: return .green
         case .record:     return .red
+        case .miniMirror, .copyText: return .indigo
+        case .copyFromPhone, .pasteToPhone, .sendSelection: return .orange
+        case .recentPhotos, .captures: return .teal
+        case .presentation: return .purple
+        case .screenshotToClipboard: return .green
         }
     }
     var defaultsKey: String { "shortcut.\(rawValue)" }
 
-    var standard: KeyCombo {
-        let modifiers = UInt32(controlKey | optionKey | cmdKey)
+    /// The tool behind it; nil for the three that belong to the mirror itself.
+    var tool: Tool.ID? {
         switch self {
-        case .mirror:     return KeyCombo(keyCode: UInt32(kVK_ANSI_M), modifiers: modifiers)
-        case .screenshot: return KeyCombo(keyCode: UInt32(kVK_ANSI_S), modifiers: modifiers)
-        case .record:     return KeyCombo(keyCode: UInt32(kVK_ANSI_R), modifiers: modifiers)
+        case .mirror, .screenshot, .record: return nil
+        case .miniMirror: return .miniMirror
+        case .copyFromPhone: return .copyFromPhone
+        case .pasteToPhone: return .pasteToPhone
+        case .sendSelection: return .sendSelection
+        case .recentPhotos: return .recentPhotos
+        case .copyText: return .copyText
+        case .presentation: return .presentation
+        case .captures: return .captures
+        case .screenshotToClipboard: return .screenshotToClipboard
         }
+    }
+
+    /// The keys it has until somebody chooses others. Only what is used often gets some: every one of
+    /// these is taken away from all other apps.
+    var standard: KeyCombo? {
+        let key: Int
+        switch self {
+        case .mirror:        key = kVK_ANSI_M
+        case .screenshot:    key = kVK_ANSI_S
+        case .record:        key = kVK_ANSI_R
+        case .miniMirror:    key = kVK_ANSI_I
+        case .copyFromPhone: key = kVK_ANSI_C
+        case .pasteToPhone:  key = kVK_ANSI_V
+        case .copyText:      key = kVK_ANSI_T
+        case .presentation:  key = kVK_ANSI_P
+        case .sendSelection, .recentPhotos, .captures, .screenshotToClipboard: return nil
+        }
+        return KeyCombo(keyCode: UInt32(key), modifiers: UInt32(controlKey | optionKey | cmdKey))
     }
 }
 
@@ -138,8 +188,12 @@ final class Shortcuts: ObservableObject {
             switch defaults.string(forKey: action.defaultsKey) {
             case "none":          break                                   // cleared by the person
             case let saved?:      combos[action] = KeyCombo(saved: saved) ?? action.standard
-            case nil:             combos[action] = action.standard
+            case nil:             break
             }
+        }
+        // The others get their standard keys, unless somebody has already given those to something else.
+        for action in ShortcutAction.allCases where defaults.string(forKey: action.defaultsKey) == nil {
+            if let keys = action.standard, !combos.values.contains(keys) { combos[action] = keys }
         }
     }
 
@@ -227,6 +281,8 @@ extension AppState {
             takeScreenshot()
         case .record:
             if recordingWanted { stopRecording() } else { startRecording() }
+        default:
+            if let tool = action.tool { use(tool) }
         }
     }
 }

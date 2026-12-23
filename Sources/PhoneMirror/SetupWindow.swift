@@ -246,7 +246,7 @@ struct SetupView: View {
                     Text("Worth trying next").font(.headline)
                     tip("square.grid.2x2", "Open a phone app in its own Mac window: Apps in the panel.")
                     tip("paperplane", "Send files, a text or a link to the phone: Send to Phone.")
-                    tip("keyboard", "Mirror from any app with \(ShortcutAction.mirror.standard.label).")
+                    tip("keyboard", "Mirror from any app with \(ShortcutAction.mirror.standard?.label ?? "").")
                 }.padding(.top, 4)
             } else if guide.phone == .waitingForAllow {
                 VStack(alignment: .leading, spacing: 12) {

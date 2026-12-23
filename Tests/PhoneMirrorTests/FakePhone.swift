@@ -152,6 +152,75 @@ struct FakePhone {
             print("failed to connect to " + rest[0])
     elif command == "exec-out" and rest == ["screencap", "-p"]:
         sys.stdout.buffer.write(open(os.path.join(here, "screen.bin"), "rb").read())
+    elif command == "forward":
+        if rest[0] == "--remove":
+            touch("forward-removed")
+        else:
+            import socket
+            probe = socket.socket()
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+            probe.close()
+            with open(os.path.join(here, rest[1].split(":")[1]), "w") as f:
+                f.write(str(port))
+            print(port)
+    elif command == "shell" and rest[0].startswith("CLASSPATH="):
+        # The phone-side part of scrcpy. It sends what is in link-video.bin (scrcpy's own format, made by
+        # the test) and writes down what the Mac sends (link-control.bin). Its clipboard is clipboard.txt.
+        import socket, struct, threading
+        options = dict(a.split("=", 1) for a in rest[4:] if "=" in a)
+        with open(os.path.join(here, "link-options.txt"), "w") as f:
+            f.write(" ".join(rest))
+        if flag("link-refuses"):
+            print("[server] ERROR: Could not open the camera")
+            sys.exit(1)
+        door = socket.socket()
+        door.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        door.bind(("127.0.0.1", int(text("scrcpy_" + options["scid"]))))
+        door.listen(2)
+        with_video, with_control = options.get("video") != "false", options.get("control") != "false"
+        connections = []
+        for _ in range(with_video + with_control):
+            connection = door.accept()[0]
+            if not connections:
+                connection.sendall(b"\0")
+            connections.append(connection)
+        door.close()
+        if with_video:
+            connections[0].sendall(open(os.path.join(here, "link-video.bin"), "rb").read())
+        def take(connection, count):
+            data = b""
+            while len(data) < count:
+                more = connection.recv(count - len(data))
+                if not more:
+                    os._exit(0)
+                data += more
+            return data
+        if with_control:
+            connection = connections[-1]
+            sizes = {0: 13, 2: 31, 3: 20, 4: 1, 5: 0, 6: 0, 7: 0, 8: 1, 11: 0, 17: 0, 18: 1}
+            while True:
+                kind = take(connection, 1)
+                if kind[0] == 1:
+                    head = take(connection, 4)
+                    body = head + take(connection, struct.unpack(">I", head)[0])
+                elif kind[0] == 9:
+                    head = take(connection, 13)
+                    words = take(connection, struct.unpack(">I", head[9:])[0])
+                    body = head + words
+                    with open(os.path.join(here, "clipboard.txt"), "wb") as f:
+                        f.write(words)
+                    if not flag("link-silent"):
+                        connection.sendall(b"\1" + head[:8])
+                else:
+                    body = take(connection, sizes[kind[0]])
+                    if kind[0] == 8 and flag("clipboard.txt") and not flag("link-silent"):
+                        words = open(os.path.join(here, "clipboard.txt"), "rb").read()
+                        connection.sendall(b"\0" + struct.pack(">I", len(words)) + words)
+                with open(os.path.join(here, "link-control.bin"), "ab") as f:
+                    f.write(kind + body)
+        else:
+            take(connections[0], 1)
     elif command == "shell":
         line = " ".join(rest)
         with open(os.path.join(here, "shell-log.txt"), "a") as log:
@@ -186,6 +255,9 @@ struct FakePhone {
                 info = os.lstat(os.path.join(folder, name))
                 print("%08x %08x %08x %s" % (info.st_mode, info.st_size, int(info.st_mtime), name))
     elif command == "push":
+        if rest[1].startswith("/data/local/tmp/phone-mirror-"):
+            print("1 file pushed, 0 skipped.")
+            sys.exit(0)
         source, target = rest[0], local(rest[1])
         if os.path.isdir(target):
             target = os.path.join(target, os.path.basename(source))

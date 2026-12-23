@@ -128,7 +128,7 @@ final class MirrorToolbar {
 
 extension AppState {
     func updateToolbar() {
-        MirrorToolbar.shared.update(mirrorProcess: isMirroring ? scrcpy.processID : nil, isOn: showToolbar)
+        MirrorToolbar.shared.update(mirrorProcess: isMirroring ? scrcpy.processID : nil, isOn: showToolbar && !areas.contains { $0.hidesToolbar })
     }
 
     func press(_ key: PhoneKey) {
