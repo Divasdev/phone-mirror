@@ -35,6 +35,12 @@ final class FilesWindowController: NSObject, NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) {
         FileBrowser.shared.reload()
     }
+
+    func windowWillClose(_ notification: Notification) {
+        guard FileBrowser.shared.hasCopied else { return }
+        FileBrowser.shared.hasCopied = false
+        AppState.shared.somethingWorked()
+    }
 }
 
 /// The app has no menu bar of its own, so ⌘W is handled here.

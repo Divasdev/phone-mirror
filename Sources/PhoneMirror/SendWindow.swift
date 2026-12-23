@@ -101,7 +101,13 @@ final class PhoneSending: ObservableObject {
     @Published private(set) var files: [URL] = []
     @Published var text = ""
     @Published private(set) var devices: [NearbyDevice] = []
-    @Published private(set) var step = Step.choosing
+    @Published private(set) var step = Step.choosing {
+        didSet {
+            if case .done(_, let result) = step, result == .sent || result == .opened { hasSent = true }
+        }
+    }
+    /// Something reached a phone while this window was open.
+    private(set) var hasSent = false
     /// Something worth knowing about what was dropped or about the search.
     @Published private(set) var note: String?
     @Published var dropping = false
@@ -180,6 +186,7 @@ final class PhoneSending: ObservableObject {
     func windowOpened() {
         guard browser == nil else { return }
         qr = ShareQRCode()
+        hasSent = false
         note = nil
         if !step.isBusy { step = .choosing }
         look()
@@ -483,6 +490,7 @@ final class SendWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         PhoneSending.shared.windowClosed()
+        if PhoneSending.shared.hasSent { AppState.shared.somethingWorked() }
     }
 }
 

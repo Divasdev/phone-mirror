@@ -15,6 +15,8 @@ final class FileBrowser: ObservableObject {
     @Published private(set) var linkLine = ""           // e.g. "USB cable"
     @Published private(set) var activity: String?       // a copy is running
     @Published private(set) var resultLine: String?     // how the last copy went
+    /// Something was copied while the window was open.
+    var hasCopied = false
     @Published private(set) var failureDetails: String? // for the "Details…" button
     @Published var selectedNames: Set<String> = []
     @Published var isDropTarget = false                 // files are being dragged over the window
@@ -193,6 +195,7 @@ final class FileBrowser: ObservableObject {
         activity = nil
         failureDetails = summary.failures.isEmpty ? nil : summary.failures.joined(separator: "\n")
         resultLine = Self.resultText(for: summary)
+        if summary.copied > 0, summary.failures.isEmpty { hasCopied = true }
         if summary.changedPhone { reload() } // show what just arrived
     }
 

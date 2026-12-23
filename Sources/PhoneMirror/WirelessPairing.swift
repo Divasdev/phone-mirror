@@ -311,6 +311,8 @@ final class PairingWindowController: NSObject, NSWindowDelegate {
     static let shared = PairingWindowController()
     private var window: NSWindow?
 
+    var isVisible: Bool { window?.isVisible ?? false }
+
     func show() {
         if window == nil {
             let window = FilesWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 600),

@@ -284,6 +284,26 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     window.close()
 }
 
+/// Pictures of the support card in its three states:
+///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheSupportCard
+@MainActor
+@Test(.timeLimit(.minutes(1))) func pictureOfTheSupportCard() async throws {
+    guard let folder = ProcessInfo.processInfo.environment["PHONEMIRROR_SNAPSHOTS"] else { return }
+    _ = NSApplication.shared
+    let suite = "phonemirror-tests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    for (name, step) in [("support-ask.png", SupportAsk.Step.ask), ("support-check.png", .check), ("support-thanks.png", .thanks)] {
+        let panel = SupportCard.makePanel(SupportAsk(defaults: defaults, step: step, open: { _ in })) {}
+        panel.appearance = pictureAppearance
+        panel.orderBack(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        panel.contentView?.layoutSubtreeIfNeeded()
+        try savePicture(of: panel, to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+        panel.close()
+    }
+}
+
 /// Pictures of the Quick Share card in its three main states, for the website:
 ///   PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfTheQuickShareCard
 @MainActor
@@ -417,7 +437,8 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
         window.setContentSize(settings ? NSSize(width: 500, height: 494) : host.fittingSize)
         if !settings {
             #expect(host.fittingSize.width <= 360)
-            #expect(host.fittingSize.height < 560)
+            // The smallest a Mac's screen can be set to is 1024 x 640; the menu bar takes a part of it.
+            #expect(host.fittingSize.height < 600)
         }
         window.orderBack(nil)
         try await Task.sleep(for: .milliseconds(300))
@@ -460,6 +481,9 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.battery = PhoneBattery(percent: 10, charging: false, temperature: 44)
     state.availableUpdate = try releaseFeed()
     try await capture(panel, "menu-busy.png")
+    // With the support button, which comes once the app has worked for somebody. Still not too tall.
+    defaults.set(true, forKey: ThankYouNote.shownKey)
+    try await capture(panel, "menu-busy-support.png")
     state.phoneApps = ("192.168.1.2:5555", ["Calendar", "Camera", "Chat", "Clock", "Maps", "Music", "Notes", "Photos", "Weather"]
         .map { PhoneApp(name: $0, package: "com.example.\($0.lowercased())", builtIn: false) })
     try await capture(AppsPage {}.frame(width: 310).buttonStyle(ControlPress()).padding(16).mirrorBackground(), "apps.png")
@@ -467,6 +491,12 @@ private func savePicture(of window: NSWindow, to file: URL) throws {
     state.recordingWanted = false
     state.recordingFile = nil
     state.isMirroring = false
+    state.lastCapture = nil
+    state.availableUpdate = nil
+    state.battery = PhoneBattery(percent: 78, charging: false)
+    try await capture(panel, "menu-support.png")
+    state.support.hasSupported()
+    try await capture(panel, "menu-supporter.png")
     try await capture(MirrorToolbarView(), "toolbar.png")
     try await capture(PreferencesView(), "settings.png", settings: true)
     try await capture(PreferencesView(page: .shortcuts), "settings-shortcuts.png", settings: true)

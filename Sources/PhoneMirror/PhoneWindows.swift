@@ -132,6 +132,7 @@ extension AppState {
             }
             phoneWindowRunners[window.id] = runner
             phoneWindows.append(window)
+            SupportCard.shared.close() // it would sit in front of the new window
             lastError = nil
             usage.record(.mirrored)
         }
@@ -141,7 +142,10 @@ extension AppState {
         phoneWindowRunners[window.id] = nil
         phoneWindows.removeAll { $0.id == window.id }
         if let file = window.recording { keepRecording(file) }
-        guard !stoppedByUser, exitCode != 0 else { return }
+        guard !stoppedByUser, exitCode != 0 else {
+            if Date().timeIntervalSince(window.startedAt) >= 30 { somethingWorked() }
+            return
+        }
         show(.fromPhoneWindow(window, exitCode: exitCode, output: output))
     }
 

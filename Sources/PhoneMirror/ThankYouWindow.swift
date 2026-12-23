@@ -27,8 +27,14 @@ enum ThankYouNote {
 
     static func showIfDue(_ moment: Moment, defaults: UserDefaults = .standard, isFirstLaunch: Bool) {
         guard isDue(moment, defaults: defaults, isFirstLaunch: isFirstLaunch) else { return }
-        defaults.set(true, forKey: shownKey)
+        markShown(defaults: defaults)
         ThankYouWindowController.shared.show()
+    }
+
+    static func markShown(defaults: UserDefaults, now: Date = Date()) {
+        defaults.set(true, forKey: shownKey)
+        // Thanking somebody and asking them for support doesn't belong on the same day.
+        defaults.set(UsageCount.day(now), forKey: SupportAsk.askedKey)
     }
 }
 

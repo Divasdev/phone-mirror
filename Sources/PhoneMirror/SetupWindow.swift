@@ -107,6 +107,8 @@ final class SetupWindowController: NSObject, NSWindowDelegate {
     static let shared = SetupWindowController()
     private var window: NSWindow?
 
+    var isVisible: Bool { window?.isVisible ?? false }
+
     func show() {
         SetupGuide.shared.windowOpened()
         if window == nil {

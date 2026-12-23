@@ -218,6 +218,8 @@ final class QuickSharePrompts {
     static let shared = QuickSharePrompts()
 
     private var cards: [UUID: (card: ShareCard, panel: NSPanel)] = [:]
+    /// Called when the last card has gone away and what it was about has arrived.
+    var onWorked: () -> Void = {}
     /// Is somebody waiting for an answer, or are files coming in right now?
     var isBusy: Bool { cards.values.contains { $0.card.phase == .asking || $0.card.phase == .receiving } }
 
@@ -287,9 +289,14 @@ final class QuickSharePrompts {
     }
 
     private func close(_ id: UUID) {
-        guard let (_, panel) = cards.removeValue(forKey: id) else { return }
+        guard let (card, panel) = cards.removeValue(forKey: id) else { return }
         panel.close()
         arrange()
+        guard cards.isEmpty else { return }
+        switch card.phase {
+        case .done(.saved), .done(.text), .done(.link): onWorked()
+        default: break
+        }
     }
 
     /// Stacks the cards under the menu bar, on the right.

@@ -25,6 +25,7 @@ struct MenuContent: View {
                 if connected {
                     PhonePicker()
                     mirror
+                    SupportButton(support: state.support) { dismiss() }
                     actions.padding(.vertical, 7)
                     if !state.favorites.isEmpty {
                         FavoritesRow { navigation.page = .apps }.padding(.bottom, 9)

@@ -34,6 +34,7 @@ extension AppState {
                                              stop: { receiver.stopTransfer(share.id) })
             }
         }
+        QuickSharePrompts.shared.onWorked = { AppState.shared.somethingWorked() }
         quickShare.onProgress = { id, bytes in
             MainActor.assumeIsolated { QuickSharePrompts.shared.progress(id, bytes: bytes) }
         }

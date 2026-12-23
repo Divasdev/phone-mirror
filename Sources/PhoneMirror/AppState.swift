@@ -204,6 +204,9 @@ final class AppState: ObservableObject {
     let shareOptions: () -> QuickShareReceiver.Options?
     let usage: UsageCount
     let updates: UpdateCheck
+    let support: SupportAsk
+    /// The tests put something else here, so that no card pops up on the screen while they run.
+    var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
     let shortcuts: Shortcuts
     @Published var mirroredSerial: String? {
         didSet {
@@ -266,6 +269,7 @@ final class AppState: ObservableObject {
         self.defaults = defaults
         usage = UsageCount(defaults: defaults)
         updates = UpdateCheck(defaults: defaults)
+        support = SupportAsk(defaults: defaults)
         shortcuts = Shortcuts(defaults: defaults)
         adb = ToolLocator.findADB().map { ADB(executable: $0) }
         scrcpyURL = ToolLocator.findScrcpy()
@@ -579,6 +583,7 @@ final class AppState: ObservableObject {
                              })
             runningPreferences = preferences
             isMirroring = true
+            SupportCard.shared.close() // it would sit in front of the mirror
             mirroringInPocketMode = options.pocketMode
             mirroringOnTop = options.alwaysOnTop
             recordingFile = recording
@@ -656,9 +661,11 @@ final class AppState: ObservableObject {
         // The mirror is over (closed by the person or stopped): so is the recording. The next
         // mirror doesn't record unless "Record the Phone's Screen" is clicked again.
         recordingWanted = false
-        // It worked for a while and ended normally: a good moment for a first-time thank-you.
+        // It worked for a while and ended normally: a good moment for a first-time thank-you, and on
+        // later days for asking for support (once a day; SupportCard.swift).
         if stoppedByUser || exitCode == 0, let launched, Date().timeIntervalSince(launched.startedAt) >= 30 {
             ThankYouNote.showIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch)
+            somethingWorked()
         }
         // A newer version found while mirroring waited until now, so it never interrupted.
         presentUpdateIfDue()
@@ -816,7 +823,7 @@ final class AppState: ObservableObject {
     func presentUpdateIfDue() {
         guard let version = availableUpdate else { return }
         let busy = isMirroring || isBusy || ThankYouWindowController.shared.isVisible
-            || UpdateWindowController.shared.isVisible
+            || UpdateWindowController.shared.isVisible || SupportCard.shared.isVisible
         guard updates.mayPresent(version, busy: busy) else { return }
         UpdateWindowController.shared.show(version, installed: Self.appVersion)
     }
