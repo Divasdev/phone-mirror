@@ -23,14 +23,21 @@ at phonemirror.in for a newer version. That version is downloaded only when you 
 Not released yet: the download on the website is still 1.6.2.
 
 - **Phone apps in their own Mac windows**, side by side. Pin up to five to the panel.
-- **Send to Phone**: files, a text or a link, with the phone's own Quick Share.
+- **Send to Phone**: files, a text or a link. A connected phone gets them with one click, also in Pocket mode; any
+  other phone with its own Quick Share.
+- **Use Phone**: lights the screen of a phone in Pocket mode for a while, without stopping the mirror.
 - **Alerts**: the phone's notifications on the Mac. Off until you switch it on.
 - A **toolbar** next to the mirror, and **shortcuts** that work from every app (⌃⌥⌘ with M, S or R).
 - The phone's **camera** in a window, and the Mac's **game controller** on the phone.
 - A dropped connection **reconnects by itself**. With **several phones**, each keeps its own settings.
 - **Update Now** installs a new version with one click.
+- **Support Phone Mirror**: a button below Mirror Phone, and a small card once a day after the app has worked for you.
+  Nothing in the app is locked; see [Supporting Phone Mirror](#supporting-phone-mirror).
 
-Checked on the Mac with pretend phones so far. What still has to be tried on a real phone is in [ROADMAP.md](ROADMAP.md).
+- A **much sharper picture**: 1280 px instead of 800 px over normal Wi-Fi with the same amount of data, and more on
+  fast Wi-Fi and the cable.
+
+Mostly checked on the Mac with pretend phones so far. What still has to be tried on a real phone is in [ROADMAP.md](ROADMAP.md).
 
 ## The basics
 
@@ -63,11 +70,12 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Quality presets**:
   | Preset | Settings | Use it for |
   |---|---|---|
-  | **Auto** (default) | USB → Best; Wi-Fi → Low latency; weak Wi-Fi → Low latency at 2 Mbps | Everyday use |
+  | **Auto** (default) | USB → Best; fast Wi-Fi (5 GHz) → Sharp; other Wi-Fi → Smooth; weak Wi-Fi → 1024 px at 2 Mbps | Everyday use |
   | **Low latency (Wi-Fi)** | 800 px, 4 Mbps constant bitrate, 60 fps, hardware H.264 encoder, real-time encoder hints | Least lag over Wi-Fi |
-  | **Smooth (Wi-Fi)** | 1024 px, 4 Mbps constant bitrate, 60 fps | Sharper picture on a good Wi-Fi |
-  | **Data saver (weak Wi-Fi)** | 800 px, 2 Mbps constant bitrate, 30 fps | Very weak networks |
-  | **Best (USB)** | scrcpy's own picture settings, capped at 60 fps | Cable |
+  | **Smooth (Wi-Fi)** | 1280 px, otherwise the same | A clear picture on any normal Wi-Fi |
+  | **Sharp (fast Wi-Fi)** | 1600 px, 8 Mbps, otherwise the same | 5 GHz Wi-Fi or a 5 GHz hotspot |
+  | **Data saver (weak Wi-Fi)** | 1024 px, 2 Mbps constant bitrate, 30 fps | Very weak networks |
+  | **Best (USB)** | 1920 px, 16 Mbps, 60 fps | Cable |
 - **Pocket mode**: the phone's own screen goes dark while you use it from the Mac, so it can stay in a pocket
   or bag. See "Pocket mode" below.
 - **Pair Without Cable (Android 11+)**: the Mac shows a QR code, the phone's Wireless debugging screen scans
@@ -107,7 +115,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - If a phone's encoder rejects the low-latency encoder options, mirroring automatically restarts without them.
 
 ## Pocket mode
-Tick **Pocket mode** in the menu, then click **Mirror Phone**. For a
+Switch on **Pocket** in the panel, then click **Mirror Phone**. For a
 phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**) and unplug the cable.
 
 - The phone's screen goes dark as soon as mirroring starts. The mirror on the Mac keeps working.
@@ -120,6 +128,9 @@ phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**
   and when it was put to sleep, starts the mirror again: the phone wakes with its screen still dark and
   shows the lock screen, and you type your PIN on the Mac's keyboard. (Built on 2026-10-13, not yet
   confirmed on a real phone. Without Pocket mode: right-click in the mirror window to wake the phone.)
+- **Use Phone** (in the panel, and the sun button in the toolbar) lights the phone's screen for a while: to scan a
+  code, take a photo or show somebody something. The mirror carries on, and the power button works as usual
+  meanwhile. **Make It Dark** puts it back into Pocket mode.
 - Ticking or unticking Pocket mode while the phone is being mirrored starts the mirror again, so the change
   applies at once.
 - Phone locked and still in the bag? If the wireless connection is still on, **Mirror Phone** wakes it; unlock
@@ -175,15 +186,25 @@ everything after that is encrypted (AES-256-CBC) and signed (HMAC-SHA256). The c
 `QuickShare*.swift` files; the protocol is described in the notes of the open-source NearDrop project
 (https://github.com/grishka/NearDrop, public domain), which this was written from.
 
-## Send to Phone (Mac → phone, with Quick Share)
-Panel → **Send to Phone** (⌘D). Drop files in, or switch to **Text or link** and paste something. Then either:
+## Send to Phone (Mac → phone)
+Panel → **Send to Phone** (⌘D). The panel closes and the window stays in front of the mirror. Drop files in, or
+switch to **Text or link** and paste something.
+
+**The phone is connected** (its name is in the window): click **Send**. Nothing to scan or to tap on the phone, so it
+can stay in your pocket. Files go into its Downloads folder through the same connection the mirror uses, and nothing
+there is replaced. A link opens in the phone's browser. For a text, press ⌘V in the mirror, or scan the code.
+
+**Any other phone**, with its own Quick Share. Either:
 
 - **Scan the QR code** in the window with the phone's camera. The phone opens its own Quick Share and the
   transfer starts by itself. This needs a recent Quick Share (Google added the QR code to it in 2024); or
 - pick the phone under **Nearby**. A phone only shows up there while its Quick Share is open and set to share
   with everyone: phones normally wait for a Bluetooth signal that macOS doesn't let apps send.
 
-Same Wi-Fi, no cable, no USB debugging. The window shows a 4-digit code; if the phone shows one too, they should
+To scan with a phone that is in Pocket mode, click **Scan with My Phone**: its screen lights up and its camera opens,
+while the mirror carries on. It goes dark again when you close the window.
+
+Quick Share needs the same Wi-Fi, but no cable and no USB debugging. The window shows a 4-digit code; if the phone shows one too, they should
 match. Files land in the phone's Downloads folder. Folders have to be compressed first, and one share holds up
 to 500 files.
 
@@ -267,7 +288,7 @@ Measured on a POCO X4 Pro (Snapdragon 695, Android 13) with `Tools/latency_bench
   channel. Usable speed was only ~15–18 Mbps, and ping to the phone jumped between 5 ms and 190 ms.
 - **Constant bitrate** made the most difference: in variable mode, "6 Mbps" actually sent ~9.7 Mbps while
   scrolling and caused lag spikes (37 late frames vs 4 at 4 Mbps constant).
-- **Smaller is faster**: at 4 Mbps, frames arrived ~5 ms after capture at 800 px vs ~14 ms at 1024 px and
+- **Smaller is faster**, but only by a little (and much less sharp, see the test of 2026-12-22 below): at 4 Mbps, frames arrived ~5 ms after capture at 800 px vs ~14 ms at 1024 px and
   ~20–27 ms at 1280 px (typical scrolling frame, relative to the fastest frame).
 - **Keep the 60 fps cap**: without it the phone tries ~100 fps, the encoder falls behind, and latency grows by ~130 ms.
 - The encoder hints (`priority=0`, `latency=1`, Qualcomm's low-latency mode) made no measurable difference on this
@@ -304,6 +325,26 @@ What follows from it:
   with "Server connection failed" in 7 of 10 starts over the cable while wireless debugging was also on (the
   state right after Go Wireless, before the cable is unplugged). The other direction worked every time: on
   the cable, on Wi-Fi, and with both.
+
+### Measured on 2026-12-22: how sharp is the picture? (same phone, 2.4 GHz router, 48 runs)
+"Sharpness" compares the video with an exact screenshot of the phone (SSIM, 1.0 = identical), after scaling both to
+the phone's own size. "Extra delay" is for the quickest frames, compared with 800 px at 4 Mbps.
+
+| Setting (constant bitrate, 60 fps) | Runs | Sharpness, still | Sharpness, scrolling | Extra delay |
+|---|---|---|---|---|
+| 800 px, 4 Mbps (Auto until 1.6.2) | 14 | 0.77 | 0.79 | 0 |
+| 1024 px, 2 Mbps | 1 | 0.88 | 0.85 | −1 ms |
+| **1280 px, 4 Mbps (Auto on normal Wi-Fi)** | 3 | 0.93 | 0.91 | +8 ms |
+| **1600 px, 8 Mbps (Sharp)** | 4 | 0.95 | 0.95 | +14 ms |
+| 1920 px, 12 Mbps | 1 | 0.97 | 0.96 | +20 ms |
+
+- **The size of the picture decides how sharp it is.** 1280 px needs no more data than the old 800 px.
+- H.265 and the encoder hint `operating-rate` made no useful difference. Variable bitrate made the frames bigger.
+- The Wi-Fi stalled for every setting (265 pauses of more than 150 ms in 48 runs), and frame rates ranged from 25 to
+  55. No picture setting cures that; 5 GHz, Hotspot Mode or the cable does.
+- Limits of this test: a second mirror was running the whole time, the screen showed the phone's dark Settings list,
+  and the cable wasn't tested. scrcpy left to itself sends only 488×1088 over the cable on this phone, because the
+  encoder refuses the full 1080×2400; that is why every preset now names a size.
 
 ## Getting the lowest lag
 1. **USB cable** is always best.
@@ -401,6 +442,21 @@ A request that fails is tried again later (at the next launch, or within an hour
 - The numbers: sign in at [dashboard.telemetrydeck.com](https://dashboard.telemetrydeck.com) and open the app.
   To see the owner's own copy, switch the dashboard to Test Mode.
 
+## Supporting Phone Mirror
+Once Phone Mirror has worked for you, there is a **Support Phone Mirror** button right below **Mirror Phone**. It opens
+the payment page (at Razorpay, `pages.razorpay.com/phonemirror`) in your browser. The app itself sends nothing there
+and never sees a payment.
+
+At most once a day a small card asks for support, too. It comes when something has just worked: a mirror or an app window
+that ran for half a minute or longer has been closed, or a transfer has finished and its window is gone. It never comes
+while you mirror, connect or transfer something, right after an error, or on the day of the thank-you note. It stays in
+front of other apps until you answer, and it does not take the keyboard. **Not Today** closes it for the day. The app can't
+see whether a payment went through, so after the page was opened, the next card asks. **Yes, It Did** or **I've already
+supported** ends the cards on this Mac. Everything in the app works the same with or without support.
+
+On the Mac the app keeps three things about this: the day of the last card, whether the page was opened, and whether you said
+that you have supported. None of it is sent anywhere. (`SupportCard.swift`)
+
 ## Updating
 The app never downloads or installs anything by itself. Since 1.5 it **tells** people about a new version
 (`Sources/PhoneMirror/UpdateCheck.swift`), and from 1.7 on it can install it after a click on **Update Now**
@@ -473,6 +529,7 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/AppState+Phone.swift` | Take Screenshot, the battery line, Open an App |
 | `Sources/PhoneMirror/WirelessPairing.swift` | Pair Without Cable: the QR code, the pairing steps and its window |
 | `Sources/PhoneMirror/ThankYouWindow.swift` | "A Note from Divas": the thank-you, when it is shown, its window |
+| `Sources/PhoneMirror/SupportCard.swift` | Support Phone Mirror: the button, the card, and when it may come up |
 | `Sources/PhoneMirror/UpdateCheck.swift` | The daily look for a new version, and the update window |
 | `Sources/PhoneMirror/Updater.swift` | Update Now: the download, its signature and checks, the swap and the restart |
 | `Scripts/release_key.swift` | The update key: makes it, and signs a download with it |
@@ -496,6 +553,7 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/QuickShareWire.swift` | Quick Share: the small Protocol Buffers reader and writer |
 | `Sources/PhoneMirror/QuickShareWindow.swift` | Quick Share: the accept / progress / result card |
 | `Sources/PhoneMirror/QuickShareSender.swift` | Send to Phone: one transfer from connecting to the last byte; the QR code's key |
+| `Sources/PhoneMirror/PhoneInHand.swift` | Use Phone: lighting and darkening the screen in Pocket mode; opening the phone's camera or a link |
 | `Sources/PhoneMirror/SendWindow.swift` | Send to Phone: finding phones, the window and its steps |
 | `Sources/PhoneMirror/PhoneAlerts.swift` | Alerts: reading the phone's notifications and showing the new ones |
 | `Sources/PhoneMirror/PanelNotices.swift` | The short status lines at the bottom of the panel |
@@ -538,7 +596,7 @@ defaults delete in.phonemirror.app
 **Lag or stutter**
 - Click the phone name. "Poor" or a 5 GHz tip means the network is the problem.
 - Use the cable, or Hotspot Mode on 5 GHz, or a 5 GHz router network (see "Getting the lowest lag").
-- Keep the **Auto** or **Low latency** preset. Turn Audio off.
+- Choose the **Low latency** or **Data saver** preset. Turn Audio off.
 - Turn on **Show FPS** to compare settings: steady ~60 fps with few "skipped" frames is smooth.
 
 **The Mac doesn't show up in the phone's Quick Share list**
@@ -548,6 +606,7 @@ defaults delete in.phonemirror.app
 - If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.
 
 **Send to Phone doesn't find the phone**
+- A phone that is connected to Phone Mirror doesn't have to be found: click **Send** next to its name.
 - Use the QR code. If the camera only opens a web page, the phone's Quick Share is too old for it: update Google
   Play services, or open Quick Share on the phone, let everyone share with you, and keep that screen open.
 - Phone and Mac on the same Wi-Fi, and not a guest network.
@@ -605,7 +664,7 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
   message sizes are capped, file names are cleaned (no "../", no hidden or control characters), nothing is
   written before Accept, a file is created only under a free name (never opened if it exists), and at most
   six devices are served at a time.
-- Settings (phone IP, UI choices, the names of pinned and muted apps) live in UserDefaults; nothing else is written to disk, apart from the
+- Settings (phone IP, UI choices, the names of pinned and muted apps, when the app last asked for support) live in UserDefaults; nothing else is written to disk, apart from the
   files you copy yourself or accept from Quick Share, which go only where you drop them or to your Downloads
   folder, and the screenshots and recordings you ask for (Desktop, Movies). A screenshot or recording never
   replaces a file: it gets a free name. The phone's app list and battery are kept in memory only.

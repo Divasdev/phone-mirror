@@ -13,9 +13,11 @@ Everything was checked on the Mac with pretend phones. Try these on a real phone
 5. **Two phones**: choose one in the panel; check that each keeps its own quality and Pocket mode.
 6. **Camera**: back and front, and a short recording with sound. (Android 12+)
 7. **Controller**: connect one to the Mac, switch it on in Settings and play something.
-8. **Send to Phone**: scan the code with the phone's camera; then once from the Nearby list. Send a photo, a text and a link.
+8. **Send to Phone**: with the phone connected and in Pocket mode, click Send for a photo and open a link. Then Scan with My Phone: the screen lights up, the camera opens, scan, close the window, and the phone is dark again.
 9. **Alerts**: switch it on, allow the macOS question, send yourself a message, click it, mute an app. (Android 11+)
-10. **Update Now**: can only be tried from 1.7 to the version after it. Until then "Download by Hand" is the way back.
+10. **Picture**: Auto on Wi-Fi, Sharp on a 5 GHz Wi-Fi or hotspot, and Best on the cable. Is it sharp enough, and does it still feel quick?
+11. **Support**: the button below Mirror Phone opens the payment page with an amount filled in. Mirror for more than 30 seconds, then stop: the card comes up in front of everything, once a day. Pay once for real and check that it arrives.
+12. **Update Now**: can only be tried from 1.7 to the version after it. Until then "Download by Hand" is the way back.
 
 ## 1.6.2 · build 17
 
