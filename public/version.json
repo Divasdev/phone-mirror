@@ -5,6 +5,7 @@
   "headline": "A security fix for Quick Share.",
   "news": [
     "A specially made file name could save a file you accepted outside your Downloads folder. It can’t any more.",
-    "Nothing else has changed. If you receive files with Quick Share, please update."
+    "If you receive files with Quick Share, please update.",
+    "Something big is coming: the grand 2.0 update is on its way. Please keep using the app, it will tell you when 2.0 is ready."
   ]
 }
