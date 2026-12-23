@@ -80,7 +80,7 @@ func listed(_ listing: FolderListing) -> [PhoneFile]? {
 
 /// Waits until something is true, for at most 20 seconds.
 @MainActor
-func eventually(_ condition: () -> Bool) async throws {
+func soon(_ condition: () -> Bool) async throws {
     let start = Date()
     while !condition(), Date().timeIntervalSince(start) < 20 { try await Task.sleep(for: .milliseconds(20)) }
     #expect(condition())

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Mini Mirror: the phone's screen in a small window that floats in a corner, like picture in picture.
@@ -25,8 +26,9 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var phase = Phase.connecting { didSet { content?.message.isHidden = phase == .live } }
     @Published private(set) var isStripShown = false
     @Published private(set) var isOpen = false
-    /// Darkens the phone. With a mirror this is the mirror's own Pocket mode.
+    /// The Pocket switch, the same as in the panel.
     @Published private(set) var pocket = false
+    private var pocketWatch: AnyCancellable?
     @Published var isOnTop: Bool {
         didSet {
             defaults.set(isOnTop, forKey: "miniMirrorOnTop")
@@ -90,7 +92,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         openedAt = Date()
         (tries, wasLive, liveSince, isAsleep) = (0, false, nil, false)
         withMirror = state.isMirroring
-        pocket = state.pocketMode
+        pocketWatch = state.$pocketMode.sink { [weak self] in self?.pocket = $0 }
         phase = .connecting
         work = Task {
             // Which phone it is, is decided once, here.
@@ -126,10 +128,10 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         work?.cancel()
         hiding?.cancel()
         stopMoving()
-        if let link { // a phone in Pocket mode locks itself now
-            link.close()
-            self.link = nil
-        }
+        link?.close()
+        link = nil
+        pocketWatch = nil
+        if !withMirror, state?.isMirroring != true { state?.endPocketMode() } // a phone in Pocket mode locks itself now
         if hidesMirror, let hiddenProcess { mirrorWindow.show(hiddenProcess) }
         (hidesMirror, hiddenProcess) = (false, nil)
         observers.forEach { $0.removeObserver($1) }
@@ -160,13 +162,9 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         }
         work?.cancel()
         phase = .startingMirror
-        let wasDark = link?.options.pocket == true
         link?.close()
         link = nil
         work = Task {
-            // In Pocket mode the phone locks when a link ends. The mirror comes after that, not before.
-            if wasDark { try? await Task.sleep(for: .seconds(1.5)) }
-            guard !Task.isCancelled else { return }
             if let phone = state.devices.first(where: { $0.serial == serial }) { state.choosePhone(phone) }
             state.mirror()
             for _ in 0..<120 {
@@ -194,7 +192,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         updateStrip()
         let dark = pocket && !withMirror
         let link = PhoneLink(adb: adb, serial: serial, options: .init(video: .init(maxSize: 1024, bitRate: 2_000_000, maxFPS: 30),
-                                                                     control: true, wake: !withMirror, pocket: dark), server: server)
+                                                                     control: true, wake: !withMirror), server: server)
         self.link = link
         content.screen.show(link)
         let draw = link.onFrame, first = FirstOnly()
@@ -205,8 +203,9 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         link.onEnd = { [weak self] problem in MainActor.assumeIsolated { self?.ended(link, problem) } }
         work = Task {
             do {
+                if dark, let problem = await state.enterPocketMode(serial) { state.show(problem) } // dark first, then the picture
+                guard !Task.isCancelled, self.link === link else { return }
                 try await link.open()
-                if dark { link.send(.screenPower(false)) }
                 try await Task.sleep(for: .seconds(10))
                 if self.link === link, phase == .connecting { ended(link, .noPicture("")) }
             } catch let problem as PhoneLink.Problem { ended(link, problem) } catch {}
@@ -231,8 +230,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         if let liveSince, Date().timeIntervalSince(liveSince) > 5 { tries = 0 }
         liveSince = nil
         guard tries < (wasLive ? 3 : 1) else {
-            phase = .lost(Self.words(problem, isConnected: state.devices.contains { $0.serial == serial && $0.isReady }, withMirror: withMirror))
-            return updateStrip()
+            return gaveUp(Self.words(problem, isConnected: state.devices.contains { $0.serial == serial && $0.isReady }, withMirror: withMirror))
         }
         tries += 1
         phase = .waiting
@@ -244,9 +242,21 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
             let phone = await Reconnect.waitForPhone(serial, adb: adb, waits: waits) { _ in }
             guard !Task.isCancelled, isOpen else { return }
             if phone != nil { return connect() }
-            phase = .lost("Your phone isn’t connected.")
-            updateStrip()
+            gaveUp("Your phone isn’t connected.")
         }
+    }
+
+    private func gaveUp(_ words: String) {
+        phase = .lost(words)
+        if !withMirror { state?.endPocketMode() }
+        updateStrip()
+    }
+
+    /// The phone, when this window is the only one that shows it. Pocket mode follows it then.
+    var phoneOnItsOwn: String? {
+        guard isOpen, !withMirror, !isAsleep, phase != .startingMirror, !serial.isEmpty else { return nil }
+        if case .lost = phase { return nil }
+        return serial
     }
 
     static func words(_ problem: PhoneLink.Problem, isConnected: Bool, withMirror: Bool) -> String {
@@ -316,16 +326,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func togglePocket() {
-        guard let state else { return }
-        if withMirror {
-            guard state.canChangeStream else { return NSSound.beep() }
-            state.pocketMode.toggle() // starts the mirror again
-            pocket = state.pocketMode
-        } else {
-            pocket.toggle()
-            // The line that keeps a dark phone awake, and locks it at the end, stays until the window closes.
-            if let link, link.isOpen, link.options.pocket { link.send(.screenPower(!pocket)) } else { tryAgain() }
-        }
+        state?.pocketMode.toggle() // at once, here and in the mirror (PocketMode.swift)
     }
 
     // MARK: The Mac around it
@@ -357,6 +358,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         link?.close()
         link = nil
         phase = .waiting
+        if !withMirror { state?.endPocketMode() }
     }
 
     func wake() {

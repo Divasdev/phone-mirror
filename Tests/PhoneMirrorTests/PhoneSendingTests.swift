@@ -68,7 +68,7 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     try FileManager.default.removeItem(at: files[1])
     let sending = PhoneSending(link: .init(adb: phone.adb), files: files, connected: pixel())
     sending.sendToConnectedPhone()
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     guard case .done("Pixel 8", .failed(let why)) = sending.step else { Issue.record("\(sending.step)"); return }
     #expect(why.contains("2 copied") && why.contains("b.txt"))
     #expect(sending.files == [files[1]] && sending.outcome.failures.count == 1)
@@ -77,14 +77,14 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     try "back again".write(to: files[1], atomically: true, encoding: .utf8)
     sending.again(keepingFiles: true)
     sending.sendToConnectedPhone()
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(sending.step == .done("Pixel 8", .sent))
     #expect(phone.names(in: "Download") == ["a.txt", "b.txt", "c.txt"]) // nothing twice
     #expect(sending.outcome.serial == phone.serial)
 
     // The phone shows them, if it can.
     sending.showOnPhone()
-    try await eventually { sending.note != nil }
+    try await soon { sending.note != nil }
     #expect(phone.shellLog.contains("am start -a android.intent.action.VIEW_DOWNLOADS"))
 }
 
@@ -99,7 +99,7 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     func send() async throws {
         sending.sendToConnectedPhone()
         sending.sendToConnectedPhone() // a second click while it is sending
-        try await eventually { !sending.step.isBusy }
+        try await soon { !sending.step.isBusy }
     }
     try await send()
     #expect(phone.names(in: "Download") == ["a.txt", "b.txt"])
@@ -115,7 +115,7 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     #expect(sending.question == nil && phone.names(in: "Download").count == 2)
     sending.sendToConnectedPhone()
     sending.answer(again: true)
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(phone.names(in: "Download") == ["a (2).txt", "a.txt", "b (2).txt", "b.txt"])
 
     // Some are new: those can go alone.
@@ -125,7 +125,7 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     sending.sendToConnectedPhone()
     #expect(sending.question?.others == 1)
     sending.sendOnlyNew()
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(phone.names(in: "Download").count == 5 && phone.names(in: "Download").contains("c.txt"))
 
     // Changed since then, or another phone, or long ago: no question.
@@ -160,15 +160,15 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     sending.take(.files([files[1], files[2]]))
     sending.add(files) // the list of what is being sent never changes
     #expect(sending.files == [files[0]] && sending.waiting.files == [files[1], files[2]] && sending.hasWaiting)
-    try await eventually { phone.calls.contains { $0.hasPrefix("push") } }
+    try await soon { phone.calls.contains { $0.hasPrefix("push") } }
     sending.stop()
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(sending.step == .choosing && sending.files == files && !sending.hasWaiting)
 
     phone.setSlow(false)
     sending.sendToConnectedPhone()
     sending.take(.text("a text"))
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(sending.step == .done("Pixel 8", .sent) && sending.waiting.text == "a text")
     sending.again(keepingFiles: false)
     #expect(sending.kind == .text && sending.text == "a text" && sending.files.isEmpty)
@@ -178,7 +178,7 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     sending.add([files[0]])
     sending.sendToConnectedPhone()
     sending.answer(again: true)
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     sending.take(.files([files[1]]))
     #expect(sending.files == [files[1]] && sending.step == .choosing)
 }
@@ -193,13 +193,13 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     let sending = PhoneSending(link: .init(adb: phone.adb), files: [film], connected: pixel())
     sending.sendToConnectedPhone()
     #expect(sending.copied == nil)
-    try await eventually { phone.calls.contains { $0.hasPrefix("push") } }
+    try await soon { phone.calls.contains { $0.hasPrefix("push") } }
     try phone.add("Download/film.mp4", data: Data(count: 5 << 20)) // what has arrived
-    try await eventually { sending.copied == Int64(5 << 20) }
+    try await soon { sending.copied == Int64(5 << 20) }
     try phone.add("Download/film.mp4", data: Data(count: 9 << 20))
-    try await eventually { sending.copied == Int64(9 << 20) }
+    try await soon { sending.copied == Int64(9 << 20) }
     sending.stop()
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(sending.copied == nil && sending.timeLeft == nil)
 
     #expect(PhoneSending.timeLeft(done: 100, left: 900, after: 2) == nil) // too early to say
@@ -226,7 +226,7 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     sending.take(.text("Buy milk 🥛\nand bread"))
     #expect(sending.kind == .text && sending.direct == .copyText && log.texts.isEmpty) // shown first
     sending.sendToConnectedPhone()
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(sending.step == .done("Pixel 8", .onClipboard) && sending.step.wentWell && sending.hasSent)
     #expect(log.texts == ["Buy milk 🥛\nand bread"] && log.serials == [phone.serial])
 
@@ -235,13 +235,13 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     sending.take(.text("https://example.com/page"))
     #expect(sending.direct == .openLink)
     sending.sendToConnectedPhone(pixel(), as: .copyText)
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     #expect(log.texts.last == "https://example.com/page" && phone.shellLog.isEmpty)
 
     log.works = false
     sending.again(keepingFiles: true)
     sending.sendToConnectedPhone(pixel(), as: .copyText)
-    try await eventually { !sending.step.isBusy }
+    try await soon { !sending.step.isBusy }
     guard case .done(_, .failed(let why)) = sending.step else { Issue.record("no failure"); return }
     #expect(why.contains("Unlock"))
 
@@ -307,13 +307,13 @@ private let galaxy = ConnectedPhone(name: "Galaxy A54", serial: "GALAXY1")
     window.contentView = host
     window.orderBack(nil)
     defer { window.close() }
-    try await eventually { (heights.last ?? 0) > 200 }
+    try await soon { (heights.last ?? 0) > 200 }
     #expect(window.frame.width < 600 && window.contentLayoutRect.height == 300) // only the window's owner changes its size
     let folded = try #require(heights.last)
     sending.showsOthers = true
-    try await eventually { heights.last! > folded + 100 }
+    try await soon { heights.last! > folded + 100 }
     sending.showsOthers = false
-    try await eventually { heights.last! == folded }
+    try await soon { heights.last! == folded }
 }
 
 /// What AppKit tells a window while something is dragged over it, without anybody dragging.
@@ -368,10 +368,10 @@ private final class PretendDrag: NSObject, NSDraggingInfo {
         }
         guard let target else { Issue.record("nothing can be dropped"); return }
         #expect(target.draggingEntered(drag) == .copy)
-        try await eventually { sending.dropping }
+        try await soon { sending.dropping }
         #expect(target.prepareForDragOperation(drag) && target.performDragOperation(drag))
         target.concludeDragOperation(drag)
-        try await eventually { sending.files.map(\.lastPathComponent).sorted() == names && sending.text == text }
+        try await soon { sending.files.map(\.lastPathComponent).sorted() == names && sending.text == text }
     }
 }
 
@@ -394,16 +394,16 @@ private final class PretendDrag: NSObject, NSDraggingInfo {
     }
     let again = make(files, dark)
     again.sendToConnectedPhone()
-    try await eventually { !again.step.isBusy }
+    try await soon { !again.step.isBusy }
     again.again(keepingFiles: false)
     again.add(files + (try some(["New.txt"], in: phone)))
     again.sendToConnectedPhone()
     let done = make([files[0]], pixel())
     done.sendToConnectedPhone()
-    try await eventually { !done.step.isBusy }
+    try await soon { !done.step.isBusy }
     let failed = make(files + [URL(fileURLWithPath: "/gone/One.txt"), URL(fileURLWithPath: "/gone/Two with a much longer name than usual.txt")], pixel())
     failed.sendToConnectedPhone()
-    try await eventually { !failed.step.isBusy }
+    try await soon { !failed.step.isBusy }
     let states: [(String, PhoneSending)] = [
         ("empty", make()),
         ("dropping", make([], pixel()) { $0.dropping = true }),

@@ -141,7 +141,7 @@ private func photo(_ name: String, _ size: Int64) -> PhoneFile {
     for file in files {
         thumbnails.want(file, at: "/sdcard/DCIM/Camera/" + file.name) { answers[file.name] = .some($0) }
     }
-    try await eventually { answers.count == 3 && thumbnails.isIdle }
+    try await soon { answers.count == 3 && thumbnails.isIdle }
     #expect(answers["IMG_1.jpg"].flatMap { $0 } != nil)
     #expect(answers["it's.jpg"].flatMap { $0 } != nil)
     #expect(answers["broken.jpg"].map { $0 == nil } == true)
@@ -172,7 +172,7 @@ private func photo(_ name: String, _ size: Int64) -> PhoneFile {
     var shown: [String] = []
     for file in files { thumbnails.want(file, at: "/sdcard/DCIM/Camera/" + file.name) { if $0 != nil { shown.append(file.name) } } }
     for file in files.dropLast(5) { thumbnails.forget(file, at: "/sdcard/DCIM/Camera/" + file.name) }
-    try await eventually { thumbnails.isIdle }
+    try await soon { thumbnails.isIdle }
     #expect(shown.sorted() == (55..<60).map { "IMG_\($0).jpg" })
     #expect(phone.calls.filter { $0.hasPrefix("pull") }.count <= 7) // the 5, and the 2 that were already running
 }

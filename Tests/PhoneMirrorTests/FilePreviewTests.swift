@@ -54,7 +54,7 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     let browser = browser(for: phone, panel: PretendPanel(), defaults: defaults)
     browser.order = FileOrder(key: .name, ascending: true)
     browser.reload()
-    try await eventually { !browser.isLoading }
+    try await soon { !browser.isLoading }
     #expect(browser.rows.map(\.name) == ["Music", "Trips", "song.mp3", "trip notes.pdf", "Trip.jpg"])
 
     browser.choose(["song.mp3", "Trip.jpg"])
@@ -74,7 +74,7 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     browser.order = FileOrder(key: .size, ascending: true)
     browser.open(browser.folder.child("Trips"))
     #expect(browser.search.isEmpty && browser.rows.isEmpty)
-    try await eventually { !browser.isLoading }
+    try await soon { !browser.isLoading }
     let next = FileBrowser(defaults: defaults)
     #expect(next.look == .icons && next.order == FileOrder(key: .size, ascending: true))
     #expect(Set((defaults.persistentDomain(forName: suite) ?? [:]).keys) == ["filesLook", "filesOrder", "filesOrderAscending"])
@@ -93,12 +93,12 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     let previews = browser.previews
     browser.order = FileOrder(key: .name, ascending: true)
     browser.reload()
-    try await eventually { !browser.isLoading }
+    try await soon { !browser.isLoading }
 
     browser.choose(["a.txt"])
     browser.preview()
     #expect(panel.isOpen && previews.items.count == 1 && previews.items[0].url == nil) // "loading" until it is here
-    try await eventually { previews.items.first?.isReal == true }
+    try await soon { previews.items.first?.isReal == true }
     let copy = try #require(previews.items[0].url)
     #expect(try String(contentsOf: copy, encoding: .utf8) == "first" && copy.lastPathComponent == "a.txt")
     #expect(previews.items[0].previewItemTitle == "a.txt")
@@ -110,29 +110,29 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
 
     // Choosing another file while it is open: the preview follows. A folder has nothing to show.
     browser.choose(["b.txt"])
-    try await eventually { previews.items.first?.url?.lastPathComponent == "b.txt" }
+    try await soon { previews.items.first?.url?.lastPathComponent == "b.txt" }
     #expect(panel.reloads == 1)
     browser.choose(["Trips"])
-    try await eventually { previews.items.first?.url?.lastPathComponent == "message.png" }
+    try await soon { previews.items.first?.url?.lastPathComponent == "message.png" }
     #expect(previews.items[0].isReal == false)
     // Back to the first: it is still here, so the phone isn't asked again.
     let pulls = phone.calls.filter { $0.hasPrefix("pull") }.count
     browser.choose(["a.txt"])
-    try await eventually { previews.items.first?.isReal == true }
+    try await soon { previews.items.first?.isReal == true }
     #expect(phone.calls.filter { $0.hasPrefix("pull") }.count == pulls)
 
     // Several files: Quick Look's own arrows, and only what is looked at is fetched.
     browser.choose(["a.txt", "b.txt"])
-    try await eventually { previews.items.count == 2 && previews.items[0].isReal }
+    try await soon { previews.items.count == 2 && previews.items[0].isReal }
     #expect(previews.items[1].url == nil)
     previews.moved(to: 1)
-    try await eventually { previews.items[1].isReal }
+    try await soon { previews.items[1].isReal }
 
     // Closed: tidied away after a while. Space closes it, too.
     browser.preview()
     #expect(!panel.isOpen)
     previews.ended(keepFor: .milliseconds(50))
-    try await eventually { !FileManager.default.fileExists(atPath: home.path) }
+    try await soon { !FileManager.default.fileExists(atPath: home.path) }
     #expect(phone.names(in: "Download") == ["Trips", "a.txt", "b.txt"])
 }
 
@@ -153,7 +153,7 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     let browser = browser(for: phone, panel: panel, wireless: true)
     let previews = browser.previews
     browser.reload()
-    try await eventually { !browser.isLoading }
+    try await soon { !browser.isLoading }
     browser.choose(["film.mp4"])
     browser.preview()
     #expect(!panel.isOpen && previews.question?.file.name == "film.mp4")
@@ -168,7 +168,7 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     #expect(previews.question?.file.name == "film.mp4" && previews.items.first?.url?.lastPathComponent == "message.png")
     previews.loadAnyway()
     #expect(previews.question == nil)
-    try await eventually { previews.items.first?.isReal == true }
+    try await soon { previews.items.first?.isReal == true }
     #expect(!previews.needsAsking(previews.items[0].entry))
     browser.windowClosed()
     #expect(!panel.isOpen && previews.copies.isEmpty)
@@ -186,16 +186,16 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     let entry = PhoneEntry(folder: .downloads, file: file("a.txt", size: 5000))
     var outcome: PhoneCopies.Outcome?
     copies.fetch(entry, from: source) { outcome = $0 }
-    try await eventually { copies.progress != nil }
+    try await soon { copies.progress != nil }
     #expect(copies.progress?.total == 5000 && copies.progress?.name == "a.txt")
     copies.cancel()
     #expect(outcome == .stopped && copies.progress == nil)
-    try await eventually { (try? FileManager.default.contentsOfDirectory(atPath: folder.url?.path ?? "")) == [] }
+    try await soon { (try? FileManager.default.contentsOfDirectory(atPath: folder.url?.path ?? "")) == [] }
 
     // What is no longer there is said in words, and a file that is too big isn't even begun.
     phone.setSlow(false)
     copies.fetch(PhoneEntry(folder: .downloads, file: file("gone.txt")), from: source) { outcome = $0 }
-    try await eventually { outcome == .failed("it is no longer there") }
+    try await soon { outcome == .failed("it is no longer there") }
     copies.fetch(PhoneEntry(folder: .downloads, file: file("huge.mp4", size: 90_000_000_000)), from: source) { outcome = $0 }
     #expect(outcome == .failed("it is too big for a preview. Save it to Downloads instead"))
     copies.clean()
@@ -213,7 +213,7 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     for entry in entries {
         var done = false
         copies.fetch(entry, from: source) { done = $0 != .stopped }
-        try await eventually { done }
+        try await soon { done }
     }
     #expect(copies.known(entries[0]) == nil && copies.known(entries[1]) != nil && copies.known(entries[2]) != nil)
 }
@@ -258,7 +258,7 @@ private func browser(for phone: FakePhone, panel: PretendPanel, defaults: UserDe
     browser.look = .icons
     browser.order = FileOrder(key: .name, ascending: true)
     browser.reload()
-    try await eventually { !browser.isLoading && browser.thumbnails.isIdle }
+    try await soon { !browser.isLoading && browser.thumbnails.isIdle }
     browser.choose(["IMG_20261001_184502.jpg", "song.mp3", "Screenshot_2026-10-06-07-12-44-812_com.android.chrome.png"])
     try await snap("files-icons.png")
     browser.choose(["Holiday in the mountains, the long version with everything.mp4"])

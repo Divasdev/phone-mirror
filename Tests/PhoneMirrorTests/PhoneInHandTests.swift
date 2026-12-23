@@ -2,65 +2,7 @@ import Foundation
 import Testing
 @testable import PhoneMirror
 
-// "Use Phone" in Pocket mode, and "Send to Phone" for the phone that is connected to the app.
-
-/// Stands in for scrcpy's windowless helper: says that the screen is off, waits to be stopped, and then
-/// "switches the screen on again", like scrcpy's clean-up on the phone. Every step goes into a log.
-private struct FakeHelper {
-    let folder: URL
-    var program: URL { folder.appendingPathComponent("scrcpy") }
-    var log: [String] {
-        ((try? String(contentsOf: folder.appendingPathComponent("log"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
-    }
-
-    init(refuses: Bool = false) throws {
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-helper-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let script = refuses ? "#!/bin/sh\necho 'ERROR: Could not find any ADB device'\nexit 1\n" : """
-        #!/bin/sh
-        here=$(dirname "$0")
-        trap 'echo lit >> "$here/log"; exit 0' INT
-        echo "$*" >> "$here/log"
-        echo '[server] INFO: Device display turned off'
-        while :; do sleep 0.05; done
-
-        """
-        try script.write(to: program, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
-    }
-
-    func remove() { try? FileManager.default.removeItem(at: folder) }
-}
-
-@MainActor
-@Test(.timeLimit(.minutes(1))) func thePhonesScreenCanBeLitAndMadeDarkAgain() async throws {
-    let helper = try FakeHelper()
-    defer { helper.remove() }
-    let start = "-s FAKE123 --no-terminal-title --force-adb-forward --no-clipboard-autosync --no-window --no-video --no-audio --turn-screen-off"
-    let environment = ["PATH": "/usr/bin:/bin"]
-    let screen = PhoneScreen()
-
-    // The mirror made it dark: a helper starts and ends straight away, which lights it.
-    #expect(await screen.light(serial: "FAKE123", scrcpy: helper.program, environment: environment))
-    #expect(helper.log == [start, "lit"])
-    // Dark again: this helper stays, and a second request doesn't start another one.
-    #expect(await screen.darken(serial: "FAKE123", scrcpy: helper.program, environment: environment))
-    #expect(await screen.darken(serial: "FAKE123", scrcpy: helper.program, environment: environment))
-    #expect(helper.log == [start, "lit", start])
-    // Lit again: it is enough to end that helper.
-    #expect(await screen.light(serial: "FAKE123", scrcpy: helper.program, environment: environment))
-    #expect(helper.log == [start, "lit", start, "lit"])
-}
-
-@MainActor
-@Test(.timeLimit(.minutes(1))) func aPhoneThatDoesNotAnswerIsReported() async throws {
-    let helper = try FakeHelper(refuses: true)
-    defer { helper.remove() }
-    let screen = PhoneScreen()
-    #expect(await !screen.light(serial: "FAKE123", scrcpy: helper.program, environment: [:]))
-    #expect(await !screen.darken(serial: "FAKE123", scrcpy: helper.program, environment: [:]))
-    #expect(await !screen.light(serial: "bad;serial", scrcpy: helper.program, environment: [:]))
-}
+// "Send to Phone" for the phone that is connected to the app. ("Use Phone": PocketModeTests.swift.)
 
 @Test func onlyPlainWebAddressesReachThePhonesShell() async throws {
     let phone = try FakePhone()

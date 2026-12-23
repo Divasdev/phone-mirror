@@ -44,9 +44,6 @@ final class PhoneLink: @unchecked Sendable {
         /// Keeps the phone from dozing off while the link is open (as if someone touched it now and then; no
         /// setting of the phone is changed). Needs `control`.
         var keepActive = false
-        /// Pocket mode without a mirror: Android must not doze off behind the dark screen (send `.screenPower(false)`
-        /// once the link is open), and the phone is locked when the link ends, also when it breaks.
-        var pocket = false
     }
 
     enum Problem: Error, Equatable {
@@ -204,7 +201,6 @@ final class PhoneLink: @unchecked Sendable {
         if !options.watchClipboard { result.append("clipboard_autosync=false") }
         if !options.wake { result.append("power_on=false") }
         if options.keepActive, options.control { result.append("keep_active=true") }
-        if options.pocket { result += ["keep_active=true", "power_off_on_close=true"] }
         return result
     }
 
@@ -445,6 +441,20 @@ final class PhoneLink: @unchecked Sendable {
                 self?.lock.withLock { self?.waitingForText.removeValue(forKey: number) }?.resume(returning: nil)
             }
         }
+    }
+
+    /// Lights or darkens the phone's own screen. True when the phone says that it did.
+    func setScreenPower(_ on: Bool, timeout: TimeInterval = 4) async -> Bool {
+        let words = "display turned \(on ? "on" : "off")"
+        func said() -> Int { log.text.components(separatedBy: words).count }
+        let before = said()
+        send(.screenPower(on))
+        let deadline = Date().addingTimeInterval(timeout)
+        while isOpen, Date() < deadline {
+            if said() > before { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return false
     }
 
     private func nextNumber() -> UInt64 {

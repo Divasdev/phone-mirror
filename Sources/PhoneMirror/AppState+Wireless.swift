@@ -183,6 +183,7 @@ extension AppState {
         if let serial = mirroredSerial, ADB.connectionType(for: serial) == .wifi {
             stopMirroring()
             for _ in 0..<170 where isMirroring { try? await Task.sleep(for: .milliseconds(100)) }
+            await phoneScreen.settled() // a phone in Pocket mode locks itself before the connection goes
         }
 
         for window in phoneWindows where ADB.connectionType(for: window.serial) == .wifi { closePhoneWindow(window.id) }

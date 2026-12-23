@@ -66,29 +66,27 @@ struct PreferencesView: View {
     private var mirroring: some View {
         VStack(alignment: .leading, spacing: 18) {
             if state.recordingActive || state.needsApply { StreamNotice().padding(.horizontal, 4) }
-            Group {
-                SettingsGroup("Picture and sound") {
-                    SettingRow("Video quality", icon: "slider.horizontal.3", tint: .blue, first: true) {
-                        Picker("Video quality", selection: $state.preset) {
-                            ForEach(QualityPreset.panelOrder) { Text($0.title).tag($0) }
-                        }.labelsHidden().frame(width: 175)
-                    }
-                    SettingSwitch("Phone audio", "Uses extra bandwidth over Wi-Fi.", icon: "speaker.wave.2.fill", tint: .pink, isOn: $state.audio)
-                    SettingSwitch("Show frame rate in the menu bar", icon: "speedometer", tint: .gray, isOn: $state.showFPS)
+            SettingsGroup("Picture and sound") {
+                SettingRow("Video quality", icon: "slider.horizontal.3", tint: .blue, first: true) {
+                    Picker("Video quality", selection: $state.preset) {
+                        ForEach(QualityPreset.panelOrder) { Text($0.title).tag($0) }
+                    }.labelsHidden().frame(width: 175)
                 }
-                SettingsGroup("The phone") {
-                    SettingSwitch("Pocket mode", "Keeps the phone’s screen dark and locks it when mirroring ends. Changing it restarts the mirror.",
-                                  icon: "moon.fill", tint: .indigo, isOn: $state.pocketMode, first: true)
-                    SettingSwitch("Stay awake while charging", icon: "bolt.fill", tint: .orange, isOn: $state.stayAwake)
-                    SettingSwitch("Reconnect when the connection drops", "Tries for a short while. You can cancel it in the panel.",
-                                  icon: "arrow.clockwise", tint: .green, isOn: $state.autoReconnect)
-                }
-                SettingsGroup("Window and controls") {
-                    SettingSwitch("Always on top", "Changing it restarts the mirror.", icon: "pin.fill", tint: .blue, isOn: $state.alwaysOnTop, first: true)
-                    SettingSwitch("Real keyboard mode", "The Mac’s keyboard acts like one plugged into the phone.",
-                                  icon: "keyboard.fill", tint: .gray, isOn: $state.realKeyboard)
-                    SettingSwitch("Use the Mac’s game controller on the phone", icon: "gamecontroller.fill", tint: .purple, isOn: $state.gamepad)
-                }
+                SettingSwitch("Phone audio", "Uses extra bandwidth over Wi-Fi.", icon: "speaker.wave.2.fill", tint: .pink, isOn: $state.audio)
+                SettingSwitch("Show frame rate in the menu bar", icon: "speedometer", tint: .gray, isOn: $state.showFPS)
+            }.disabled(!state.canChangeStream)
+            SettingsGroup("The phone") {
+                SettingSwitch("Pocket mode", "Keeps the phone’s own screen dark while you use it here, and locks the phone when you stop. On and off at any time.",
+                              icon: "moon.fill", tint: .indigo, isOn: $state.pocketMode, first: true)
+                SettingSwitch("Stay awake while charging", icon: "bolt.fill", tint: .orange, isOn: $state.stayAwake)
+                SettingSwitch("Reconnect when the connection drops", "Tries for a short while. You can cancel it in the panel.",
+                              icon: "arrow.clockwise", tint: .green, isOn: $state.autoReconnect)
+            }
+            SettingsGroup("Window and controls") {
+                SettingSwitch("Always on top", "Changing it restarts the mirror.", icon: "pin.fill", tint: .blue, isOn: $state.alwaysOnTop, first: true)
+                SettingSwitch("Real keyboard mode", "The Mac’s keyboard acts like one plugged into the phone.",
+                              icon: "keyboard.fill", tint: .gray, isOn: $state.realKeyboard)
+                SettingSwitch("Use the Mac’s game controller on the phone", icon: "gamecontroller.fill", tint: .purple, isOn: $state.gamepad)
             }.disabled(!state.canChangeStream)
         }
     }

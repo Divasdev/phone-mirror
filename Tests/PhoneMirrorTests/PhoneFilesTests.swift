@@ -333,11 +333,9 @@ private struct Unchecked<Value>: @unchecked Sendable {
             == ["--max-size=1920", "--video-bit-rate=16M", "--max-fps=60"])
 }
 
-@Test func pocketModeDarkensThePhoneKeepsItAwakeAndLocksItAfterwards() {
-    let pocket = MirrorOptions(pocketMode: true, stayAwake: false, audio: true, overWiFi: true).arguments
-    #expect(pocket == ["--turn-screen-off", "--keep-active", "--power-off-on-close", "--no-mouse-hover"])
-
-    // Without it, nothing about the phone's screen or lock is touched.
+@Test func theMirrorItselfNeverTouchesThePhonesScreenOrLock() {
+    // Pocket mode has a line of its own (PocketMode.swift).
+    #expect(MirrorOptions(stayAwake: false, audio: true, overWiFi: true).arguments == ["--no-mouse-hover"])
     let normal = MirrorOptions(stayAwake: true, realKeyboard: true, audio: false, showFPS: true).arguments
     #expect(normal == ["--stay-awake", "--keyboard=uhid", "--no-audio", "--print-fps"])
 }

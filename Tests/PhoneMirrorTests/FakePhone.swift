@@ -73,6 +73,12 @@ struct FakePhone {
             .split(separator: "\n").map(String.init)
     }
 
+    /// What happened to its screen, in order: armed, dark, lit, asleep, woken, kept, locked.
+    var events: [String] {
+        ((try? String(contentsOf: root.appendingPathComponent("events.txt"), encoding: .utf8)) ?? "")
+            .split(separator: "\n").map(String.init)
+    }
+
     /// Every `adb shell …` command the pretend phone received, one per line.
     var shellLog: String {
         (try? String(contentsOf: root.appendingPathComponent("shell-log.txt"), encoding: .utf8)) ?? ""
@@ -106,6 +112,14 @@ struct FakePhone {
 
     def touch(name):
         open(os.path.join(here, name), "w").close()
+
+    def write(name, contents):
+        with open(os.path.join(here, name), "w") as f:
+            f.write(contents)
+
+    def event(name):
+        with open(os.path.join(here, "events.txt"), "a") as f:
+            f.write(name + "\n")
 
     def text(name):
         path = os.path.join(here, name)
@@ -203,11 +217,18 @@ struct FakePhone {
         door.close()
         if with_video:
             connections[0].sendall(open(os.path.join(here, "link-video.bin"), "rb").read())
+        dark = False
+        if with_control and options.get("power_on") != "false" and text("wakefulness.txt") == "Asleep":
+            write("wakefulness.txt", "Awake")
+            event("woken")
         def take(connection, count):
             data = b""
             while len(data) < count:
                 more = connection.recv(count - len(data))
                 if not more:
+                    # scrcpy's clean-up: a dark screen is lit again, unless the phone sleeps.
+                    if dark and text("wakefulness.txt") != "Asleep":
+                        event("lit")
                     os._exit(0)
                 data += more
             return data
@@ -229,6 +250,18 @@ struct FakePhone {
                         connection.sendall(b"\1" + head[:8])
                 else:
                     body = take(connection, sizes[kind[0]])
+                    if kind[0] == 10:
+                        dark = body[0] == 0
+                        event("dark" if dark else "lit")
+                        print("[server] INFO: Device display turned " + ("off" if dark else "on"), flush=True)
+                    if kind[0] == 0 and body[0] == 0 and body[1:5] in (b"\0\0\0\xdf", b"\0\0\0\xe0"):
+                        sleeps = body[4] == 0xdf
+                        if not flag("deaf"):
+                            write("wakefulness.txt", "Asleep" if sleeps else "Awake")
+                            event("asleep" if sleeps else "woken")
+                    if kind[0] == 4 and body[0] == 0 and text("wakefulness.txt") == "Asleep":
+                        write("wakefulness.txt", "Awake")
+                        event("woken")
                     if kind[0] == 8 and flag("clipboard.txt") and not flag("link-silent"):
                         words = open(os.path.join(here, "clipboard.txt"), "rb").read()
                         connection.sendall(b"\0" + struct.pack(">I", len(words)) + words)
@@ -243,7 +276,17 @@ struct FakePhone {
         line = " ".join(rest)
         with open(os.path.join(here, "shell-log.txt"), "a") as log:
             log.write(line + "\n")
-        if line == "dumpsys battery":
+        if line.startswith("trap '' HUP; echo ready; read -r answer;"):
+            # Pocket mode's lock: waits for one line and locks the phone unless it is "keep".
+            if flag("no-lock"):
+                fail("closed")
+            print("ready", flush=True)
+            event("armed")
+            answer = sys.stdin.readline().strip()
+            event("kept" if answer == "keep" else "locked")
+            if answer != "keep":
+                write("wakefulness.txt", "Asleep")
+        elif line == "dumpsys battery":
             print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n"
                   "  level: 76\n  scale: 100\n  temperature: 312")
         elif line.startswith("cmd notification list; echo"):

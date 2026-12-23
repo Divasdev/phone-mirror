@@ -130,7 +130,6 @@ struct MirrorOptions: Equatable {
         ["-s", serial, "--no-terminal-title", "--force-adb-forward", "--no-clipboard-autosync"]
     }
 
-    var pocketMode = false
     var stayAwake = true
     var realKeyboard = false
     /// Pass on game controllers that are connected to the Mac (the phone sees them as its own).
@@ -147,16 +146,6 @@ struct MirrorOptions: Equatable {
 
     var arguments: [String] {
         var result: [String] = []
-        if pocketMode {
-            // The phone's own screen goes dark but the phone keeps working, so it can sit
-            // in a pocket or bag while it is used from the Mac:
-            //   --turn-screen-off     darkens the phone's screen (mirroring continues)
-            //   --keep-active         stops the phone from dozing off when left alone, also
-            //                         on battery, without changing any phone setting
-            //   --power-off-on-close  locks the phone when mirroring ends or the connection
-            //                         drops, so it is never left lit and unlocked in a bag
-            result += ["--turn-screen-off", "--keep-active", "--power-off-on-close"]
-        }
         if stayAwake    { result.append("--stay-awake") } // only has an effect while charging
         if realKeyboard { result.append("--keyboard=uhid") }
         if gamepad      { result.append("--gamepad=uhid") }

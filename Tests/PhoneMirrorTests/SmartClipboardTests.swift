@@ -60,7 +60,7 @@ private final class Setup {
 
     /// The end of what was said; "Copying…" may or may not come before it.
     func answer() async throws -> ActionNotice {
-        try await eventually { !clipboard.isWorking && said.last?.isWorking == false }
+        try await soon { !clipboard.isWorking && said.last?.isWorking == false }
         return try #require(said.last)
     }
 
@@ -200,7 +200,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     defer { setup.end() }
     #expect(await setup.clipboard.putOnPhone("one", serial: setup.phone.serial))
     #expect(setup.clipboard.hasLine && setup.links[0].isOpen)
-    try await eventually { !setup.clipboard.hasLine }
+    try await soon { !setup.clipboard.hasLine }
     #expect(!setup.links[0].isOpen)
     #expect(await setup.clipboard.putOnPhone("two", serial: setup.phone.serial))
     #expect(await setup.clipboard.putOnPhone("three", serial: "OTHER456"))
@@ -224,12 +224,12 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     // Switched on while mirroring: it starts, says so, and takes only what is copied from now on.
     setup.clipboard.syncIsWanted = true
     #expect(setup.clipboard.sync == .connecting("Pixel 8"))
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     #expect(setup.said.count == 1 && setup.said[0].title.contains("shared with Pixel 8"))
     try await Task.sleep(for: .milliseconds(1200))
     #expect(setup.setOnPhone.isEmpty)
     setup.copy("for the phone")
-    try await eventually { setup.phoneText == "for the phone" } // found by itself
+    try await soon { setup.phoneText == "for the phone" } // found by itself
     #expect(setup.setOnPhone.map(\.pasted) == [false])
 
     // The mirror ends, and so does the sharing. With the next one it starts again.
@@ -239,7 +239,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     try await Task.sleep(for: .milliseconds(1000))
     #expect(setup.phoneText == "for the phone")
     setup.clipboard.follow(setup.pixel(mirrored: true))
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     #expect(setup.said.count == 1) // said once per phone
     #expect(SmartClipboard(defaults: setup.defaults, pasteboard: setup.mac).syncIsWanted) // remembered
 
@@ -253,7 +253,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     defer { setup.end() }
     setup.clipboard.syncIsWanted = true
     setup.clipboard.follow(setup.pixel(mirrored: true))
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     let link = setup.links[0]
     #expect(link.options.watchClipboard && link.options.control && link.options.video == nil)
 
@@ -269,7 +269,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     // Copied on the Mac: the phone reports it back, and the Mac's clipboard isn't touched again.
     setup.copy("from the Mac")
     setup.clipboard.lookAtMac()
-    try await eventually { setup.phoneText == "from the Mac" }
+    try await soon { setup.phoneText == "from the Mac" }
     let change = setup.mac.changeCount
     link.onClipboard?("from the Mac")
     #expect(setup.mac.changeCount == change)
@@ -279,7 +279,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     #expect(setup.macText == "from the phone")
     setup.copy("from the Mac")
     setup.clipboard.lookAtMac()
-    try await eventually { setup.setOnPhone.count == 2 }
+    try await soon { setup.setOnPhone.count == 2 }
     #expect(setup.setOnPhone.map(\.text) == ["from the Mac", "from the Mac"])
 
     // Nothing empty and nothing huge.
@@ -294,7 +294,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     defer { setup.end() }
     setup.clipboard.syncIsWanted = true
     setup.clipboard.follow(setup.pixel(mirrored: true))
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     for mark in SmartClipboard.secretTypes {
         setup.copy("password", mark)
         setup.clipboard.lookAtMac()
@@ -317,7 +317,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     setup.copy("the only one")
     setup.clipboard.lookAtMac()
     #expect(setup.clipboard.macMayBeRead)
-    try await eventually { !setup.setOnPhone.isEmpty }
+    try await soon { !setup.setOnPhone.isEmpty }
     try await Task.sleep(for: .milliseconds(300))
     #expect(setup.setOnPhone.map(\.text) == ["the only one"])
 }
@@ -328,10 +328,10 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     defer { setup.end() }
     setup.clipboard.syncIsWanted = true
     setup.clipboard.follow(setup.pixel(mirrored: true))
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     setup.links[0].onEnd?(.lost("The phone is gone."))
     #expect(!setup.clipboard.isSyncing)
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     #expect(setup.links.count == 2 && !setup.links[0].isOpen)
     // A late word from the old line changes nothing.
     setup.links[0].onClipboard?("late")
@@ -427,7 +427,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     defer { setup.end() }
     setup.clipboard.syncIsWanted = true
     setup.clipboard.follow(setup.pixel(mirrored: true))
-    try await eventually { setup.clipboard.isSyncing }
+    try await soon { setup.clipboard.isSyncing }
     let settings = pictureWindow(VStack(alignment: .leading, spacing: 14) {
         ClipboardSettings(clipboard: setup.clipboard)
         FinderSettings()

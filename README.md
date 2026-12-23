@@ -115,24 +115,28 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - If a phone's encoder rejects the low-latency encoder options, mirroring automatically restarts without them.
 
 ## Pocket mode
-Switch on **Pocket** in the panel, then click **Mirror Phone**. For a
+Switch on **Pocket** in the panel, before you mirror or at any time while you do. For a
 phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**) and unplug the cable.
 
-- The phone's screen goes dark as soon as mirroring starts. The mirror on the Mac keeps working.
+- The phone's own screen goes dark. The mirror on the Mac keeps working.
 - The phone is kept awake, also on battery, so the mirror doesn't go black after a minute. No phone setting
   is changed for this.
-- When you stop mirroring, or the connection drops, the phone **locks itself**. It is never left lit and
-  unlocked in your bag.
+- **Switch Pocket off and everything is as it was before**: the phone's screen is lit, the phone isn't locked, the
+  same app is open, and the mirror carries on in the same window. (Until 1.7 the mirror started again for this, and
+  the phone locked itself.)
+- When you **stop mirroring** in Pocket mode, or the connection drops, or the app quits, the phone **locks itself**.
+  It is never left lit and unlocked in your bag. How: a small command waits on the phone for the word "keep", and
+  locks the phone when the line ends without it.
 - The phone's **power button** really puts the phone to sleep, and a sleeping phone draws nothing, so the
   mirror stands still. In Pocket mode the app asks the phone every three seconds whether it is still awake,
-  and when it was put to sleep, starts the mirror again: the phone wakes with its screen still dark and
-  shows the lock screen, and you type your PIN on the Mac's keyboard. (Built on 2026-10-13, not yet
-  confirmed on a real phone. Without Pocket mode: right-click in the mirror window to wake the phone.)
+  and wakes it when it isn't: its screen stays dark, the mirror shows the lock screen, and you type your PIN on the
+  Mac's keyboard. After three times in two minutes the phone is left asleep.
+  (Without Pocket mode: right-click in the mirror window to wake the phone.)
 - **Use Phone** (in the panel, and the sun button in the toolbar) lights the phone's screen for a while: to scan a
   code, take a photo or show somebody something. The mirror carries on, and the power button works as usual
   meanwhile. **Make It Dark** puts it back into Pocket mode.
-- Ticking or unticking Pocket mode while the phone is being mirrored starts the mirror again, so the change
-  applies at once.
+- If the phone doesn't go along with it, the app says so and switches Pocket mode off, so that a lit phone never
+  looks as if it were safely dark.
 - Phone locked and still in the bag? If the wireless connection is still on, **Mirror Phone** wakes it; unlock
   with the PIN from the Mac. (Fingerprint and face unlock need the phone itself.)
 - It uses the phone's battery (the phone is awake and sending video) and the phone can get warm in a closed
@@ -553,7 +557,8 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/QuickShareWire.swift` | Quick Share: the small Protocol Buffers reader and writer |
 | `Sources/PhoneMirror/QuickShareWindow.swift` | Quick Share: the accept / progress / result card |
 | `Sources/PhoneMirror/QuickShareSender.swift` | Send to Phone: one transfer from connecting to the last byte; the QR code's key |
-| `Sources/PhoneMirror/PhoneInHand.swift` | Use Phone: lighting and darkening the screen in Pocket mode; opening the phone's camera or a link |
+| `Sources/PhoneMirror/PocketMode.swift` | Pocket mode: the line that keeps the phone dark and awake, and the lock for when that line ends |
+| `Sources/PhoneMirror/PhoneInHand.swift` | Use Phone and Make It Dark; opening the phone's camera, its Downloads or a link |
 | `Sources/PhoneMirror/SendWindow.swift` | Send to Phone: finding phones, the window and its steps |
 | `Sources/PhoneMirror/PhoneAlerts.swift` | Alerts: reading the phone's notifications and showing the new ones |
 | `Sources/PhoneMirror/PanelNotices.swift` | The short status lines at the bottom of the panel |

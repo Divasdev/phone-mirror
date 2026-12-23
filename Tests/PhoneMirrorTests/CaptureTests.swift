@@ -293,6 +293,7 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     let process = state.scrcpy.processID
 
     // Nothing that is switched now may restart the mirror: that would end the video.
+    state.phoneScreen.server = PhoneLink.Server(file: URL(fileURLWithPath: "/dev/null"), version: "5.0.1")
     state.pocketMode = true
     state.alwaysOnTop = true
     state.preset = .smooth
@@ -304,7 +305,7 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     state.alwaysOnTop = false
 
     state.pauseRecording()
-    #expect(await eventually { state.isMirroring && state.scrcpy.processID != process && !state.isBusy })
+    #expect(await eventually { state.isMirroring && (state.scrcpy.processID ?? process) != process && !state.isBusy })
     #expect(state.capture.recording.isPaused && state.recordingFile == nil && state.recordingWanted && !state.canChangeStream)
     state.resumeRecording()
     #expect(await eventually { state.recordingStartedAt != nil })

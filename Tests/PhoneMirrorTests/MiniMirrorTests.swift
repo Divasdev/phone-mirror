@@ -109,10 +109,9 @@ private let upright = CGSize(width: 460, height: 1024), sideways = CGSize(width:
     #expect(MiniPlace.arrangement([main, left]) == "1470x880+0+43 1920x1055-1920+0")
 }
 
-@Test func theLineOfADarkPhoneKeepsItAwakeAndLocksIt() {
-    let options = PhoneLink.Options(video: .init(maxSize: 1024, bitRate: 2_000_000, maxFPS: 30), control: true, wake: true, pocket: true)
-    let line = PhoneLink.serverOptions(options, scid: "0000000a") ?? []
-    #expect(line.contains("keep_active=true") && line.contains("power_off_on_close=true") && line.contains("max_size=1024"))
+@Test func theLineOfADarkPhoneKeepsItAwake() {
+    let line = PhoneLink.serverOptions(.init(control: true, wake: true, keepActive: true), scid: "0000000a") ?? []
+    #expect(line.contains("keep_active=true") && line.contains("video=false") && !line.contains { $0.hasPrefix("power") })
     let plain = PhoneLink.serverOptions(.init(control: true), scid: "0000000a") ?? []
     #expect(!plain.contains { $0.hasPrefix("keep_active") || $0.hasPrefix("power_off") } && plain.contains("power_on=false"))
     #expect(PhoneCommand.screenPower(false).data == Data([10, 0]) && PhoneCommand.screenPower(true).data == Data([10, 1]))
@@ -143,6 +142,7 @@ private final class MiniTest {
         mini.displays = { [main, left] }
         mini.arrangement = { "test" }
         mini.server = PhoneLink.Server(file: URL(fileURLWithPath: "/dev/null"), version: "5.0.1")
+        state.phoneScreen.server = mini.server
         mini.mirrorWindow = MirrorWindow(hide: { [weak self] in self?.hidden.append($0); return true },
                                          show: { [weak self] in self?.shown.append($0) }, isOnScreen: { _ in true })
         state.presentError = { [weak self] in self?.problems.append($0) }
@@ -279,11 +279,16 @@ private final class MiniTest {
     mini.grab(at: point, time: 0.2); mini.letGo(at: point, time: 0.3, clicks: 2)
     #expect(!mini.isOpen && test.shown == [mirror, mirror] && state.isMirroring)
 
-    // Another stream setting starts the mirror again: the small window stays, and hides the new one too.
+    // Pocket mode comes and goes; the mirror and the small window stay.
     #expect(await test.openMini())
     #expect(await waitFor { mini.hidesMirror })
     mini.togglePocket()
-    #expect(await waitFor { state.isMirroring && state.scrcpy.processID != mirror && mini.hidesMirror })
+    #expect(await waitFor { state.phoneIsDark && !state.switchingScreen })
+    #expect(state.scrcpy.processID == mirror && mini.pocket)
+
+    // Another stream setting starts the mirror again: the small window stays, and hides the new one too.
+    state.alwaysOnTop = true
+    #expect(await waitFor { state.isMirroring && (state.scrcpy.processID ?? mirror) != mirror && mini.hidesMirror && test.hidden.last == state.scrcpy.processID })
     #expect(mini.isOpen && state.pocketMode && mini.pocket && test.hidden.last == state.scrcpy.processID)
 
     // The cross ends both: nothing goes on out of sight.
@@ -320,14 +325,34 @@ private final class MiniTest {
 @Test(.timeLimit(.minutes(2))) func pocketModeWithoutAMirrorDarkensThePhone() async throws {
     let test = try MiniTest(pocket: true)
     defer { test.end() }
-    let dark = PhoneCommand.screenPower(false).data, lit = PhoneCommand.screenPower(true).data
+    let state = test.state
     #expect(await test.openMini())
-    #expect(test.options.contains("keep_active=true") && test.options.contains("power_off_on_close=true"))
-    #expect(await waitFor { test.sent == dark })
+    #expect(state.phoneIsDark && test.phone.events == ["armed", "dark"]) // before the first picture
     let link = test.mini.link
     test.mini.togglePocket()
-    #expect(await waitFor { test.sent == dark + lit })
-    #expect(!test.mini.pocket && test.mini.link === link && test.state.pocketMode) // the setting for mirrors stays
+    #expect(await waitFor { !state.mirroringInPocketMode && !state.switchingScreen })
+    #expect(!test.mini.pocket && !state.pocketMode && test.mini.link === link && test.mini.phase == .live)
+    #expect(test.phone.events.contains("lit") && !test.phone.events.contains("locked"))
+
+    // Dark again, and over to the big mirror: it stays dark and isn't locked on the way.
+    test.mini.togglePocket()
+    #expect(await waitFor { state.phoneIsDark && !state.switchingScreen })
+    test.mini.backToMirror()
+    #expect(await waitFor { !test.mini.isOpen && state.isMirroring && !state.isBusy })
+    #expect(state.phoneIsDark && !test.phone.events.contains("locked") && !test.phone.events.contains("asleep"))
+    state.stopMirroring()
+    #expect(await waitFor { test.phone.events.contains("locked") })
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func closingTheSmallWindowLocksADarkPhone() async throws {
+    let test = try MiniTest(pocket: true)
+    defer { test.end() }
+    #expect(await test.openMini())
+    #expect(test.state.phoneIsDark)
+    test.mini.close()
+    #expect(await waitFor { test.phone.events.contains("locked") })
+    #expect(!test.state.mirroringInPocketMode && test.state.pocketMode)
 }
 
 @MainActor

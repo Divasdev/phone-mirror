@@ -32,7 +32,8 @@ final class AppState: ObservableObject {
     @Published var isCheckingQuality = false
     @Published var fps: FPSReading?              // live, while mirroring with "Show FPS" on
     @Published var mirroringLabel: String?       // which settings the running mirror uses
-    @Published var mirroringInPocketMode = false { // the running mirror keeps the phone's screen off
+    /// The phone that is used from this Mac is in Pocket mode: dark, awake, and locked when it ends (PocketMode.swift).
+    @Published var mirroringInPocketMode = false {
         didSet { if mirroringInPocketMode != oldValue { updateToolbar() } }
     }
     /// "Use Phone": the screen is lit for a while although Pocket mode is on (PhoneInHand.swift).
@@ -85,9 +86,7 @@ final class AppState: ObservableObject {
         didSet {
             defaults.set(pocketMode, forKey: "pocketMode")
             rememberPhoneSettings()
-            // Ticked or unticked while the phone is being mirrored: start the mirror again, so it
-            // takes effect now and not only the next time.
-            if isMirroring, canChangeStream, pocketMode != mirroringInPocketMode { restartMirror() }
+            applyPocketMode() // at once; the mirror carries on
         }
     }
     @Published var stayAwake: Bool     { didSet { defaults.set(stayAwake, forKey: "stayAwake") } }
@@ -272,10 +271,13 @@ final class AppState: ObservableObject {
     /// When the battery was last read (it is read at most every 10 seconds; AppState+Phone.swift).
     var batterySerial: String?
     var batteryReadAt: Date?
-    /// Watches the phone while it is mirrored in Pocket mode (see `startPocketGuard`).
-    private var pocketGuard: Task<Void, Never>?
+    /// Watches the phone while it is in Pocket mode (see `startPocketGuard`).
+    var pocketGuard: Task<Void, Never>?
     /// When the phone was woken again after its power button was pressed in Pocket mode.
-    private var pocketWakeUps: [Date] = []
+    var pocketWakeUps: [Date] = []
+    var pocketGuardWait = 3.0
+    /// When Pocket mode was put in place again after its line had broken.
+    var pocketRepairs: [Date] = []
 
     /// True the very first time the app runs on this Mac (nothing saved yet).
     let isFirstLaunch: Bool
@@ -581,7 +583,13 @@ final class AppState: ObservableObject {
     /// - startApp: open this app on the phone as the mirror starts.
     private func launch(_ settings: StreamSettings, on target: Device, safeMode: Bool,
                         startApp: String? = nil) async {
+        // A phone that waited dark for a mirror that isn't coming locks itself.
+        defer { if !isMirroring { endPocketMode() } }
         guard let adb, let scrcpyURL else { return show(.toolsMissing) }
+
+        // Dark first, then the mirror. On a restart the phone is still dark, or in the hand, and stays that way.
+        var pocketProblem: FriendlyError?
+        if pocketMode { pocketProblem = await enterPocketMode(target.serial) } else { await phoneScreen.settled() }
 
         var encoder: String?
         if settings.wantsHardwareEncoder && !safeMode {
@@ -591,7 +599,7 @@ final class AppState: ObservableObject {
         var arguments = MirrorOptions.basics(serial: target.serial)
         arguments += settings.scrcpyArguments(hardwareEncoder: encoder, safeMode: safeMode)
         let recording = recordingWanted && !capture.recording.isPaused ? capture.newFile(.recording)?.url : nil
-        let options = MirrorOptions(pocketMode: pocketMode, stayAwake: stayAwake, realKeyboard: realKeyboard, gamepad: gamepad,
+        let options = MirrorOptions(stayAwake: stayAwake, realKeyboard: realKeyboard, gamepad: gamepad,
                                     audio: audio, showFPS: showFPS, overWiFi: target.connection == .wifi,
                                     alwaysOnTop: alwaysOnTop, recordTo: recording?.path, startApp: startApp)
         arguments += options.arguments
@@ -616,7 +624,6 @@ final class AppState: ObservableObject {
             runningPreferences = preferences
             isMirroring = true
             SupportCard.shared.close() // it would sit in front of the mirror
-            mirroringInPocketMode = options.pocketMode
             mirroringOnTop = options.alwaysOnTop
             recordingFile = recording
             mirroredSerial = target.serial
@@ -624,8 +631,9 @@ final class AppState: ObservableObject {
             lastError = nil
             currentLaunch = (settings, target, !safeMode && settings.usesEncoderTweaks(hardwareEncoder: encoder), Date(),
                              startApp)
-            startPocketGuard(for: target)
             usage.record(.mirrored)
+            applyPocketMode() // the switch may have been used while the mirror was starting
+            if let pocketProblem { show(pocketProblem) }
         } catch {
             mirroredSerial = nil
             recordingWanted = false
@@ -646,9 +654,6 @@ final class AppState: ObservableObject {
 
     private func mirroringEnded(exitCode: Int32, output: String, stoppedByUser: Bool) {
         isMirroring = false
-        mirroringInPocketMode = false
-        phoneInHand = false
-        phoneScreen.stop()
         mirroringOnTop = false
         finishRecording()
         if relaunchAfterStop == nil { mirroredSerial = nil }
@@ -656,10 +661,8 @@ final class AppState: ObservableObject {
         fps = nil
         let launched = currentLaunch
         currentLaunch = nil
-        pocketGuard?.cancel()
-        pocketGuard = nil
 
-        // The app stopped this mirror itself in order to start it again (see `restartMirror`).
+        // The app stopped this mirror itself in order to start it again (see `restartMirror`). Pocket mode carries on.
         if let again = relaunchAfterStop {
             relaunchAfterStop = nil
             busyMessage = "Restarting mirror…"
@@ -673,16 +676,18 @@ final class AppState: ObservableObject {
         }
 
         // Exit code 0 = you closed the window. Anything else is a problem.
-        if !stoppedByUser && exitCode != 0 {
-            // If the phone's encoder refused our extra options, quietly try once more
-            // with plain settings (and remember that for this phone).
-            if let launched, launched.usedTweaks,
-               Date().timeIntervalSince(launched.startedAt) < 20,
-               ScrcpyOutput.looksLikeEncoderError(output) {
-                encoderTweaksRejected.insert(encoderKey(launched.target))
-                Task { await launch(launched.settings, on: launched.target, safeMode: true, startApp: launched.startApp) }
-                return
-            }
+        let failed = !stoppedByUser && exitCode != 0
+        // If the phone's encoder refused our extra options, quietly try once more
+        // with plain settings (and remember that for this phone).
+        if failed, let launched, launched.usedTweaks,
+           Date().timeIntervalSince(launched.startedAt) < 20,
+           ScrcpyOutput.looksLikeEncoderError(output) {
+            encoderTweaksRejected.insert(encoderKey(launched.target))
+            Task { await launch(launched.settings, on: launched.target, safeMode: true, startApp: launched.startApp) }
+            return
+        }
+        endPocketMode() // the phone locks itself
+        if failed {
             // What was recorded so far is saved; the mirror that comes back doesn't record.
             capture.endedEarly = recordingWanted
             recordingWanted = false
@@ -752,10 +757,9 @@ final class AppState: ObservableObject {
     }
 
     /// Pausing ends the video file and going on begins another one; they become one video at the end
-    /// (Recording.swift). Both start the mirror again. In Pocket mode every new start would lock the phone, so
-    /// there it isn't offered.
+    /// (Recording.swift). Both start the mirror again.
     var canPauseRecording: Bool {
-        recordingWanted && isMirroring && !isBusy && relaunchAfterStop == nil && !mirroringInPocketMode
+        recordingWanted && isMirroring && !isBusy && relaunchAfterStop == nil
             && (capture.recording.isPaused || recordingStartedAt != nil)
     }
 
@@ -806,43 +810,6 @@ final class AppState: ObservableObject {
             number += 1
         }
         return candidate
-    }
-
-    // MARK: Pocket mode: the phone's own power button
-
-    /// In Pocket mode the phone's screen is dark but the phone is awake. Its power button really
-    /// puts it to sleep: nothing is drawn any more, so the mirror stands still. That is how Android
-    /// works and can't be switched off. So while a Pocket mode mirror runs, the app asks the phone
-    /// every few seconds whether it is still awake (one short read-only question), and when it has
-    /// been put to sleep, starts the mirror again: starting wakes the phone and darkens its screen,
-    /// and the mirror shows the lock screen, ready for the PIN from the Mac's keyboard.
-    private func startPocketGuard(for target: Device) {
-        pocketGuard?.cancel()
-        pocketGuard = nil
-        guard mirroringInPocketMode, let adb else { return }
-        pocketGuard = Task { [weak self] in
-            // A new mirror needs a moment: scrcpy is still waking the phone and darkening it.
-            try? await Task.sleep(for: .seconds(8))
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3))
-                guard let self, !Task.isCancelled, self.isMirroring, self.mirroringInPocketMode else { return }
-                if self.phoneInHand { continue } // somebody is using the phone itself
-                let awake = await adb.isAwake(serial: target.serial)
-                guard !Task.isCancelled else { return }
-                if awake == false, !self.phoneInHand {
-                    self.phoneWasPutToSleepInPocketMode()
-                    return
-                }
-            }
-        }
-    }
-
-    private func phoneWasPutToSleepInPocketMode() {
-        // Three times in two minutes means somebody wants this phone asleep: leave it alone.
-        let now = Date()
-        pocketWakeUps = pocketWakeUps.filter { now.timeIntervalSince($0) < 120 } + [now]
-        guard pocketWakeUps.count <= 3 else { return }
-        restartMirror()
     }
 
     // MARK: Files
@@ -1005,7 +972,7 @@ final class AppState: ObservableObject {
         reconnectTask?.cancel()
         alerts?.stop()                        // takes the phone's notifications off this Mac
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
-        phoneScreen.stopAndWait()
+        phoneScreen.endAndWait()              // a phone in Pocket mode locks itself
         finishRecording()
         for window in phoneWindows {
             phoneWindowRunners[window.id]?.stopAndWait(grace: window.recording == nil ? 2 : 8)

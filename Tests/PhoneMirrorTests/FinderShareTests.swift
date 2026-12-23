@@ -60,19 +60,19 @@ private func infoPlist() throws -> [String: Any] {
     board.writeObjects(files.map { $0 as NSURL })
     #expect(call("sendFilesToPhone") == nil)
     #expect(handed.isEmpty) // the other app isn't kept waiting
-    try await eventually { !handed.isEmpty }
+    try await soon { !handed.isEmpty }
     guard case .files(let got)? = handed.first else { Issue.record("no files"); return }
     #expect(got.map { $0.resolvingSymlinksInPath().path } == files.map { $0.resolvingSymlinksInPath().path })
 
     board.clearContents()
     board.setString("A text\nwith two lines", forType: .string)
     #expect(call("sendTextToPhone") == nil)
-    try await eventually { handed.count == 2 }
+    try await soon { handed.count == 2 }
     #expect(handed[1] == .text("A text\nwith two lines"))
     board.clearContents()
     board.setString("https://example.com/a", forType: .URL)
     #expect(call("sendTextToPhone") == nil)
-    try await eventually { handed.count == 3 }
+    try await soon { handed.count == 3 }
     #expect(handed[2] == .text("https://example.com/a"))
 
     // Nothing useful: the other app is told so, and no window opens.

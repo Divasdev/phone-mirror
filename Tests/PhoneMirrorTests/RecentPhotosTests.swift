@@ -38,7 +38,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     let photos = photos(on: phone)
     photos.windowIsActive()
     #expect(photos.isLoading)
-    try await eventually { !photos.isLoading }
+    try await soon { !photos.isLoading }
     #expect(photos.notice == nil && photos.source?.name == "Fake Phone")
     func names() -> [String] { photos.sections.flatMap(\.entries).map(\.file.name) }
     #expect(names() == ["Screenshot_1.png", "IMG_1.jpg", "meme.webp", "IMG_2.HEIC", "edited.jpg", "Screenshot_2.png", "DSC_1.jpg"])
@@ -58,7 +58,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     #expect(!photos.isLoading && phone.calls.count == before)
     let version = photos.version
     photos.reload()
-    try await eventually { !photos.isLoading }
+    try await soon { !photos.isLoading }
     #expect(phone.calls.count > before && photos.version == version) // nothing new: nothing is drawn again
     photos.windowClosed()
     #expect(photos.sections.isEmpty && photos.source == nil)
@@ -70,7 +70,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     defer { phone.remove() }
     let nothing = photos(on: phone)
     nothing.reload()
-    try await eventually { !nothing.isLoading }
+    try await soon { !nothing.isLoading }
     #expect(nothing.notice?.title == "No photos yet")
     nothing.filter = .screenshots
     #expect(nothing.notice?.title == "No screenshots")
@@ -78,18 +78,18 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     // Restarted and not unlocked: the storage isn't there at all.
     try FileManager.default.removeItem(at: phone.storage)
     nothing.reload()
-    try await eventually { !nothing.isLoading }
+    try await soon { !nothing.isLoading }
     #expect(nothing.notice?.title == "The phone’s storage is locked")
 
     let unplugged = photos(on: phone, connected: false)
     unplugged.reload()
-    try await eventually { !unplugged.isLoading }
+    try await soon { !unplugged.isLoading }
     #expect(unplugged.notice?.title == "No phone connected")
 
     let adb = phone.adb
     unplugged.findPhone = { (adb, [Device(serial: "x", state: "unauthorized", model: nil, connection: .usb)], nil) }
     unplugged.reload()
-    try await eventually { !unplugged.isLoading }
+    try await soon { !unplugged.isLoading }
     #expect(unplugged.notice?.title == "Allow this Mac on your phone")
 }
 
@@ -149,20 +149,20 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     #expect(Date().timeIntervalSince(start) < 8)
     func find(_ view: NSView) -> GridView? { (view as? GridView) ?? view.subviews.lazy.compactMap(find).first }
     let view = try #require(find(host))
-    try await eventually { !view.visibleItems().isEmpty }
+    try await soon { !view.visibleItems().isEmpty }
     #expect(view.numberOfSections == 2 && view.numberOfItems(inSection: 1) == 11_960)
     #expect(view.visibleItems().count < 80)
 
     // Everything can be chosen at once, and it is reported in order.
     let choosing = Date()
     view.selectAll(nil)
-    try await eventually { chosen.count == 12_000 }
+    try await soon { chosen.count == 12_000 }
     #expect(Date().timeIntervalSince(choosing) < 8)
     #expect(chosen.first?.file.name == "IMG_0.jpg" && chosen.last?.file.name == "IMG_11999.jpg")
     // Far down it is as quick as at the top, and only a few pictures were asked for.
     view.scrollToItems(at: [IndexPath(item: 11_000, section: 1)], scrollPosition: .top)
     host.layoutSubtreeIfNeeded()
-    try await eventually { view.indexPathsForVisibleItems().contains { $0.section == 1 && $0.item > 10_000 } }
+    try await soon { view.indexPathsForVisibleItems().contains { $0.section == 1 && $0.item > 10_000 } }
     try await Task.sleep(for: .milliseconds(300))
     #expect(phone.calls.count < 300)
     thumbnails.stop()
@@ -179,7 +179,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     defer { pasteboard.releaseGlobally() }
     let photos = photos(on: phone, pasteboard: pasteboard, downloads: nil)
     photos.reload()
-    try await eventually { !photos.isLoading }
+    try await soon { !photos.isLoading }
     let all = photos.sections.flatMap(\.entries)
 
     // Two chosen: nothing to copy. One: the file's own data, and a TIFF for those who want one.
@@ -187,7 +187,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     #expect(!photos.canCopy)
     photos.choose([all[0]])
     photos.copySelection()
-    try await eventually { photos.resultLine?.hasPrefix("✓") == true }
+    try await soon { photos.resultLine?.hasPrefix("✓") == true }
     #expect(pasteboard.data(forType: .init(UTType.jpeg.identifier)) == jpeg)
     let tiff = try #require(pasteboard.data(forType: .tiff).flatMap(NSBitmapImageRep.init(data:)))
     #expect(tiff.pixelsWide == 400 && tiff.pixelsHigh == 600) // upright, in full size
@@ -199,7 +199,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     #expect(promised.serial == phone.serial)
     let transfers = promised.transfers
     transfers.queue.addOperation { _ = transfers.writePromised(promised.item, to: place, using: promised.adb, serial: promised.serial) }
-    try await eventually { (try? Data(contentsOf: place)) == jpeg && !transfers.isBusy }
+    try await soon { (try? Data(contentsOf: place)) == jpeg && !transfers.isBusy }
 
     // Closing the window removes the temporary copies.
     let copy = try #require(photos.previews.copies.known(all[0]))
@@ -244,7 +244,7 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     }
     photos.reload()
     try await snap("photos-loading.png")
-    try await eventually { !photos.isLoading && photos.thumbnails.isIdle }
+    try await soon { !photos.isLoading && photos.thumbnails.isIdle }
     try await snap("photos.png")
     photos.choose(Array(photos.sections[0].entries.prefix(3)))
     try await snap("photos-chosen.png")
