@@ -21,7 +21,7 @@ Problems inside scrcpy or adb themselves belong with their projects:
 
 Only the newest version on [phonemirror.in/download](https://www.phonemirror.in/download/) gets fixes.
 Nothing is installed by itself, on purpose: **Settings → Check for Updates…** checks the feed and offers a newer
-build when there is one. From 1.7 on, **Update Now** in that window can install it.
+build when there is one. From 2.0 on, **Update Now** in that window can install it.
 
 ## In scope
 
@@ -31,7 +31,7 @@ build when there is one. From 1.7 on, **Update Now** in that window can install 
 
 ## How it is built to be safe
 
-- adb, scrcpy and ping are started as programs with a list of arguments, never through a shell, and only
+- adb, scrcpy and ping are started as programs with a list of arguments, never through a shell on the Mac, and only
   from trusted places: the app's own `Contents/Helpers` (used only while the app's code signature is
   intact, checked at launch) or Homebrew, and `/sbin/ping`.
 - Every address it connects to must be a private home-network address. Wireless pairing only completes with
@@ -41,11 +41,16 @@ build when there is one. From 1.7 on, **Update Now** in that window can install 
   untrusted: sizes are capped, names are cleaned, connections are limited per device and per minute, and
   nothing is saved before the person clicks Accept. These readers are fuzz-tested
   (`Tests/PhoneMirrorTests/SecurityTests.swift`).
-- No file is ever replaced or deleted; received files get macOS's quarantine mark.
+- No file is ever replaced or deleted; received files get macOS's quarantine mark. Previews are temporary copies in a folder
+  only this Mac's user can open.
+- App icons, pictures and texts from the phone are untrusted input too: lengths, sizes and depths are limited and checked.
+- A phone app's launcher in the Dock can't be opened from a web page, and a launcher this app didn't make is refused.
+- The clipboard is shared with the phone only on request, or while a switch that is off by default is on.
+- In Pocket mode the phone locks itself when the connection ends.
 - Hardened runtime, no entitlements, no URL schemes. The only internet requests are the anonymous usage
   count and a daily read of phonemirror.in/version.json (no cookies, no redirects, size-capped, checked
   strictly, no address taken from it); both can be switched off.
-- Update Now (from 1.7 on) runs only after a click. It installs a download only if an Ed25519 signature, checked
+- Update Now (from 2.0 on) runs only after a click. It installs a download only if an Ed25519 signature, checked
   against the public key inside the installed app, covers its version, size and SHA-256, and if the app in it
   has the right identity and an intact code seal. The signing key is not on the website, on GitHub or on any server.
 - The engine is downloaded from GitHub (scrcpy) and Google (adb) and checked against pinned SHA-256

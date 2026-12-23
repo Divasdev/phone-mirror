@@ -1,15 +1,15 @@
 {
-  "version": "1.7",
+  "version": "2.0",
   "important": false,
-  "headline": "Phone apps in their own Mac windows, and files both ways.",
+  "headline": "Your phone feels at home on your Mac.",
   "news": [
+    "Phone apps in their own Mac windows, in your Dock, or several at once as a workspace you open with one click (Android 10 or later).",
+    "Mini Mirror: your phone in a small window that stays in a corner. Double-click its bar for the big one.",
     "A much sharper picture: 2.5 times as many pixels over Wi-Fi with the same amount of data, and more on fast Wi-Fi and the cable.",
-    "Open phone apps in their own Mac windows, side by side, and pin the ones you use most (Android 10 or later).",
-    "Send files or a link from the Mac to your phone with one click, even while it is in your pocket. Other phones scan a code.",
-    "See your phone's notifications on the Mac. Off until you switch on Alerts (Android 11 or later).",
-    "A slim toolbar next to the mirror, and keyboard shortcuts for mirroring, screenshots and recording that work in every app.",
-    "Show and record the phone's camera in a window (Android 12 or later), and use the Mac's game controller on the phone.",
-    "A dropped connection reconnects by itself, and each of your phones keeps its own settings.",
-    "From now on, new versions can be installed with one click: Update Now."
+    "Send files, texts and links to your phone with one click, also from Finder's right-click menu, even while it is in your pocket.",
+    "Recent Photos to drag out, previews with the space bar, and copy and paste between the Mac and the phone.",
+    "Copy Text picks up the words on the phone's screen. Present shows the phone cleanly, with a pen and a highlighter.",
+    "Recordings with a timer, a countdown and a pause. The phone's camera and its notifications on the Mac, if you want them.",
+    "Pocket mode comes and goes without a restart, a dropped connection comes back, and new versions install with one click."
   ]
 }

@@ -1,23 +1,32 @@
 # Phone Mirror agent guide
 
-## 1.7 · build 18 (prepared, not released)
+## 2.0 · build 19 (prepared, not released)
 
-Eleven additions, each in its own commit: phone apps in their own windows, reconnecting, shortcuts in every app, pinned apps, the toolbar, several phones with their own settings, the phone's camera, game controllers, sending with Quick Share, the phone's notifications, and Update Now. Release only when the owner says so.
+Everything that was prepared as 1.7, improved, and ten larger additions: Mini Mirror, phone apps in the Dock with their real icons, workspaces, Recent Photos with previews, sending from Finder, copy and paste, Copy Text, Present, recording controls, and a panel and toolbar whose tools can be chosen. Pocket mode no longer touches the mirror. 1.7 itself is never released. Release 2.0 only when the owner says so.
 
-Everything was checked on the Mac with pretend phones. Try these on a real phone before the release:
+Everything was checked on the Mac with pretend phones. Try these on a real phone before the release, the first five in any case:
 
-1. **Apps in windows**: open two apps, type in one, close it, pin one and open it from the panel. (Android 10+)
-2. **Reconnect**: switch the phone's Wi-Fi off for ten seconds during a mirror, then on again. Then cancel one.
-3. **Shortcuts**: ⌃⌥⌘M, ⌃⌥⌘S and ⌃⌥⌘R with another app in front.
-4. **Toolbar**: every button, moving the mirror window, hiding the bar.
-5. **Two phones**: choose one in the panel; check that each keeps its own quality and Pocket mode.
-6. **Camera**: back and front, and a short recording with sound. (Android 12+)
-7. **Controller**: connect one to the Mac, switch it on in Settings and play something.
-8. **Send to Phone**: with the phone connected and in Pocket mode, click Send for a photo and open a link. Then Scan with My Phone: the screen lights up, the camera opens, scan, close the window, and the phone is dark again.
-9. **Alerts**: switch it on, allow the macOS question, send yourself a message, click it, mute an app. (Android 11+)
-10. **Picture**: Auto on Wi-Fi, Sharp on a 5 GHz Wi-Fi or hotspot, and Best on the cable. Is it sharp enough, and does it still feel quick?
-11. **Support**: the button below Mirror Phone opens the payment page with an amount filled in. Mirror for more than 30 seconds, then stop: the card comes up in front of everything, once a week at most. Pay once for real and check that it arrives.
-12. **Update Now**: can only be tried from 1.7 to the version after it. Until then "Download by Hand" is the way back.
+1. **Pocket mode**: mirror, switch Pocket on, then off. The mirror stays in the same window, the phone lights up unlocked in the same app. Then stop the mirror while Pocket is on: the phone locks. Pull the cable (or switch the phone's Wi-Fi off) while Pocket is on: it locks as well. Press its power button in Pocket mode: within a few seconds the mirror shows the lock screen and the phone stays dark. Use Phone and Make It Dark.
+2. **Picture**: Auto on Wi-Fi, Sharp on a 5 GHz Wi-Fi or hotspot, Best on the cable. Sharp enough, and does it still feel quick?
+3. **Mini Mirror**: open it with and without a mirror, click and type in it, drag it to another corner, double-click its bar.
+4. **⌘C and ⌘V in the mirror**, then Copy from Phone and Paste to Phone. Switch "Share the clipboard while mirroring" on and off.
+5. **Recording** with a pause in the middle: one video, with picture and sound in step.
+6. **Apps**: open two in their own windows, type in one, pin one, check the icons. Add one to the Mac, drag it to the Dock, quit Phone Mirror and click it. (Android 10+)
+7. **Workspaces**: save two open windows as one, close them, open the workspace.
+8. **Recent Photos**: drag one to the Desktop, copy one into a chat, look at a video with Space.
+9. **Send to Phone**: a photo from the window, one from Finder's right-click menu, a link, a text. Then Scan with My Phone.
+10. **Copy Text**: a page with a phone number, and an app that doesn't let you select text. (The first time takes up to a minute.)
+11. **Present**: in a window and on a whole display, draw, turn the phone sideways, end it: the mirror is back.
+12. **Reconnect**: switch the phone's Wi-Fi off for ten seconds during a mirror, then on again. Then cancel one.
+13. **Shortcuts and toolbar**: ⌃⌥⌘M, S and R with another app in front; every button of the toolbar; put another tool into it.
+14. **Two phones**: choose one in the panel; each keeps its own quality and Pocket mode.
+15. **Camera**: back and front, and a short recording with sound. (Android 12+)
+16. **Controller**: connect one to the Mac, switch it on in Settings and play something.
+17. **Alerts**: switch it on, allow the macOS question, send yourself a message, click it, mute an app. (Android 11+)
+18. **Support**: the button below Mirror Phone opens the payment page with an amount filled in. Mirror for more than 30 seconds, then stop: the card comes up, once a week at most. Pay once for real and check that it arrives.
+19. **Update**: install 1.6.2, change some settings, then replace it with 2.0: the settings are still there. **Update Now** can only be tried from 2.0 to the version after it.
+
+Not possible without a paid Apple developer account: the phone as a webcam in video call apps (built, see `CameraExtension/`), an entry in macOS's Share menu, and an app that opens without the "could not verify" message.
 
 ## 1.6.2 · build 17
 
@@ -44,5 +53,5 @@ Run `swift test` and inspect light and dark snapshots using the picture tests. C
 
 These are proposals. Keep them out of current release claims.
 
-- Mini mode with corner snapping, hover and keyboard controls, double-click restore and optional Pocket mode.
-- Explicit clipboard actions, on-demand file previews, presentation mode with optional touch indicators, and recording controls for duration, destination and history. Scope privacy, cleanup and consent before implementation.
+- Sending to a phone from macOS's own Share menu, and the phone as a webcam: both wait for a paid developer signature.
+- Saving the drawings of a presentation together with a screenshot.

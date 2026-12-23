@@ -1,7 +1,7 @@
 # Phone Mirror
 
 **Your Android phone, on your Mac.** Mirror and control the phone from the menu bar, open its apps in their
-own Mac windows, share files both ways with Quick Share (it works like AirDrop), and pair without a cable. Built on
+own Mac windows or from the Dock, keep it in a corner with Mini Mirror, share files both ways with Quick Share (it works like AirDrop), and pair without a cable. Built on
 [scrcpy](https://github.com/Genymobile/scrcpy): scrcpy for Mac, without the Terminal.
 
 **[Download for Mac](https://www.phonemirror.in/download/)** · [Website](https://www.phonemirror.in) ·
@@ -18,26 +18,36 @@ It uses only Apple frameworks: no third-party packages. By itself it goes online
 which you can switch off in Settings: an anonymous usage count once a day (see "Usage count" below) and a daily look
 at phonemirror.in for a newer version. That version is downloaded only when you click **Update Now** (see "Updating").
 
-## New in 1.7
+## New in 2.0
 
-Not released yet: the download on the website is still 1.6.2.
+Not released yet: the download on the website is still 1.6.2. (1.7 was prepared and never published; all of it is in 2.0.)
 
-- **Phone apps in their own Mac windows**, side by side. Pin up to five to the panel.
-- **Send to Phone**: files, a text or a link. A connected phone gets them with one click, also in Pocket mode; any
-  other phone with its own Quick Share.
-- **Use Phone**: lights the screen of a phone in Pocket mode for a while, without stopping the mirror.
-- **Alerts**: the phone's notifications on the Mac. Off until you switch it on.
-- A **toolbar** next to the mirror, and **shortcuts** that work from every app (⌃⌥⌘ with M, S or R).
+- **[Mini Mirror](#mini-mirror)**: the phone in a small window that stays in a corner, above your other windows.
+- **[Phone apps on the Mac](#phone-apps-on-the-mac)**: in their own windows, in the Dock with their real icons, pinned to the
+  panel (up to ten), or several at once as a **workspace**.
+- **[Recent Photos](#recent-photos-and-previews)**: the phone's newest pictures, to drag out, copy or save. **Previews** of files on the
+  phone with the space bar.
+- **[Send to Phone](#send-to-phone-mac--phone)**: files, a text or a link, with one click for a connected phone. Also from Finder's
+  right-click menu.
+- **[Copy and paste](#copy-and-paste-between-mac-and-phone)** between the Mac and the phone.
+- **[Copy Text](#copy-text)**: picks up the words on the phone's screen, on this Mac.
+- **[Present](#present)**: the phone in a clean window or on a whole display, with a pen, a highlighter and arrows.
+- **[Recordings](#screenshots-and-recordings)** with a timer, a countdown and a pause; screenshots with a small preview; folders you choose.
+- **[Pocket mode](#pocket-mode)** switches on and off without touching the mirror, and leaves the phone as it was. **Use Phone** lights
+  its screen for a while.
+- **[Alerts](#phone-notifications-alerts-android-11)**: the phone's notifications on the Mac. Off until you switch it on.
+- A **much sharper picture**: 1280 px instead of 800 px over normal Wi-Fi with the same amount of data, and more on
+  fast Wi-Fi and the cable.
+- A **toolbar** next to the mirror and a panel whose tools you choose, and **shortcuts** that work from every app.
 - The phone's **camera** in a window, and the Mac's **game controller** on the phone.
 - A dropped connection **reconnects by itself**. With **several phones**, each keeps its own settings.
 - **Update Now** installs a new version with one click.
 - **Support Phone Mirror**: a button below Mirror Phone, and a small card, once a week at most, after the app has worked for you.
   Nothing in the app is locked; see [Supporting Phone Mirror](#supporting-phone-mirror).
 
-- A **much sharper picture**: 1280 px instead of 800 px over normal Wi-Fi with the same amount of data, and more on
-  fast Wi-Fi and the cable.
-
-Mostly checked on the Mac with pretend phones so far. What still has to be tried on a real phone is in [ROADMAP.md](ROADMAP.md).
+Checked on the Mac with pretend phones. What still has to be tried on a real phone is in [ROADMAP.md](ROADMAP.md).
+Two things macOS keeps for apps signed with a paid Apple developer account are **not** in it: using the phone as a webcam in
+video call apps, and an entry in macOS's own Share menu.
 
 ## The basics
 
@@ -45,12 +55,13 @@ Open the menu bar panel and choose **Connect Phone** for guided setup or **Recon
 
 <img src="website/static/assets/menu-panel.png" width="348" alt="Phone Mirror panel with a connected Pixel 8"> <img src="website/static/assets/getting-started.png" width="390" alt="Wi-Fi, USB and Quick Share setup choices">
 
-Click the phone in the menu bar to mirror, open **Files**, take a screenshot (**Capture**), **Record**, or open **Apps**.
+Click the phone in the menu bar to mirror, open **Files**, take a **Screenshot**, **Record**, or open **Apps**. The small button next to
+**Mirror Phone** is **Mini Mirror**. **More** has all the other tools; right-click one, or choose **Customize…**, to put it into the panel or the toolbar.
 Click the phone name at the top of the panel for network details, pairing, wireless and hotspot controls. The round switches are **Audio**, **Pocket** mode, **On top**, **Toolbar** and **Alerts**.
-**Settings** holds mirroring options, privacy, updates, diagnostics and help. See [the agent guide](ROADMAP.md) for release checks and future ideas.
+**Settings** holds mirroring options, privacy, updates, diagnostics and help. See [the roadmap](ROADMAP.md) for release checks.
 
 - Change **Video quality** without changing your audio preference. **Apply Now** restarts a running mirror on the same phone. You can also wait for your next session.
-- During recording, controls that could split the video are locked. Stop recording first to change mirror settings.
+- During recording, sound, quality and On top are locked, because they would split the video. Pocket mode is not.
 - **Files** follows the phone being mirrored even when a second phone is plugged in.
 - Choose how long this Mac appears in **Quick Share**. A timer can end discovery while an accepted transfer finishes.
 
@@ -80,9 +91,11 @@ Click the phone name at the top of the panel for network details, pairing, wirel
   or bag. See "Pocket mode" below.
 - **Pair Without Cable (Android 11+)**: the Mac shows a QR code, the phone's Wireless debugging screen scans
   it, and the phone is connected over Wi-Fi without ever being plugged in. See "Pair without a cable" below.
-- **Capture** (a screenshot, full size, straight from the phone, onto the Desktop) and **Record**
-  (a video in the Movies folder). See "Screenshots and recordings" below.
-- **Apps**: pick one of the phone's apps and it opens in its own Mac window (or in the mirror).
+- **Screenshot** (full size, straight from the phone, onto the Desktop) and **Record**
+  (a video in the Movies folder), or into folders you choose. See "Screenshots and recordings" below.
+- **Apps**: pick one of the phone's apps and it opens in its own Mac window (or in the mirror). Pins, Dock launchers and
+  workspaces: see "Phone apps on the Mac" below.
+- **Mini Mirror**, **Recent Photos**, **Copy Text**, **Present**, and copy and paste between Mac and phone: see below.
 - **Settings → Mirroring → Always on top**, and the phone’s battery in the panel with a warning when it gets warm.
 - **A Note from Divas**: a thank-you, shown once per Mac (to people who already used the app, the first time a
   new version starts; to new people, after their first mirror that ran for a while; never at the very first
@@ -104,11 +117,11 @@ Click the phone name at the top of the panel for network details, pairing, wirel
   Older Android versions may refuse it.
 - **Several phones**: when more than one is connected, pick one at the top of the panel. Each phone model keeps its own
   video quality, audio, Pocket mode and Always on top. (They are saved under a scrambled key, not the phone's name.)
-- **Toolbar**: Back, Home, Recent apps, volume, screenshot and record in a slim bar that follows the mirror window.
+- **Toolbar**: Back, Home, Recent apps, volume and up to six tools you choose, in a slim bar that follows the mirror window.
   The **Toolbar** button in the panel (or the bar's own ×) hides it. On Xiaomi/POCO phones the buttons need "USB
   debugging (Security settings)", like the mouse does.
-- **Shortcuts in every app**: ⌃⌥⌘M starts or stops the mirror, ⌃⌥⌘S takes a screenshot, ⌃⌥⌘R records. Change them
-  in Settings → Shortcuts. They use macOS's hot key service, so no Accessibility permission is needed and the app
+- **Shortcuts in every app**: ⌃⌥⌘ with **M** (mirror), **S** (screenshot), **R** (record), **I** (Mini Mirror), **C** and **V** (copy from
+  and paste to the phone), **T** (Copy Text) and **P** (Present). Change them, or give keys to more tools, in Settings → Shortcuts. They use macOS's hot key service, so no Accessibility permission is needed and the app
   can't see anything else you type.
 - **Reconnects by itself**: when Wi-Fi drops or the cable slips out, the app looks for the same phone for about a
   minute (eight tries, with a Cancel button) and starts the mirror again. Settings → Mirroring switches it off.
@@ -122,7 +135,7 @@ phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**
 - The phone is kept awake, also on battery, so the mirror doesn't go black after a minute. No phone setting
   is changed for this.
 - **Switch Pocket off and everything is as it was before**: the phone's screen is lit, the phone isn't locked, the
-  same app is open, and the mirror carries on in the same window. (Until 1.7 the mirror started again for this, and
+  same app is open, and the mirror carries on in the same window. (Until 1.6 the mirror started again for this, and
   the phone locked itself.)
 - When you **stop mirroring** in Pocket mode, or the connection drops, or the app quits, the phone **locks itself**.
   It is never left lit and unlocked in your bag. How: a small command waits on the phone for the word "keep", and
@@ -157,11 +170,30 @@ Camera, Screenshots, …). It works over the cable or Wi-Fi, with or without mir
 - **Stop** ends the running copy and removes the half-copied file.
 - The first time you copy to or from the Desktop, Documents or Downloads, macOS may ask whether Phone Mirror
   may use that folder. Click **Allow**.
+- **Icons or list**, sorting, kinds, search in the folder, and **Info** for what is selected. **Space** looks at a file without saving it.
 - You can also drop files straight onto the **mirror window**: scrcpy copies them to the phone's Download
   folder. Careful: an `.apk` file dropped there is *installed* on the phone. (Dropped on the Phone Files
   window, an `.apk` is only copied.)
 - Files can't be dragged out of the mirror picture itself: it is a live video of the screen, so the Mac
   doesn't know which file is under the pointer. Use the Phone Files window for that.
+
+## Recent Photos and previews
+Panel → **More → Recent Photos** shows the phone's newest photos and screenshots, newest first. Drag them into Finder or
+another app, copy them, or click **Save to Downloads**: you always get the original file. Several at once work too.
+
+- **Space** (or a double-click) opens the Mac's own Quick Look, here and in **Files**: photos, videos, sound, PDFs, documents.
+  Quick Look needs the file on this Mac, so a temporary copy is fetched first, into a folder only you can open. It is
+  removed when the preview is closed. For a big file the app asks before it fetches it.
+- The phone is only asked while the window is in use, and only read. For the small pictures mostly the first 80 KB of each photo are read.
+
+## Mini Mirror
+The small button next to **Mirror Phone** (or ⌃⌥⌘I) shows the phone in a small window that stays in a corner, above your other
+windows and on every Space. Drag it by its bar and it snaps to the nearest corner; drag an edge to change its size.
+The bar has Back, Home, Pocket mode, "stay in front" and the way back to the big mirror; **double-click the bar** for the same.
+
+- It works with or without the mirror. With one, the mirror window is only hidden meanwhile and comes back at once.
+- Clicks, scrolling and typing go to the phone. It has no sound of its own: the sound comes from the mirror, if there is one.
+- It uses a smaller picture (1024 px, 2 Mbps, 30 fps). Next to a running mirror the phone sends two videos, so it gets warmer.
 
 ## Quick Share (phone → Mac, no cable)
 Choose **10 minutes**, **1 hour**, **Until quit** or **Always** under Quick Share. The line under it shows the name the Mac is visible under.
@@ -196,7 +228,11 @@ switch to **Text or link** and paste something.
 
 **The phone is connected** (its name is in the window): click **Send**. Nothing to scan or to tap on the phone, so it
 can stay in your pocket. Files go into its Downloads folder through the same connection the mirror uses, and nothing
-there is replaced. A link opens in the phone's browser. For a text, press ⌘V in the mirror, or scan the code.
+there is replaced. A link opens in the phone's browser. A text goes on the phone's clipboard: touch and hold a text field there and tap Paste.
+
+**From Finder and other apps:** right-click one or more files → **Send to Android** (it may be under Quick Actions or Services). In other
+apps, select a text or a link, right-click → **Send Text to Android**. The window opens with everything in it, and nothing is
+sent before you click there. (macOS's own Share menu can't have an entry: that needs a paid Apple developer account.)
 
 **Any other phone**, with its own Quick Share. Either:
 
@@ -217,6 +253,15 @@ to 500 files.
 - The QR code holds a key that is made fresh each time the window opens. With it the phone checks that the
   Mac talking to it is the one whose screen it scanned. If two devices claim to have scanned the code, nothing
   is sent until you choose one.
+
+## Copy and paste between Mac and phone
+- In the mirror window, **⌘C** and **⌘V** work as you know them.
+- **Copy from Phone** (⌃⌥⌘C) copies what is selected on the phone to this Mac. **Paste to Phone** (⌃⌥⌘V) puts the Mac's text on the phone
+  and, while it is mirrored, in where the cursor is. Both only when you ask, and only texts.
+- **Share the clipboard while mirroring** (Settings → Tools) does it by itself, both ways. It is **off** until you switch it on:
+  until 1.6 the mirror always did this, which could carry a password along. While it is on, the panel says so. What password managers
+  mark as secret stays on the Mac; Android doesn't say when a text is secret, so switch it off before copying passwords there.
+- macOS may ask whether Phone Mirror may paste from other apps. Nothing that was copied is kept or written down.
 
 ## Phone notifications (Alerts, Android 11+)
 Panel → **Alerts**. The first time, the app says what it does and asks; then macOS asks whether Phone Mirror may
@@ -253,34 +298,64 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
   phone, not yet with a real one.)
 
 ## Screenshots and recordings
-- **Capture** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
+- **Screenshot** saves a full-size picture of the phone's screen on the Mac's Desktop, named like the
   Mac's own screenshots ("Phone Screenshot 2026-11-26 at 14.03.12.png"). It works with or without mirroring
   and saves nothing on the phone. The first time, macOS may ask whether Phone Mirror may use the Desktop.
+  **Copy Screenshot** puts it on the clipboard instead, without a file.
 - **Record** records the mirror into the Movies folder ("Phone Recording … .mp4"), with
   the phone's sound when **Audio** is on. If the mirror is already running it closes and comes back in about
-  two seconds with recording on. While it records, the menu bar icon is a red-dot circle and the menu shows
-  the file name. **Stop** saves the video and the mirror carries on; closing the mirror window also
-  ends the recording.
-- The menu's **Show "…" in Finder** opens the newest screenshot or recording.
+  two seconds with recording on. While it records, the menu bar icon is a red-dot circle, and the panel and the toolbar show the time.
+  **Stop** saves the video and the mirror carries on; closing the mirror window also ends the recording.
+- **Pause** ends the running video file and going on begins another one, so the mirror restarts for a moment both times.
+  At the end the parts become one video, picture for picture, without encoding anything again. If they don't fit together (the phone was
+  turned in between), all parts stay as videos of their own, and the card says so.
+- A small **preview** comes up in the corner afterwards: drag it into another app, copy, share or open it. It goes away by itself.
+- **Captures** lists the newest 50. The list keeps the kind, the date and a link to each file, never the picture; clearing it never deletes a file.
+- Settings → Tools: other **folders**, a **countdown** of 3, 5 or 10 seconds, no preview, no list.
 - Apps that hide their screen (banking apps, some video apps) come out black, as in the mirror itself.
 
-## The phone's camera
-Panel → **Camera** shows the phone's back or front camera in a Mac window, or records it into your Movies folder
-(with the phone's microphone). Android 12 or newer. The phone shows its green camera dot the whole time.
-It is a window, not a webcam: Zoom, FaceTime and other apps can't pick it as a camera.
+## Copy Text
+Panel → **More → Copy Text** (⌃⌥⌘T) takes a still of the phone's screen and reads the words in it, also in apps that don't let you
+select anything. Copy all of it or a part; drag over the picture to read only that area. Phone numbers, links and email addresses
+can be copied one by one. macOS's own text recognition does the reading, on this Mac; the still is forgotten when the window closes.
+The very first time after installing, macOS may need up to a minute to get it ready.
 
-## Phone apps in their own Mac windows
-Menu → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds; it's kept until you quit).
+## Present
+Panel → **More → Present** (⌃⌥⌘P) shows the phone in a clean window, or on a whole display, for a lesson, a talk or a
+screen share: a frame around the phone if you like, a background you choose, and controls that hide by themselves.
+
+- **Pen, highlighter, arrows, eraser**: they are drawn on the Mac only, and stay in place when the window changes its size.
+- **Show where I touch** and **Highlight the pointer** help people follow. The mirror window hides meanwhile and comes back.
+- The **eye** button lists what other people can see during a screen share, and what they can't.
+- Quick Share questions still come up during a presentation. Choose **Off** first if nobody should see them.
+
+## The phone's camera
+Panel → **More → Camera** shows the phone's back or front camera in a Mac window, or records it into your Movies folder
+(with the phone's microphone). Android 12 or newer. The phone shows its green camera dot the whole time. Settings → Tools has the
+picture size, 60 pictures a second where the phone can do it, how the phone is held, and swapping left and right.
+It is a window, not a webcam: Zoom, FaceTime and other apps can't pick it as a camera. That part is built
+(`CameraExtension/`), but macOS only accepts it from apps signed with a paid Apple developer account; see `Scripts/build_camera_extension.sh`.
+
+## Phone apps on the Mac
+Panel → **Apps** → **Load Phone Apps** reads the phone's app list (a few seconds; it's kept until you quit).
 Search the list and pick an app: it opens in **its own Mac window** while the phone's own screen carries on with something
 else. Up to four at once. Closing the window closes the app's display.
 
-- **Pin** up to five apps (the pin next to each name) and they stay in the panel, one click away. The names of the
-  apps you pin are saved on this Mac; the list itself is not.
+- **Pin** up to ten apps (the pin next to each name) and they stay in the panel, one click away. Drag them into another order, or
+  use ⌥← and ⌥→.
+- **In the Dock**: **⋯ → Add to Mac…** makes a small launcher with the app's name and icon in `~/Applications/Phone Mirror Apps`. Drag it to the Dock
+  or find it with Spotlight; a click opens the app in its window, and starts Phone Mirror if needed. **Dock Apps** under More lists and removes them.
+  While the window is open, the Dock shows a second icon: the window belongs to scrcpy.
+- **Workspaces** (under More): up to four apps that belong together, each window at its place. One click opens them all, and they
+  stand in the panel. **New → From the Open Windows** saves what is open right now.
 - **In the mirror** (at the top of the list) goes back to the old way: the app opens on the phone's own screen, in the mirror.
 - **Shape** (below the list): *Phone* (like a phone screen) or *Tablet* (wide enough for large-screen layouts).
+- After a lost connection the panel offers to open the same windows again.
 - Needs Android 10 or newer. Some apps refuse to run on a second display, or show themselves on the phone's
   screen instead: that is up to the app and the phone. Open those in the mirror.
 - The phone's sound plays through the first window only, and only if nothing is being mirrored.
+- **Icons** are read from the apps on the phone, in small pieces and only for what is on the screen. The names of pinned apps, and the icons of pinned
+  and added ones, are kept on this Mac; the list itself is not.
 
 Each window is a scrcpy process of its own (`--new-display`, `--start-app`); see `PhoneWindows.swift`.
 
@@ -463,7 +538,7 @@ that you have supported, and whether you said not to ask again. None of it is se
 
 ## Updating
 The app never downloads or installs anything by itself. Since 1.5 it **tells** people about a new version
-(`Sources/PhoneMirror/UpdateCheck.swift`), and from 1.7 on it can install it after a click on **Update Now**
+(`Sources/PhoneMirror/UpdateCheck.swift`), and from 2.0 on it can install it after a click on **Update Now**
 (`Sources/PhoneMirror/Updater.swift`, below):
 
 - At most once a day (15 seconds after launch, then on the hourly timer) it reads
@@ -514,9 +589,10 @@ that file, so the app, the page and the download always agree. People see the up
 
 ## Uninstall
 1. In **Settings → General**, turn off **Launch at login**, then choose **Quit** in the panel.
-2. Delete the app and its settings:
+2. Delete the app, the phone apps it put on your Mac, and its settings:
 ```bash
 rm -rf "/Applications/Phone Mirror.app"
+rm -rf ~/Applications/"Phone Mirror Apps" ~/Library/Caches/in.phonemirror.app
 defaults delete in.phonemirror.app
 ```
 
@@ -559,14 +635,44 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/QuickShareSender.swift` | Send to Phone: one transfer from connecting to the last byte; the QR code's key |
 | `Sources/PhoneMirror/PocketMode.swift` | Pocket mode: the line that keeps the phone dark and awake, and the lock for when that line ends |
 | `Sources/PhoneMirror/PhoneInHand.swift` | Use Phone and Make It Dark; opening the phone's camera, its Downloads or a link |
-| `Sources/PhoneMirror/SendWindow.swift` | Send to Phone: finding phones, the window and its steps |
+| `Sources/PhoneMirror/SendWindow.swift` | Send to Phone: its window, and finding phones nearby |
 | `Sources/PhoneMirror/PhoneAlerts.swift` | Alerts: reading the phone's notifications and showing the new ones |
+| `Sources/PhoneMirror/PanelTools.swift` | Where each tool appears: panel, toolbar, the More page, and the coloured warnings |
+| `Sources/PhoneMirror/Tools.swift` | The list of tools: every area of the app adds its own, and the panel, toolbar and shortcuts read it |
+| `Sources/PhoneMirror/MacTools.swift` | Your phone on this Mac: Mini Mirror, workspaces, Dock apps and icons, put together |
+| `Sources/PhoneMirror/MiniMirror.swift` | Mini Mirror: its window, its bar, corners and sizes (`MiniMotion.swift`: how it moves) |
+| `Sources/PhoneMirror/PhoneLink.swift` | The app's own line to the phone: picture, touches, keys, clipboard (`SteadyLink.swift` opens it again after a drop) |
+| `Sources/PhoneMirror/PhoneScreenView.swift` | Shows the picture of such a line and turns clicks, scrolling and typing into touches and keys |
+| `Sources/PhoneMirror/PhoneWindows.swift` | Phone apps in their own windows (`WindowPlaces.swift`: where each one goes) |
+| `Sources/PhoneMirror/Workspaces.swift` | Workspaces: saving, arranging and opening several app windows |
+| `Sources/PhoneMirror/DockApps.swift` | Dock Apps: makes, lists and removes the launchers; `Launcher/main.m` is the launcher itself |
+| `Sources/PhoneMirror/AppIcons.swift` | The real icons of the phone's apps: reads, keeps and forgets them (`ApkIcon.swift`, `ApkResources.swift`: the formats) |
+| `Sources/PhoneMirror/AppsPage.swift` | The panel's list of apps and the pinned ones |
+| `Sources/PhoneMirror/PhonePicker.swift` | Several phones: choosing one, and the settings of each model |
+| `Sources/PhoneMirror/ShareTools.swift` | Files and sharing: Recent Photos, the clipboard and Finder, put together |
+| `Sources/PhoneMirror/RecentPhotos.swift` | Recent Photos (`PhoneThumbnails.swift`: the small pictures, `PhoneGrid.swift`: the grid) |
+| `Sources/PhoneMirror/FilePreviews.swift` | Previews with Quick Look, from temporary copies (`PrivateFolder.swift`) |
+| `Sources/PhoneMirror/SmartClipboard.swift` | Copy from Phone, Paste to Phone, and sharing the clipboard while mirroring |
+| `Sources/PhoneMirror/FinderShare.swift` | "Send to Android" in Finder and other apps |
+| `Sources/PhoneMirror/PhoneSending.swift` | Send to Phone: what is sent, to whom, and its steps |
+| `Sources/PhoneMirror/ActionNotice.swift` | The few words low on the screen that say what a shortcut just did |
+| `Sources/PhoneMirror/CaptureTools.swift` | Capture: screenshots, recordings, Copy Text, Present and the camera, put together |
+| `Sources/PhoneMirror/Recording.swift` | A recording while it runs: time, pause, countdown (`VideoJoiner.swift`: its parts become one video) |
+| `Sources/PhoneMirror/Captures.swift` | The list of the newest screenshots and recordings (`CaptureCard.swift`, `CapturesWindow.swift`) |
+| `Sources/PhoneMirror/CopyText.swift` | Copy Text (`TextReader.swift`: macOS's text recognition, `AreaPicker.swift`: marking a part) |
+| `Sources/PhoneMirror/Presentation.swift` | Present (`PresentationStage.swift`, `PresentationViews.swift`, `Annotations.swift`: the drawings) |
+| `Sources/PhoneMirror/PhoneCamera.swift` | The phone's camera in a window (`CameraChoices.swift`: its settings) |
+| `Sources/PhoneMirror/Webcam.swift` | The phone as a webcam. Not offered in the download: macOS needs a paid developer signature (`Webcam*.swift`, `CameraExtension/`) |
+| `Sources/PhoneMirror/MirrorToolbar.swift` | The toolbar next to the mirror |
+| `Sources/PhoneMirror/Shortcuts.swift` | Keyboard shortcuts that work in every app |
+| `Sources/PhoneMirror/AppState+Reconnect.swift` | Finding a lost phone again |
 | `Sources/PhoneMirror/PanelNotices.swift` | The short status lines at the bottom of the panel |
 | `Sources/PhoneMirror/AppState+QuickShare.swift` | Quick Share: the switch in the menu |
 | `Sources/PhoneMirror/Validation.swift` | Private-LAN IP, port, serial, encoder-name, phone-path, app-name and pairing-code checks |
 | `Sources/PhoneMirror/UsageCount.swift` | The anonymous usage count (once a day, can be switched off) |
 | `Sources/PhoneMirror/FriendlyError.swift` | Plain-English error alerts and "Show Details" |
 | `Scripts/make_icon.swift` | Draws the app icon |
+| `Scripts/build_camera_extension.sh` | Builds the webcam part, for a build with a paid developer signature (`WEBCAM=1`) |
 | `Scripts/fetch_engine.sh` | Downloads the official scrcpy release and Google's adb, and checks their fingerprints |
 | `release.sh` | Builds the download for other people (`dist/Phone-Mirror.dmg`) |
 | `website/` | The website for phonemirror.in: pages, layout, styles, and `build.py` that assembles them |
@@ -669,9 +775,13 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
   message sizes are capped, file names are cleaned (no "../", no hidden or control characters), nothing is
   written before Accept, a file is created only under a free name (never opened if it exists), and at most
   six devices are served at a time.
-- Settings (phone IP, UI choices, the names of pinned and muted apps, when the app last asked for support) live in UserDefaults; nothing else is written to disk, apart from the
+- Settings (phone IP, UI choices, the names of pinned and muted apps, workspaces, which phone app each Dock launcher opens, links to the
+  newest 50 screenshots and recordings, when the app last asked for support) live in UserDefaults. The icons of pinned and added apps are in
+  `~/Library/Caches/in.phonemirror.app`, under scrambled names, and the launchers in `~/Applications/Phone Mirror Apps`. Previews are
+  temporary copies in a folder only this Mac's user can open; they are removed when the preview closes, and leftovers at the next start.
+  Nothing else is written to disk, apart from the
   files you copy yourself or accept from Quick Share, which go only where you drop them or to your Downloads
-  folder, and the screenshots and recordings you ask for (Desktop, Movies). A screenshot or recording never
+  folder, and the screenshots and recordings you ask for (Desktop, Movies, or the folders you chose). A screenshot or recording never
   replaces a file: it gets a free name. The phone's app list and battery are kept in memory only.
 - Pair Without Cable: the QR code's name and password are made up fresh (system random numbers) each time
   the window opens and are never saved. Only phones at a private home-network address are paired or connected
@@ -695,6 +805,14 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
 - Opening an app sends the phone one fixed command with the app's package name, which must look exactly like
   one (letters, digits, "_" and dots), so nothing else can be slipped in. Screenshots use `screencap`, which
   sends the picture to the Mac and saves nothing on the phone.
+- Mini Mirror, Present, the clipboard, Paste to Phone and Pocket mode use a line of the app's own (`PhoneLink.swift`): scrcpy's phone-side part,
+  copied from the app, started with `adb shell` and reached through `adb forward`. For the moment of connecting that is a port on this Mac only
+  (127.0.0.1), and it is closed right after. A line belongs to one phone's serial number and never moves to another phone.
+- Dock launchers hand Phone Mirror a document with a random number. Only numbers this app gave out are accepted, and only this Mac knows which app
+  each one means. There is no web address (URL scheme) that could open an app or start a mirror.
+- App icons come from the phone's apps, so their files are untrusted: every length and offset is checked, amounts and depths are limited, and
+  a damaged file ends in the letter tile. The clipboard is only read for Paste to Phone, or while sharing it is switched on.
+- Pocket mode locks the phone with a fixed command that waits on the phone: if the connection ends without the word "keep", the phone locks itself.
 - Phone Files stays inside the phone's shared storage (`/sdcard`): every path is checked before adb gets it.
   It lists and copies through adb's file service, so no shell runs on the phone and a strange file name can't
   act as a command. It never replaces or deletes a file, on either side.
