@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# An older disk image is refused by the build: run ./release.sh for every new version.
 [ -f dist/Phone-Mirror.dmg ] || ./release.sh
 python3 website/build.py
 rm -rf public

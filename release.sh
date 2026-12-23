@@ -34,7 +34,7 @@ trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/$APP_NAME.app"
 ln -s /Applications "$STAGE/Applications"   # so people can drag the app onto it
 mkdir -p "$DIST"
-rm -f "$DMG"
+rm -f "$DMG" "$DIST/VERSION" "$DIST/update.json" "$DIST/SHA256SUMS.txt"
 hdiutil create -volname "$APP_NAME $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 
 if [ "$SIGN_IDENTITY" != "-" ]; then
@@ -59,7 +59,8 @@ fi
 # "Update Now" in the app only installs a download that was signed with the update key, which is on
 # the maker's Mac only (see Scripts/release_key.swift). Without the key people update by hand.
 BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
-rm -f "$DIST/update.json"
+# The website build compares this with the app's Info.plist, so an older disk image can't go out as a newer version.
+echo "$VERSION $BUILD" > "$DIST/VERSION"
 if [ -f "$HOME/Library/Application Support/Phone Mirror Release/update-key" ]; then
     echo "==> Signing the download for Update Now…"
     swift Scripts/release_key.swift sign "$DMG" "$VERSION" "$BUILD" > "$DIST/update.json"

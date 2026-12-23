@@ -242,6 +242,9 @@ def main():
     with open(INFO, "rb") as file:
         info = plistlib.load(file)
     version, build_number = info["CFBundleShortVersionString"], int(info["CFBundleVersion"])
+    inside = DMG.with_name("VERSION")
+    if not inside.exists() or inside.read_text().split() != [version, str(build_number)]:
+        sys.exit(f"dist/Phone-Mirror.dmg is not version {version} (build {build_number}). Run ./release.sh first.")
     data = DMG.read_bytes()
     facts = {
         "version": version,
@@ -280,6 +283,10 @@ def main():
         body = fill(text[header.end():], facts)
         finished = fill(layout, {"robots": ROBOTS, **facts, **about, "head": head_extras(about),
                                  "schema": schema(about, body, facts, changed), "content": body})
+        # People download a program here: nothing from outside may run on these pages.
+        outside = re.findall(r'<script[^>]+src="(?!/)[^"]*"', finished)
+        if outside:
+            sys.exit(f"{page.name} loads a script from another site: {outside}")
 
         path = about["path"]
         target = OUT / (path.lstrip("/") + "index.html" if path.endswith("/") else path.lstrip("/"))
