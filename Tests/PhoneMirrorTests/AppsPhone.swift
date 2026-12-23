@@ -107,7 +107,7 @@ struct AppsPhone {
         sys.exit(1)
     """#
 
-    private static let scrcpyScript = #"""
+    static let scrcpyScript = #"""
     #!/usr/bin/python3
     import os, signal, sys, time
     here = os.path.dirname(os.path.abspath(__file__))

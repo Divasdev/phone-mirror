@@ -5,6 +5,7 @@ import SwiftUI
 final class MacTools: ToolArea {
     let defaults: UserDefaults
     let icons: AppIcons
+    let mini: MiniMirror
 
     // App windows (PhoneWindows.swift, WindowPlaces.swift)
     /// The windows whose picture has arrived.
@@ -24,6 +25,8 @@ final class MacTools: ToolArea {
         let caches = defaults === UserDefaults.standard ? AppIcons.cacheFolder
             : FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-icons-\(UUID().uuidString)")
         icons = AppIcons(folder: caches) { PhoneProfiles(defaults: defaults).id(for: $0) }
+        mini = MiniMirror(defaults: defaults)
+        mini.onChange = { [weak self] in self?.objectWillChange.send() }
     }
 
     /// The apps the person chose to keep on this Mac. Only their icons are saved on its disk.
@@ -31,10 +34,25 @@ final class MacTools: ToolArea {
 
     func quit(_ state: AppState) {
         lostMessage?.cancel()
+        mini.quit()
         icons.stop()
     }
 
-    func tools(for state: AppState) -> [Tool] { [] }
+    func tools(for state: AppState) -> [Tool] {
+        let hasPhone = state.isMirroring || state.currentPhone?.isReady == true
+        return [
+            Tool(id: .miniMirror, title: "Mini Mirror", symbol: "pip", tint: .indigo,
+                 help: mini.isOpen ? (mini.withMirror ? "Go back to the big mirror" : "Close Mini Mirror")
+                     : hasPhone ? "Your phone in a small window that stays in a corner" : "Connect your phone first",
+                 isOn: mini.isOpen, isEnabled: mini.isOpen || (state.adb != nil && hasPhone && !state.isBusy)) { [weak self, weak state] in
+                if let state { self?.mini.toggle(state) }
+            },
+        ]
+    }
+
+    func mirrorChanged(_ state: AppState) { mini.mirrorChanged(state) }
+    var isBusy: Bool { mini.isOpen }
+    var hidesToolbar: Bool { mini.hidesMirror }
 }
 
 /// This area's part of the Settings window.
