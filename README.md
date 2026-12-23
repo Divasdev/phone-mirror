@@ -31,7 +31,7 @@ Not released yet: the download on the website is still 1.6.2.
 - The phone's **camera** in a window, and the Mac's **game controller** on the phone.
 - A dropped connection **reconnects by itself**. With **several phones**, each keeps its own settings.
 - **Update Now** installs a new version with one click.
-- **Support Phone Mirror**: a button below Mirror Phone, and a small card once a day after the app has worked for you.
+- **Support Phone Mirror**: a button below Mirror Phone, and a small card, once a week at most, after the app has worked for you.
   Nothing in the app is locked; see [Supporting Phone Mirror](#supporting-phone-mirror).
 
 - A **much sharper picture**: 1280 px instead of 800 px over normal Wi-Fi with the same amount of data, and more on
@@ -447,15 +447,15 @@ Once Phone Mirror has worked for you, there is a **Support Phone Mirror** button
 the payment page (at Razorpay, `pages.razorpay.com/phonemirror`) in your browser. The app itself sends nothing there
 and never sees a payment.
 
-At most once a day a small card asks for support, too. It comes when something has just worked: a mirror or an app window
+At most once every seven days a small card asks for support, too. It comes when something has just worked: a mirror or an app window
 that ran for half a minute or longer has been closed, or a transfer has finished and its window is gone. It never comes
 while you mirror, connect or transfer something, right after an error, or on the day of the thank-you note. It stays in
-front of other apps until you answer, and it does not take the keyboard. **Not Today** closes it for the day. The app can't
-see whether a payment went through, so after the page was opened, the next card asks. **Yes, It Did** or **I've already
-supported** ends the cards on this Mac. Everything in the app works the same with or without support.
+front of other apps until you answer, and it does not take the keyboard. **Remind Me Later** closes it for a week. The app
+can't see whether a payment went through, so after the page was opened, the next card asks. **Already Supported** and
+**Don't Show Again** both end the cards on this Mac. Everything in the app works the same with or without support.
 
-On the Mac the app keeps three things about this: the day of the last card, whether the page was opened, and whether you said
-that you have supported. None of it is sent anywhere. (`SupportCard.swift`)
+On the Mac the app keeps four things about this: the day of the last card, whether the page was opened, whether you said
+that you have supported, and whether you said not to ask again. None of it is sent anywhere. (`SupportCard.swift`)
 
 ## Updating
 The app never downloads or installs anything by itself. Since 1.5 it **tells** people about a new version
