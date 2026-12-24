@@ -101,7 +101,7 @@ extension AppState {
     /// is open (called from there). Read-only.
     func readBatteryIfNeeded() async {
         guard let adb, let phone = currentPhone else {
-            battery = nil
+            if battery != nil { battery = nil }
             batterySerial = nil
             return
         }
@@ -113,7 +113,7 @@ extension AppState {
         if let batteryReadAt, Date().timeIntervalSince(batteryReadAt) < 10 { return }
         batteryReadAt = Date()
         let reading = await adb.battery(serial: phone.serial)
-        if currentPhone?.serial == phone.serial { battery = reading }
+        if currentPhone?.serial == phone.serial, battery != reading { battery = reading }
     }
 
     // MARK: Apps

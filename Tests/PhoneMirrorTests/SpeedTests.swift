@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import PhoneMirror
@@ -54,4 +55,42 @@ private final class Tally: @unchecked Sendable {
     }
     buffer.append(Data(repeating: 65, count: 5000))
     #expect(buffer.text == String(repeating: "A", count: 1000))
+}
+
+/// While the panel is open the app looks at its phones every three seconds. When nothing has changed, nothing may be
+/// announced: every announcement draws the whole panel again.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func lookingAgainWithoutNewsDrawsNothing() async throws {
+    let phone = try FakePhone(), suite = "speed-tests-\(UUID())"
+    let state = AppState(defaults: try #require(UserDefaults(suiteName: suite)), shareOptions: { nil }, tools: (phone.adb, phone.root.appendingPathComponent("scrcpy")))
+    defer {
+        state.mac.quit(state)
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        phone.remove()
+    }
+    await state.refresh()
+    await state.readBatteryIfNeeded()
+    #expect(state.devices.map(\.serial) == [phone.serial] && state.battery != nil)
+    var announcements = 0
+    let watching = state.objectWillChange.sink { announcements += 1 }
+    defer { watching.cancel() }
+    for _ in 1...3 {
+        await state.refresh()
+        await state.readBatteryIfNeeded()
+    }
+    #expect(announcements == 0)
+    // News is still announced.
+    try phone.set("no-usb", "")
+    await state.refresh()
+    state.checkQualityIfNeeded()
+    await state.readBatteryIfNeeded()
+    #expect(announcements > 0 && state.devices.isEmpty && state.battery == nil)
+    // The same without a phone.
+    announcements = 0
+    for _ in 1...3 {
+        await state.refresh()
+        state.checkQualityIfNeeded()
+        await state.readBatteryIfNeeded()
+    }
+    #expect(announcements == 0)
 }

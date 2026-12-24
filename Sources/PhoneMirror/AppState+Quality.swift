@@ -8,10 +8,10 @@ extension AppState {
     /// Called when the menu opens and every few seconds while it stays open.
     func checkQualityIfNeeded() {
         guard let target = pickDevice(from: devices) else {
-            quality = nil // no phone connected, nothing to measure
+            if quality != nil { quality = nil } // no phone connected, nothing to measure
             return
         }
-        if qualitySerial != target.serial { quality = nil }
+        if qualitySerial != target.serial, quality != nil { quality = nil }
         guard !isCheckingQuality else { return }
         if let quality, qualitySerial == target.serial, quality.link == linkKind(for: target),
            Date().timeIntervalSince(quality.measuredAt) < 20 {

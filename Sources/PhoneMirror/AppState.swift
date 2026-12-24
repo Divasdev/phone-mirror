@@ -457,8 +457,10 @@ final class AppState: ObservableObject {
     /// Ask adb which phones are connected (and which router the Mac's Wi-Fi uses).
     func refresh() async {
         guard let adb else { return }
-        devices = await adb.devices()
-        macRouterIP = MacNetwork.wifiRouterIP()
+        let found = await adb.devices(), router = MacNetwork.wifiRouterIP()
+        // Only news: this runs every three seconds, and every change draws the whole panel again.
+        if devices != found { devices = found }
+        if macRouterIP != router { macRouterIP = router }
         usePhoneSettings()
     }
 
