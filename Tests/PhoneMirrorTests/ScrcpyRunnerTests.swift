@@ -60,15 +60,14 @@ private final class Lines: @unchecked Sendable {
 @Test(.timeLimit(.minutes(1))) func aLeftoverHelperDoesNotDelayTheExit() async throws {
     let script = try fakeScrcpy("""
     echo "starting"
-    ( sleep 15 ) &
-    echo "INFO: 30 fps"
+    sleep 55 &
+    echo "$!"
     exit 0
     """)
     defer { try? FileManager.default.removeItem(at: script) }
 
     let runner = ScrcpyRunner()
     let lines = Lines()
-    let started = Date()
     let exitCode: Int32 = try await withCheckedThrowingContinuation { continuation in
         do {
             try runner.start(executable: script, arguments: [], environment: ["PATH": "/usr/bin:/bin"],
@@ -79,8 +78,11 @@ private final class Lines: @unchecked Sendable {
         }
     }
     #expect(exitCode == 0)
-    #expect(Date().timeIntervalSince(started) < 3)
-    #expect(lines.all.map(\.text) == ["starting", "INFO: 30 fps"])
+    #expect(lines.all.count == 2 && lines.all.first?.text == "starting")
+    // The helper is still there, so nobody waited for its end. (Not measured in seconds: a busy Mac takes a few of
+    // those to start the script.)
+    let helper = try #require(lines.all.last.flatMap { pid_t($0.text) })
+    #expect(kill(helper, SIGTERM) == 0)
 }
 
 @MainActor

@@ -329,16 +329,18 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     setup.clipboard.syncIsWanted = true
     setup.clipboard.follow(setup.pixel(mirrored: true))
     try await soon { setup.clipboard.isSyncing }
-    setup.links[0].onEnd?(.lost("The phone is gone."))
+    let first = try #require(setup.links.last) // not always the first try: on a busy Mac one may take too long
+    first.onEnd?(.lost("The phone is gone."))
     #expect(!setup.clipboard.isSyncing)
     try await soon { setup.clipboard.isSyncing }
-    #expect(setup.links.count == 2 && !setup.links[0].isOpen)
+    let second = try #require(setup.links.last)
+    #expect(second !== first && setup.links.filter(\.isOpen).count == 1 && second.isOpen)
     // A late word from the old line changes nothing.
-    setup.links[0].onClipboard?("late")
-    setup.links[0].onEnd?(.lost("late"))
+    first.onClipboard?("late")
+    first.onEnd?(.lost("late"))
     #expect(setup.clipboard.isSyncing)
     setup.clipboard.quit()
-    #expect(!setup.links[1].isOpen)
+    #expect(!second.isOpen)
 }
 
 @MainActor
@@ -359,7 +361,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
         try await Task.sleep(for: .milliseconds(200))
         #expect(told.isEmpty)
         state.mirroredSerial = "def"
-        try await Task.sleep(for: .milliseconds(300))
+        if isNew { try await Task.sleep(for: .milliseconds(300)) } else { try await soon { !told.isEmpty } }
         #expect(told == (isNew ? [] : [.clipboardChange]) && defaults.bool(forKey: ShareTools.toldKey))
         state.isMirroring = false
         state.mirroredSerial = nil
