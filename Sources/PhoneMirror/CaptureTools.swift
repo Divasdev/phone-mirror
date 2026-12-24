@@ -307,7 +307,7 @@ final class CaptureTools: ToolArea {
         }
         let failure = await adb.screenshot(serial: serial, into: file.handle)
         let data = file.contents()
-        if failure == nil, data.starts(with: ADB.pngSignature) { return .picture(data) }
+        if failure == nil, let picture = ADB.picture(in: data) { return .picture(picture) }
         return .problem(AppState.noPicture(failure: failure, start: data.prefix(300)))
     }
 }

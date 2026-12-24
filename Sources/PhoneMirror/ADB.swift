@@ -203,6 +203,13 @@ struct ADB {
     /// The first eight bytes of every PNG picture.
     static let pngSignature = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
+    /// The picture in what the phone sent. A phone with two screens (one that folds) puts a warning in front of it:
+    /// "Multiple displays were found…" (Android's screencap.cpp), and `exec-out` has only one stream for both.
+    static func picture(in sent: Data) -> Data? {
+        guard let start = sent.prefix(4096).range(of: pngSignature)?.lowerBound else { return nil }
+        return start == sent.startIndex ? sent : Data(sent[start...])
+    }
+
     // MARK: Battery
 
     /// The phone's battery (read-only: `dumpsys battery`). nil if the phone gave no answer.

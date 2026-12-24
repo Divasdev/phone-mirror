@@ -50,18 +50,28 @@ extension AppState {
     /// nothing is ever replaced. If anything goes wrong, the file is removed again.
     /// Returns nil when the picture was saved.
     static func saveScreenshot(adb: ADB, serial: String, to file: URL) async -> FriendlyError? {
-        let fd = open(file.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+        let fd = open(file.path, O_RDWR | O_CREAT | O_EXCL, 0o644)
         guard fd >= 0 else { return couldNotSave(errno: errno) }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         let failure = await adb.screenshot(serial: serial, into: handle)
-        close(fd)
 
         // A real picture starts with the PNG signature. Anything else is a message from the phone.
-        let start = (try? FileHandle(forReadingFrom: file)).flatMap { reader -> Data? in
-            defer { try? reader.close() }
-            return try? reader.read(upToCount: 300)
-        } ?? Data()
-        if failure == nil, start.starts(with: ADB.pngSignature) { return nil }
+        try? handle.seek(toOffset: 0)
+        let start = (try? handle.read(upToCount: 300)) ?? Data()
+        if failure == nil {
+            if start.starts(with: ADB.pngSignature) { return nil }
+            try? handle.seek(toOffset: 0)
+            if let picture = ADB.picture(in: (try? handle.readToEnd()) ?? Data()) {
+                do {
+                    try handle.truncate(atOffset: 0)
+                    try handle.write(contentsOf: picture)
+                    return nil
+                } catch {
+                    try? FileManager.default.removeItem(at: file)
+                    return couldNotSave(errno: errno, details: error.localizedDescription)
+                }
+            }
+        }
 
         try? FileManager.default.removeItem(at: file)
         return noPicture(failure: failure, start: start)
