@@ -253,6 +253,26 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     window.close()
 }
 
+/// The window looks again whenever it comes to the front: the bar must not move or cut its words then, not even in the smallest window.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func lookingAgainDoesNotSqueezeTheButtons() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.add("DCIM/Camera/IMG_1.jpg", data: TestPicture.file(.jpeg, 120, 90, hue: 0.3, orientation: 1), modified: day(0))
+    let photos = photos(on: phone)
+    photos.reload()
+    try await soon { !photos.isLoading && !photos.sections.isEmpty }
+    let window = pictureWindow(RecentPhotosView().environmentObject(photos), title: "Recent Photos", size: NSSize(width: 1000, height: 400))
+    defer { window.close() }
+    func width() throws -> CGFloat { try #require(try Spoken.now(in: window).first { $0.name == "Save to Downloads" }).size.width }
+    let whole = try width()
+    window.setContentSize(NSSize(width: 770, height: 400))
+    #expect(try width() == whole)
+    photos.reload()
+    #expect(photos.isLoading)
+    #expect(try width() == whole)
+}
+
 /// Making the window wider or narrower keeps the photos close together: they used to stay at their old size, with wide gaps.
 @MainActor
 @Test(.timeLimit(.minutes(1))) func photosFillTheRowAfterResizingTheWindow() async throws {
