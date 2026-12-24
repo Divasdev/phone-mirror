@@ -254,3 +254,31 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     #expect(heard.first { $0.name == "Pause Recording" }?.help.contains("Pause the recording") == true)
     #expect(heard.first { $0.name == "Stop Recording" }?.help.contains("Stop and save") == true)
 }
+
+// MARK: - Phone Files
+
+/// All four columns fit into the window, at its usual size and at its smallest: “Kind” used to lie beyond the edge.
+@MainActor @Test func everyColumnOfPhoneFilesIsInSight() async throws {
+    _ = NSApplication.shared
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.add("Download/Film.mp4")
+    let browser = FileBrowser(), adb = phone.adb, device = phone.device
+    browser.findPhone = { (adb, [device], device) }
+    let host = NSHostingView(rootView: FilesView().environmentObject(browser))
+    let window = NSWindow(contentRect: .init(x: -9000, y: -9000, width: 820, height: 490), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    browser.reload()
+    func table(in view: NSView) -> NSTableView? { (view as? NSTableView) ?? view.subviews.lazy.compactMap { table(in: $0) }.first }
+    for _ in 0..<100 where browser.files.isEmpty || table(in: host) == nil { try await Task.sleep(for: .milliseconds(50)) }
+    for width in [820.0, 760, 1200, 820] {
+        window.setContentSize(NSSize(width: width, height: 490))
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        let list = try #require(table(in: host)), room = try #require(list.enclosingScrollView).contentSize.width
+        #expect(list.frame.width <= room, "at \(width)")
+    }
+}

@@ -387,7 +387,9 @@ struct FileTable: NSViewRepresentable {
         table.allowsMultipleSelection = true
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
 
-        table.addTableColumn(Self.column(.name, width: 260, minWidth: 150))
+        // The name takes what the others leave. It starts narrow, because AppKit widens it by itself but doesn't
+        // make it narrower: the last column would lie beyond the window's edge.
+        table.addTableColumn(Self.column(.name, width: 150, minWidth: 150))
         table.addTableColumn(Self.column(.date, width: 160, minWidth: 120))
         table.addTableColumn(Self.column(.size, width: 80, minWidth: 66))
         table.addTableColumn(Self.column(.kind, width: 110, minWidth: 70))
