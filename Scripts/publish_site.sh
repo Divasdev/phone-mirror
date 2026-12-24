@@ -8,8 +8,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# An older disk image is refused by the build: run ./release.sh for every new version.
-[ -f dist/Phone-Mirror.dmg ] || ./release.sh
+# Only a disk image made from exactly this source goes out. An older one (also of the same version) is refused.
+INPUTS="Sources Resources Launcher Package.swift Scripts/fetch_engine.sh Scripts/make_icon.swift build.sh"
+if [ ! -f dist/Phone-Mirror.dmg ] || [ ! -f dist/COMMIT ]; then
+    echo "There is no finished download in dist/: run ./release.sh first." >&2
+    exit 1
+fi
+if ! git diff --quiet "$(cat dist/COMMIT)" -- $INPUTS || [ -n "$(git status --porcelain -- $INPUTS)" ]; then
+    echo "The app's source has changed since the download was made: run ./release.sh again." >&2
+    git diff --stat "$(cat dist/COMMIT)" -- $INPUTS >&2
+    exit 1
+fi
+( cd dist && shasum -a 256 -c SHA256SUMS.txt >/dev/null ) || { echo "dist/ is not consistent: run ./release.sh" >&2; exit 1; }
 python3 website/build.py
 rm -rf public
 ditto dist/site public
