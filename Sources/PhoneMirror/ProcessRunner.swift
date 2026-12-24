@@ -152,7 +152,7 @@ private final class PipeReader: @unchecked Sendable {
             if !readAvailable() { source.cancel() }
         }
         // Closed as soon as nobody reads it any more: a program may only have so many files open at once.
-        source.setCancelHandler { [self] in try? handle.close() }
+        source.setCancelHandler { try? handle.close() }
         source.resume()
     }
 
