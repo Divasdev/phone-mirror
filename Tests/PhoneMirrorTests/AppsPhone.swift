@@ -131,9 +131,6 @@ struct AppsPhone {
         say("java.lang.SecurityException: Permission Denial: starting Intent { act=x } from null with launchDisplayId=5")
     end = time.time() + 60
     while time.time() < end:
-        if os.path.exists(os.path.join(here, "blocks-clicks")):
-            say("[server] ERROR: Injecting input events requires the caller (or the source of the instrumentation, if any) to have the INJECT_EVENTS permission.")
-            say('[server] ERROR: Make sure you have enabled "USB debugging (Security Settings)" and then rebooted your device.')
         if os.path.exists(os.path.join(here, "unplugged")):
             say("WARN: Device disconnected")
             time.sleep(0.2)

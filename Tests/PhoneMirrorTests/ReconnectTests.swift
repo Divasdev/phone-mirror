@@ -65,25 +65,3 @@ import Testing
     #expect(await search.value == nil)
     #expect(Date().timeIntervalSince(start) < 5)
 }
-
-/// Xiaomi phones have a second switch for clicks and keys. Without it the mirror runs, every click is refused, and
-/// nobody was told why.
-@MainActor
-@Test(.timeLimit(.minutes(1))) func aPhoneThatRefusesClicksIsExplainedOnce() async throws {
-    let phone = try AppsPhone(apps: ["com.example.chat"])
-    let (state, end) = try phone.app()
-    defer { end() }
-    var problems: [FriendlyError] = []
-    state.presentError = { problems.append($0) }
-    state.showToolbar = false
-    try phone.set("blocks-clicks")
-    for _ in 1...2 {
-        state.mirror()
-        #expect(await waitFor { state.isMirroring && !state.isBusy && !problems.isEmpty })
-        try await Task.sleep(for: .milliseconds(300)) // it is said again and again
-        #expect(state.isMirroring && problems.count == 1)
-        state.stopMirroring()
-        #expect(await waitFor { !state.isMirroring })
-    }
-    #expect(problems.first?.advice.contains("USB debugging (Security settings)") == true && problems.first?.advice.contains("Restart the phone") == true)
-}

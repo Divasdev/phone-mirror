@@ -251,9 +251,6 @@ enum ScrcpyOutput {
             .sorted { ($0.builtIn ? 1 : 0, $0.name.lowercased()) < ($1.builtIn ? 1 : 0, $1.name.lowercased()) }
     }
 
-    /// The phone shows its picture but refuses every click and key. scrcpy only writes this down and carries on.
-    static func saysControlIsBlocked(_ line: String) -> Bool { line.contains("INJECT_EVENTS permission") }
-
     /// Did the connection to the phone break? Mostly scrcpy ends with code 2 then. But when it breaks in the middle
     /// of a picture (on Wi-Fi that is likely while something moves), scrcpy calls that a "Demuxer error" and ends with 1,
     /// and when it was just sending a click or a key, macOS ends it with the signal for a broken pipe.

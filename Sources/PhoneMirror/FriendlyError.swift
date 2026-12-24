@@ -31,14 +31,6 @@ struct FriendlyError {
             details: details)
     }
 
-    /// The picture is there, but the phone takes no clicks and no keys.
-    static func controlBlocked(details: String = "") -> FriendlyError {
-        FriendlyError(
-            title: "The phone blocked mouse/keyboard control.",
-            advice: "On Xiaomi/POCO phones, turn ON “USB debugging (Security settings)” in Developer options (it needs a SIM and a Mi account sign-in). Restart the phone, then start mirroring again.",
-            details: details)
-    }
-
     /// macOS asks once whether an app may "find devices on your local network". Without that,
     /// every connection to the phone's Wi-Fi address fails with "No route to host", which says
     /// nothing useful to a person.
@@ -73,7 +65,10 @@ struct FriendlyError {
             return .unauthorized(details: output)
         }
         if text.contains("injecting input") || text.contains("inject_events") || text.contains("securityexception") {
-            return .controlBlocked(details: output)
+            return FriendlyError(
+                title: "The phone blocked mouse/keyboard control.",
+                advice: "On Xiaomi/POCO phones, turn ON “USB debugging (Security settings)” in Developer options (it needs a SIM and a Mi account sign-in), then restart mirroring.",
+                details: output)
         }
         if text.contains("recording failed to") {
             return FriendlyError(
