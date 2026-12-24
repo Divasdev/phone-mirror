@@ -36,6 +36,14 @@ import Testing
     #expect(left.isEmpty, "\(left)")
 }
 
+@Test func anAbsurdBatteryDoesNotEndTheApp() {
+    #expect(PhoneBattery(dumpsys: "level: 9223372036854775807\nscale: 1")?.percent == 100)
+}
+
+@Test func anAddressOfNothingDoesNotEndTheApp() {
+    #expect(ADB.parseIPFromAddr("    inet / brd 192.168.1.255 scope global wlan0") == nil)
+}
+
 @MainActor
 @Test func aFileWithADamagedDateDoesNotEndTheApp() {
     // What adb prints for a picture dated before 1970, and one with a size and date that can't be.

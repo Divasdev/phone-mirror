@@ -42,7 +42,7 @@ struct PhoneBattery: Equatable {
         }
         guard let level = values["level"] else { return nil }
         let scale = values["scale"].flatMap { $0 > 0 ? $0 : nil } ?? 100
-        percent = max(0, min(100, Int((Double(level) * 100 / Double(scale)).rounded())))
+        percent = Int(max(0, min(100, (Double(level) * 100 / Double(scale)).rounded())))
         // BatteryManager: 2 = charging, 5 = full.
         charging = values["status"] == 2
         full = values["status"] == 5
@@ -362,7 +362,7 @@ struct ADB {
         for line in text.split(separator: "\n") {
             let words = line.split(separator: " ").map(String.init)
             if let i = words.firstIndex(of: "inet"), i + 1 < words.count {
-                let ip = String(words[i + 1].split(separator: "/")[0])
+                let ip = String(words[i + 1].prefix { $0 != "/" })
                 if Validation.parseIPv4(ip) != nil { return ip }
             }
         }
