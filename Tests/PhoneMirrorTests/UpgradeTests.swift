@@ -32,6 +32,27 @@ import Testing
         #expect(defaults.bool(forKey: ThankYouNote.shownKey))
     }
 
+    /// 1.6.3 only added a note about the next big version. The last three are what 1.7 saved on the Mac it was tried on.
+    @Test func everyChoiceOf163SurvivesTheUpgrade() throws {
+        let today = UsageCount.day(Date())
+        let (state, defaults, done) = try started(from: [
+            "settingsVersion": 2, "preset": "best", "pocketMode": true, "bigUpdateNoteShown": true, "thankYouShown": true, "updateSnoozedBuild": 18,
+            "supportAskedDay": today, "supportPageOpened": true,
+            "favoriteApps": (1...5).map { ["name": "App \($0)", "package": "com.example.app\($0)"] },
+        ])
+        defer { done() }
+        #expect(state.preset == .best && state.pocketMode && !state.isFirstLaunch)
+        #expect(state.favorites.map(\.package) == (1...5).map { "com.example.app\($0)" })
+        #expect(!state.support.isDue && defaults.bool(forKey: SupportAsk.openedKey)) // asked today: a week of quiet
+        #expect(state.support.isOffered && !state.support.isSupporter)
+    }
+
+    @Test func whoeverHasSupportedIsNotAskedAgainAfterTheUpgrade() throws {
+        let (state, _, done) = try started(from: ["settingsVersion": 2, "preset": "auto", "thankYouShown": true, "supporter": true, "supportAskedDay": "2026-01-01"])
+        defer { done() }
+        #expect(state.support.isSupporter && !state.support.isDue)
+    }
+
     @Test(arguments: ["auto", "lowLatency", "smooth", "lowLag", "best"])
     func everyVideoQualityOf162StillExists(_ saved: String) throws {
         let (state, _, done) = try started(from: ["settingsVersion": 2, "preset": saved])

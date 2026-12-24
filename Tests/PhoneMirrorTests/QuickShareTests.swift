@@ -705,6 +705,40 @@ func sampleData(_ count: Int) -> Data {
     #expect(mac.data(names[499]) == Data(names[499].utf8))
 }
 
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aLinkInDownloadsIsNotFollowedAndAnEmptyFileArrives() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let files = FileManager.default, outside = mac.folder.deletingLastPathComponent().appendingPathComponent("outside-\(UUID())")
+    defer { try? files.removeItem(at: outside) }
+    try files.createSymbolicLink(at: mac.folder.appendingPathComponent("photo.jpg"), withDestinationURL: outside)
+    let port = mac.port
+    try await Task.detached {
+        let phone = try PretendPhone(port: port)
+        #expect(try phone.offer(files: [("photo.jpg", Data("picture".utf8)), ("empty.txt", Data())]) == .accept)
+        try phone.sendFiles()
+        try phone.waitForGoodbye()
+    }.value
+    try await waitUntil { !mac.results.isEmpty }
+    #expect(!files.fileExists(atPath: outside.path))
+    #expect(mac.data("photo (2).jpg") == Data("picture".utf8) && mac.data("empty.txt") == Data())
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aFolderThatIsGoneIsSaidAndNothingElseHappens() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let port = mac.port, folder = mac.folder
+    try FileManager.default.removeItem(at: folder)
+    try await Task.detached {
+        let phone = try PretendPhone(port: port)
+        _ = try? phone.offer(files: [("photo.jpg", Data("picture".utf8))])
+    }.value
+    try await waitUntil { !mac.results.isEmpty }
+    guard case .failed? = mac.results.first else { Issue.record("\(mac.results)"); return }
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+}
+
 extension PretendPhone {
     /// Opens a plain connection, lets `talk` send whatever it wants, and waits for the Mac
     /// to close it.

@@ -125,3 +125,119 @@ import Testing
     #expect(IconPath.path("M0,0" + String(repeating: "c1,2 3,4 5,6", count: 4000)) == nil)
     #expect(IconPath.path("M0,0" + String(repeating: "c1,2 3,4 5,6", count: 2700)) != nil) // as long as Android's tools allow
 }
+
+// MARK: Damaged answers from the phone, damaged settings
+
+/// A text as the phone could send it if it wanted to do harm: pieces doubled, dropped, cut off and swapped, and absurd numbers and
+/// signs in between. The same every time.
+private struct Damage {
+    var dice: SplitMix
+    init(_ seed: UInt64) { dice = SplitMix(seed: seed) }
+
+    private static let odd = ["", " ", "\n", "\r\n", "\r", "\t", "\0", "/", "=", "|", "(", ")", "{", "}", ",", "-", "'", "\"", "$(id)", "`id`", "..", "\u{301}", "\u{200D}", "\u{202E}", "\u{2028}",
+                              "ß", "🙂", "٣", "-1", "0", "9223372036854775807", "-9223372036854775808", "99999999999999999999999", "1e999", "nan", "inf", "0x", "ffffffffffffffff"]
+
+    mutating func text(_ good: String) -> String {
+        var parts = Array(good.unicodeScalars).split(maxSplits: 400, omittingEmptySubsequences: false) { " \n=:,|".unicodeScalars.contains($0) || dice.next() % 23 == 0 }
+            .map { part in String(String.UnicodeScalarView(part)) }
+        for _ in 0..<Int.random(in: 1...8, using: &dice) {
+            guard !parts.isEmpty else { break }
+            let at = Int.random(in: 0..<parts.count, using: &dice)
+            switch Int.random(in: 0..<6, using: &dice) {
+            case 0: parts.remove(at: at)
+            case 1: parts.insert(parts[at], at: at)
+            case 2: parts.swapAt(at, Int.random(in: 0..<parts.count, using: &dice))
+            case 3: parts = Array(parts[..<at])
+            default: parts[at] = Self.odd.randomElement(using: &dice)!
+            }
+        }
+        return parts.joined(separator: [" ", "\n", ""].randomElement(using: &dice)!)
+    }
+
+    /// Anything a settings file can hold.
+    mutating func value(_ words: [String], deep: Int = 0) -> Any {
+        switch Int.random(in: 0..<(deep > 3 ? 6 : 9), using: &dice) {
+        case 0: return [Int.min, -1, 0, 1, 7, 100, 5000, .max].randomElement(using: &dice)!
+        case 1: return [Double.nan, -.infinity, .infinity, 1e300, 0.5].randomElement(using: &dice)!
+        case 2: return Bool.random(using: &dice)
+        case 3: return Data([1, 2, 3])
+        case 4: return Date(timeIntervalSince1970: 1e12)
+        case 5: return words.randomElement(using: &dice)!
+        case 6: return (0..<Int.random(in: 0...6, using: &dice)).map { _ in value(words, deep: deep + 1) }
+        default:
+            return Dictionary((0..<Int.random(in: 0...7, using: &dice)).map { _ in (words.randomElement(using: &dice)!, value(words, deep: deep + 1)) }, uniquingKeysWith: { $1 })
+        }
+    }
+}
+
+@Test(.timeLimit(.minutes(5))) func damagedAnswersFromThePhoneNeverEndTheApp() {
+    var damage = Damage(2026)
+    let alerts = "0|com.example.chat|1|t|10123\n--- records\n" + PhoneNote(package: "com.example.chat", tag: "t").record
+    let list = "[server] INFO: List of apps:\n * Camera                         com.android.camera\n - A name of thirty letters or more\n                                  com.example.longname\n - Chat  com.example.chat\n"
+    let cameras = "[server] INFO: List of cameras:\n    --camera-id=0    (back, 4000x3000, fps={15, 24, 30, 60})\n        - 1920x1080\n      High speed capture (--camera-high-speed):\n        - 1280x720 (fps={120, 240})\n    --camera-id=1    (front, 3264x2448, fps={15, 30})\n        - 640x480\n"
+    let displays = "Display #0 (activities from top to bottom):\n  mResumedActivity: ActivityRecord{1 u0 com.example.chat/.Main t1}\nDisplay #5 (x):\n"
+    let folder = "000041f9 00000d24 66f6a1b2 DCIM\n000081b0 0001e240 66f6a1b2 photo one.jpg\n"
+    let files = "package:/data/app/~~a==/com.example.chat-b==/base.apk=com.example.chat versionCode:12\n"
+    let services = "List of discovered mdns services\nadb-1234-abc\t_adb-tls-connect._tcp\t192.168.1.20:40123\n"
+    let devices = "List of devices attached\nabc123 device usb:1 product:x model:M_1 transport_id:4\n192.168.1.20:5555 offline\n"
+    for _ in 0..<4000 {
+        if case .alerts(let found) = PhoneAlert.parse(damage.text(alerts)) {
+            for alert in found { #expect(Validation.isSafePackageName(alert.package) && alert.title.count <= 80 && alert.text.count <= 300) }
+        }
+        for app in ScrcpyOutput.apps(in: damage.text(list)) { #expect(Validation.isSafePackageName(app.package)) }
+        _ = PhoneCameras(damage.text(cameras)).allows(30, front: true)
+        _ = AppRefusal.wentElsewhere("com.example.chat", damage.text(displays))
+        _ = AppRefusal(damage.text(displays))
+        for file in ADB.parseListing(damage.text(folder)).files { #expect(Validation.isSafeFileName(file.name) && file.size >= 0) }
+        for app in ApkOnPhone.list(damage.text(files)).values { #expect(Validation.isSafePackageName(app.package) && ApkOnPhone.isSafePath(app.path)) }
+        for service in ADB.parseMDNSServices(damage.text(services)) { #expect(Validation.parseIPv4(service.ip) != nil) }
+        for device in ADB.parseDevices(damage.text(devices)) { #expect(Validation.isSafeSerial(device.serial)) }
+        _ = PhoneBattery(dumpsys: damage.text("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 81\n  scale: 100\n  temperature: 312\n"))
+        _ = ADB.parseIPFromAddr(damage.text("    inet 192.168.1.20/24 brd 192.168.1.255 scope global wlan0"))
+        _ = ADB.parseIPFromRoute(damage.text("192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.20"))
+        _ = ADB.parseWifiFrequency(damage.text("Wifi is connected to x\nWifiInfo: SSID: x, Link speed: 390Mbps, Frequency: 5180MHz"))
+        _ = ADB.parseAwake(damage.text("  mWakefulness=Awake"))
+        _ = PingResult.parse(damage.text("64 bytes from 192.168.1.20: icmp_seq=0 ttl=64 time=12.3 ms\n1 packets transmitted, 1 packets received, 0.0% packet loss\n"), sent: 5)
+    }
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(5))) func damagedSettingsNeverStopTheApp() throws {
+    var damage = Damage(1624)
+    let words = ["id", "name", "apps", "package", "phone", "shape", "x", "y", "height", "last", "com.example.chat", "a; reboot", "tablet", "files", "mirror", "0,topLeft,440", "1,bottomRight,99999999999",
+                 "192.168.1.20", "8.8.8.8", "40-4352", "2026-12-23", "9999-99-99", "", "\u{301}", String(repeating: "ab", count: 16)]
+    let keys = ["settingsVersion", "preset", "favoriteApps", "workspaces", "phoneLaunchers", "miniMirrorPlaces", "miniMirrorOnTop", "phoneProfiles", "phoneProfileSalt", "panelTools", "toolbarTools", "captures",
+                "phoneAlertsMuted", "shortcut.mirror", "shortcutsOn", "lastPhoneIP", "lastWasHotspot", "supportAskedDay", "supporter", "supportNever", "supportPageOpened", "thankYouShown", "updateCheckedAt",
+                "updateSnoozedUntil", "updateSnoozedBuild", "usageCountID", "usageCountSentDays", "filesLook", "filesOrder", "screenshotFolder", "recordingFolder", "screenshotCountdown", "recordingCountdown",
+                "copyTextLanguage", "cameraPosition", "cameraQuality", "cameraRate", "presentationBackground", "appWindowShape", "servicesVersion", "clipboardSync", "bigUpdateNoteShown", "a key nobody knows"]
+    let suite = "damaged-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    for round in 0..<300 {
+        for key in keys { defaults.set(damage.value(words), forKey: key) }
+        #expect(AppState.loadFavorites(defaults).allSatisfy { Validation.isSafePackageName($0.package) })
+        #expect(Workspace.load(defaults).allSatisfy { $0.items.allSatisfy { Validation.isSafePackageName($0.app.package) } })
+        #expect(PhoneLauncher.load(defaults).allSatisfy { PhoneLauncher.isID($0.id) && Validation.isSafePackageName($0.app.package) })
+        #expect((0..<2).contains(MiniPlace.saved(defaults, arrangement: "last", screens: 2).screen))
+        guard round % 10 == 0 else { continue }
+        let state = AppState(defaults: defaults, shareOptions: { nil })
+        #expect(state.savedIP.map(Validation.isPrivateLANIPv4) ?? true)
+    }
+}
+
+// MARK: Files and folders in the way
+
+/// Whatever goes wrong while an update is put in place, there is an app afterwards.
+@Test func anUpdateThatCannotBePutInPlaceLeavesTheOldApp() throws {
+    let files = FileManager.default, folder = files.temporaryDirectory.appendingPathComponent("phonemirror-swap-\(UUID())")
+    defer { try? files.removeItem(at: folder) }
+    let app = folder.appendingPathComponent("Applications/Phone Mirror.app"), staging = folder.appendingPathComponent("staging")
+    try files.createDirectory(at: app, withIntermediateDirectories: true)
+    try files.createDirectory(at: staging, withIntermediateDirectories: true)
+    try Data("old".utf8).write(to: app.appendingPathComponent("version"))
+    // The new copy has vanished; then even the folder it was in.
+    #expect(throws: (any Error).self) { try Updater.swap(app, with: staging.appendingPathComponent("Phone Mirror.app")) }
+    #expect(try Data(contentsOf: app.appendingPathComponent("version")) == Data("old".utf8))
+    #expect(throws: (any Error).self) { try Updater.swap(app, with: folder.appendingPathComponent("gone/Phone Mirror.app")) }
+    #expect(try Data(contentsOf: app.appendingPathComponent("version")) == Data("old".utf8))
+}
