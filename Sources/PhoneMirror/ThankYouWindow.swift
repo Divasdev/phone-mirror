@@ -25,16 +25,19 @@ enum ThankYouNote {
         }
     }
 
-    static func showIfDue(_ moment: Moment, defaults: UserDefaults = .standard, isFirstLaunch: Bool) {
-        guard isDue(moment, defaults: defaults, isFirstLaunch: isFirstLaunch) else { return }
-        markShown(defaults: defaults)
-        ThankYouWindowController.shared.show()
-    }
-
     static func markShown(defaults: UserDefaults, now: Date = Date()) {
         defaults.set(true, forKey: shownKey)
         // Thanking somebody and asking them for support doesn't belong on the same day.
         defaults.set(UsageCount.day(now), forKey: SupportAsk.askedKey)
+    }
+}
+
+extension AppState {
+    /// Shows the note if this is the moment and nothing else is going on. Otherwise it waits for the next one.
+    func thankIfDue(_ moment: ThankYouNote.Moment, isFirstLaunch: Bool) {
+        guard ThankYouNote.isDue(moment, defaults: defaults, isFirstLaunch: isFirstLaunch), mayInterrupt else { return }
+        ThankYouNote.markShown(defaults: defaults)
+        showThankYou()
     }
 }
 

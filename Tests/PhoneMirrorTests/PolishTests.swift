@@ -116,3 +116,49 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     }
     return found
 }
+
+// MARK: - Windows that come up by themselves
+
+/// The update window and the thank-you note open by themselves. Never over something that is going on,
+/// and never next to another window that wants an answer.
+@MainActor @Test func nothingOpensByItselfWhileSomethingIsGoingOn() throws {
+    let suite = "calm-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    var updates = 0, thanks = 0, asking = false
+    state.showUpdate = { _ in updates += 1 }
+    state.showThankYou = { thanks += 1 }
+    state.isAsking = { asking }
+    state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
+    func bothTry(_ what: String) {
+        state.presentUpdateIfDue()
+        state.thankIfDue(.launch, isFirstLaunch: false)
+        #expect(updates == 0 && thanks == 0, "over \(what)")
+        (updates, thanks) = (0, 0)
+        defaults.removeObject(forKey: ThankYouNote.shownKey)
+    }
+
+    asking = true // e.g. the first setup, or the pairing window with its code
+    bothTry("the setup or pairing window")
+    asking = false
+    state.phoneWindows = [PhoneWindow(content: .app(PhoneApp(name: "Chat", package: "com.example.chat", builtIn: false)), serial: "A")]
+    bothTry("an app’s own window")
+    state.phoneWindows = []
+    state.recordingWanted = true
+    bothTry("a recording")
+    state.recordingWanted = false
+    state.reconnecting = .init(attempt: 1, of: 8)
+    bothTry("a reconnect")
+    state.reconnecting = nil
+
+    // A mirror that doesn’t work is no reason to keep back the version that may cure it.
+    state.lastError = FriendlyError(title: "Something", advice: "went wrong.")
+    state.presentUpdateIfDue()
+    #expect(updates == 1)
+    state.thankIfDue(.launch, isFirstLaunch: true)
+    #expect(thanks == 0) // never at the very first launch
+    state.thankIfDue(.launch, isFirstLaunch: false)
+    state.thankIfDue(.itJustWorked, isFirstLaunch: false)
+    #expect(thanks == 1) // once
+}

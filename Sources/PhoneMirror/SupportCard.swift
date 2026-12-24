@@ -112,11 +112,7 @@ extension AppState {
 
     /// No mirror, recording, presentation or transfer, no problem to solve, and none of the app's other
     /// windows that want an answer, such as the first setup.
-    var isCalm: Bool {
-        isFreeToUpdate && reconnecting == nil && lastError == nil
-            && !ThankYouWindowController.shared.isVisible && !UpdateWindowController.shared.isVisible
-            && !SetupWindowController.shared.isVisible && !PairingWindowController.shared.isVisible
-    }
+    var isCalm: Bool { mayInterrupt && lastError == nil }
 }
 
 // MARK: - The window
