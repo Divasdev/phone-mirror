@@ -128,6 +128,7 @@ struct RecordingBanner: View {
 struct PanelNotices: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.leavePanel) private var leavePanel
+    @ObservedObject var frameRate: FrameRate // its number is in one of the lines
     let connected: Bool
     var room = 3
 

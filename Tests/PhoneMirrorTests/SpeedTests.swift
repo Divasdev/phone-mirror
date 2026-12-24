@@ -95,6 +95,56 @@ private final class Tally: @unchecked Sendable {
     #expect(announcements == 0)
 }
 
+/// macOS keeps about twenty copies of the icon in the menu bar and draws them all for every change, a tenth of a second
+/// of work each time. With the frame rate shown that used to be 15 % of a processor core for as long as a mirror was open.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func theMenuBarIconIsOnlyDrawnForItsOwnNews() async throws {
+    let phone = try FakePhone(), suite = "speed-tests-\(UUID())"
+    let state = AppState(defaults: try #require(UserDefaults(suiteName: suite)), shareOptions: { nil }, tools: (phone.adb, phone.root.appendingPathComponent("scrcpy")))
+    defer {
+        state.mac.quit(state)
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        phone.remove()
+    }
+    let icon = MenuBarIconModel(state)
+    var drawings = 0, windows = 0
+    let watching = [icon.objectWillChange.sink { drawings += 1 }, state.objectWillChange.sink { windows += 1 }]
+    defer { watching.forEach { $0.cancel() } }
+    let idle = icon.look
+    #expect(idle.rate == nil && !idle.hasUpdate)
+
+    // Things the icon doesn't show.
+    state.mirroringLabel = "Smooth"
+    state.isCheckingQuality = true
+    state.isCheckingQuality = false
+    state.frameRate.reading = FPSReading(fps: 60, skipped: 0)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(drawings == 0 && icon.look == idle)
+
+    // A mirror starts: one new icon. The number only comes when it is asked for.
+    state.isMirroring = true
+    #expect(await waitFor { icon.look.symbol != idle.symbol })
+    #expect(drawings == 1 && icon.look.rate == nil)
+    state.showFPS = true
+    #expect(await waitFor { icon.look.rate == 60 })
+
+    // A new number every second is too much for the menu bar, and no news at all for the app's windows.
+    (drawings, windows) = (0, 0)
+    for rate in 30...50 { state.frameRate.reading = FPSReading(fps: rate, skipped: 1) }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(drawings == 0 && windows == 0 && icon.look.rate == 60)
+    var next = icon.look
+    next.rate = 50
+    icon.update(next, now: Date().addingTimeInterval(1))
+    #expect(icon.look.rate == 60)
+    icon.update(next, now: Date().addingTimeInterval(2))
+    #expect(icon.look.rate == 50 && drawings == 1)
+
+    // The end is shown at once.
+    state.isMirroring = false
+    #expect(await waitFor { icon.look == idle })
+}
+
 /// Quitting (or logging out) with a mirror and app windows open: scrcpy needs a moment to end, and five of them
 /// may not need five times as long.
 @MainActor

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// App entry point. A MenuBarExtra puts our icon in the menu bar;
@@ -5,27 +6,71 @@ import SwiftUI
 @main
 struct PhoneMirrorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @ObservedObject private var state = AppState.shared
 
     var body: some Scene {
         MenuBarExtra {
             MenuContent()
-                .environmentObject(state)
+                .environmentObject(AppState.shared)
                 .background(PanelVisibility())
         } label: {
-            // With "Show FPS" on, the live frame rate appears next to the icon. A newer version adds
-            // a small arrow, which stays until the update is installed (or the check is switched off).
-            HStack(spacing: 3) {
-                Image(systemName: state.menuBarSymbol)
-                if state.showFPS, state.isMirroring, let fps = state.fps {
-                    Text("\(fps.fps)")
-                }
-                if state.availableUpdate != nil {
-                    Image(systemName: "arrow.down.circle.fill")
-                }
-            }
+            MenuBarIcon()
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// The icon in the menu bar. It has a model of its own and doesn't listen to the whole app: macOS keeps a copy of the
+/// icon for every desktop, and drawing them all again takes a tenth of a second of work each time (measured 2026-12-24).
+struct MenuBarIcon: View {
+    @ObservedObject private var model = MenuBarIconModel.shared
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: model.look.symbol)
+            if let rate = model.look.rate { Text("\(rate)") }
+            if model.look.hasUpdate { Image(systemName: "arrow.down.circle.fill") }
+        }
+    }
+}
+
+@MainActor
+final class MenuBarIconModel: ObservableObject {
+    static let shared = MenuBarIconModel(.shared)
+
+    struct Look: Equatable {
+        var symbol: String
+        /// With "Show frame rate in the menu bar" on, while mirroring.
+        var rate: Int?
+        /// A small arrow, which stays until the update is installed (or the check is switched off).
+        var hasUpdate: Bool
+
+        @MainActor init(_ state: AppState) {
+            symbol = state.menuBarSymbol
+            rate = state.showFPS && state.isMirroring ? state.frameRate.reading?.fps : nil
+            hasUpdate = state.availableUpdate != nil
+        }
+    }
+
+    @Published private(set) var look: Look
+    private var rateShownAt = Date.distantPast
+    private var changes: AnyCancellable?
+
+    init(_ state: AppState) {
+        look = Look(state)
+        changes = state.objectWillChange.merge(with: state.frameRate.objectWillChange)
+            .receive(on: DispatchQueue.main) // both say "will change": the new values are there a moment later
+            .sink { [weak self, weak state] in
+                MainActor.assumeIsolated { if let state { self?.update(Look(state)) } }
+            }
+    }
+
+    /// Only news reaches the menu bar, and another number at most every two seconds.
+    func update(_ new: Look, now: Date = Date()) {
+        var new = new
+        if look.rate != nil, new.rate != nil, now.timeIntervalSince(rateShownAt) < 1.9 { new.rate = look.rate }
+        guard new != look else { return }
+        if new.rate != look.rate { rateShownAt = now }
+        look = new
     }
 }
 

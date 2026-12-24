@@ -178,7 +178,7 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     var opened = 0, left = 0
     state.showUpdate = { _, _ in opened += 1 }
     state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
-    let notices = PanelNotices(connected: false).environmentObject(state).environment(\.leavePanel) { left += 1 }
+    let notices = PanelNotices(frameRate: state.frameRate, connected: false).environmentObject(state).environment(\.leavePanel) { left += 1 }
     try #require(try Spoken.now(in: notices).first { $0.name.hasPrefix("Update to Phone Mirror 9.0") }).press()
     #expect(opened == 1 && left == 1)
 }

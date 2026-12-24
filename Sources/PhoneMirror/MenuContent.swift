@@ -51,7 +51,7 @@ struct MenuContent: View {
                 // While recording, these are locked anyway.
                 if connected, navigation.page == .controls, !state.recordingActive { switches }
             }
-            PanelNotices(connected: connected, room: isRoomy ? 3 : 2)
+            PanelNotices(frameRate: state.frameRate, connected: connected, room: isRoomy ? 3 : 2)
             footer.padding(.top, 8)
         }
         .frame(width: 310)

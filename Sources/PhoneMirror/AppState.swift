@@ -8,6 +8,13 @@ struct FPSReading: Equatable {
     var skipped: Int
 }
 
+/// The running mirror's frame rate, a new one every second. An object of its own: as a part of AppState it would make
+/// every window of the app draw itself again each time.
+@MainActor
+final class FrameRate: ObservableObject {
+    @Published var reading: FPSReading?
+}
+
 /// The app's "brain": current status, saved settings, and the Mirror action.
 /// Wireless/hotspot actions live in AppState+Wireless.swift and the connection
 /// quality check in AppState+Quality.swift.
@@ -30,7 +37,7 @@ final class AppState: ObservableObject {
     @Published var launchAtLogin = false
     @Published var quality: ConnectionQuality?   // measured only while the menu is open
     @Published var isCheckingQuality = false
-    @Published var fps: FPSReading?              // live, while mirroring with "Show FPS" on
+    let frameRate = FrameRate()                  // live, while mirroring with "Show FPS" on
     @Published var mirroringLabel: String?       // which settings the running mirror uses
     /// The phone that is used from this Mac is in Pocket mode: dark, awake, and locked when it ends (PocketMode.swift).
     @Published var mirroringInPocketMode = false {
@@ -375,9 +382,9 @@ final class AppState: ObservableObject {
     var mirroringLine: String? {
         guard isMirroring, let mirroringLabel else { return nil }
         var text = "Mirroring: \(mirroringLabel)"
-        if let fps {
-            text += " · \(fps.fps) fps"
-            if fps.skipped > 0 { text += " (+\(fps.skipped) skipped)" }
+        if let rate = frameRate.reading {
+            text += " · \(rate.fps) fps"
+            if rate.skipped > 0 { text += " (+\(rate.skipped) skipped)" }
         }
         return text
     }
@@ -630,7 +637,7 @@ final class AppState: ObservableObject {
         arguments += options.arguments
 
         do {
-            fps = nil
+            frameRate.reading = nil
             try scrcpy.start(executable: scrcpyURL, arguments: arguments, environment: adb.environment,
                              onLine: { [weak self] line in
                                  if PhoneRecording.hasBegun(line) {
@@ -639,7 +646,7 @@ final class AppState: ObservableObject {
                                  guard let reading = ScrcpyOutput.fps(in: line) else { return }
                                  DispatchQueue.main.async {
                                      MainActor.assumeIsolated {
-                                         AppState.shared.fps = FPSReading(fps: reading.fps, skipped: reading.skipped)
+                                         self?.frameRate.reading = FPSReading(fps: reading.fps, skipped: reading.skipped)
                                      }
                                  }
                              },
@@ -683,7 +690,7 @@ final class AppState: ObservableObject {
         finishRecording()
         if relaunchAfterStop == nil { mirroredSerial = nil }
         mirroringLabel = nil
-        fps = nil
+        frameRate.reading = nil
         let launched = currentLaunch
         currentLaunch = nil
 
