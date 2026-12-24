@@ -26,12 +26,13 @@ final class OutputBuffer: @unchecked Sendable {
     func append(_ chunk: Data) {
         lock.lock(); defer { lock.unlock() }
         data.append(chunk)
-        if data.count > limit { data.removeFirst(data.count - limit) }
+        // A fresh copy, now and then: `removeFirst` would keep everything that was ever added in memory.
+        if data.count > 2 * limit { data = Data(data.suffix(limit)) }
     }
 
     var text: String {
         lock.lock(); defer { lock.unlock() }
-        return String(decoding: data, as: UTF8.self)
+        return String(decoding: data.suffix(limit), as: UTF8.self)
     }
 }
 

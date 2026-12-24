@@ -42,3 +42,16 @@ private final class Tally: @unchecked Sendable {
     let failed = wrong.all.count
     #expect(failed == 0, "\(Set(wrong.all).sorted().prefix(5).joined(separator: " · "))")
 }
+
+@Test func theNewestOutputIsKept() {
+    let buffer = OutputBuffer(limit: 1000)
+    for number in 1...2000 {
+        buffer.append(Data("\(number)\n".utf8))
+        if number % 97 == 0 {
+            let all = (1...number).map { "\($0)\n" }.joined()
+            #expect(buffer.text == String(all.suffix(1000)))
+        }
+    }
+    buffer.append(Data(repeating: 65, count: 5000))
+    #expect(buffer.text == String(repeating: "A", count: 1000))
+}
