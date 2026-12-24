@@ -205,7 +205,7 @@ final class FileBrowser: ObservableObject {
     }
 
     private func show(_ listing: FolderListing?, devices: [Device]) {
-        guard adb != nil else { return showNotice("adb is missing.\nInstall it with: brew install --cask android-platform-tools") }
+        guard adb != nil else { return showNotice("A part of Phone Mirror is missing.\nDownload it again from phonemirror.in.") }
         guard let phone else {
             linkLine = ""
             phoneName = ""

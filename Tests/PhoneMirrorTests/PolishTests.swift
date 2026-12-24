@@ -1,0 +1,118 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import PhoneMirror
+
+// What a person reads, hears and gets in front of them: the words of the messages, what VoiceOver finds
+// in every window, and which windows may come up by themselves.
+
+/// One thing VoiceOver can stand on.
+struct Spoken {
+    var role: String, name: String, value: String, help: String, isEnabled: Bool, isSelected: Bool, size: CGSize
+    var isControl: Bool {
+        ["AXButton", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXSwitch", "AXRadioButton", "AXTextField", "AXTextArea", "AXSlider",
+         "AXLink", "AXColorWell"].contains(role) && size.width > 0
+    }
+    var line: String {
+        [role, name, value, help, (isEnabled ? "" : "off ") + (isSelected ? "selected" : ""), "\(Int(size.width))x\(Int(size.height))"].joined(separator: " | ")
+    }
+
+    /// Everything VoiceOver finds in a window, in the order in which it is read.
+    @MainActor static func now(in window: NSWindow) throws -> [Spoken] {
+        // What VoiceOver does when it starts: SwiftUI describes its views only from then on. For this process only.
+        NSApplication.shared.accessibilitySetValue(NSNumber(value: true), forAttribute: .init(rawValue: "AXEnhancedUserInterface"))
+        var found: [Spoken] = []
+        for _ in 0..<20 where found.isEmpty {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+            window.contentView?.layoutSubtreeIfNeeded()
+            if let view = window.contentView { collect(view, into: &found, depth: 0) }
+        }
+        return found
+    }
+
+    @MainActor static func now<V: View>(in view: V, size: CGSize? = nil) throws -> [Spoken] {
+        _ = NSApplication.shared
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: .init(x: -9000, y: -9000, width: 10, height: 10), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.setContentSize(size ?? host.fittingSize)
+        defer { window.close() }
+        return try now(in: window)
+    }
+
+    @MainActor private static func collect(_ element: Any, into found: inout [Spoken], depth: Int) {
+        // SwiftUI's own elements answer the questions without declaring the protocol.
+        guard depth < 60, let item = element as? NSObject else { return }
+        func answer(_ question: String, of item: NSObject) -> Any? {
+            let selector = NSSelectorFromString(question)
+            return item.responds(to: selector) ? item.perform(selector)?.takeUnretainedValue() : nil
+        }
+        func words(_ question: String, of item: NSObject) -> String {
+            let said = answer(question, of: item)
+            return said as? String ?? (said as? NSAttributedString)?.string ?? said.map { "\($0)" } ?? ""
+        }
+        let role = words("accessibilityRole", of: item), any = item as AnyObject
+        var names = [words("accessibilityLabel", of: item), words("accessibilityTitle", of: item), words("accessibilityPlaceholderValue", of: item)]
+        // A switch or a field can be named by the text that stands next to it.
+        if let title = answer("accessibilityTitleUIElement", of: item) as? NSObject { names.append(words("accessibilityValue", of: title)) }
+        let name = names.first { !$0.isEmpty } ?? ""
+        if (any.isAccessibilityElement?() ?? false) as Bool, depth > 0, role != "AXGroup" || !name.isEmpty {
+            found.append(Spoken(role: role, name: name, value: words("accessibilityValue", of: item), help: words("accessibilityHelp", of: item),
+                                isEnabled: (any.isAccessibilityEnabled?() ?? true) as Bool,
+                                isSelected: (any.isAccessibilitySelected?() ?? false) as Bool,
+                                size: (any.accessibilityFrame?() as NSRect?)?.size ?? .zero))
+        }
+        for child in answer("accessibilityChildren", of: item) as? [Any] ?? [] { collect(child, into: &found, depth: depth + 1) }
+    }
+}
+
+
+// MARK: - Messages
+
+/// What scrcpy 5.0.1 really prints, taken from its own words.
+@Test func scrcpysOwnWordsLeadToTheRightMessage() {
+    let notFound = FriendlyError.phoneNotFound().title
+    func title(_ output: String, _ code: Int32 = 1) -> String { FriendlyError.fromScrcpy(exitCode: code, output: output).title }
+    // The phone went away between the click and the start.
+    #expect(title("ERROR: Could not find ADB device 192.168.0.12:5555:") == notFound)
+    #expect(title("ERROR: Could not find any ADB device") == notFound)
+    #expect(title("ERROR: Device could not be connected (state=offline)") == notFound)
+    #expect(title("adb: device 'R5CT10' not found") == notFound)
+    #expect(title("ERROR: Device is unauthorized:") == FriendlyError.unauthorized().title)
+    // A phone that is there and says something else was “not found”: a different problem.
+    #expect(title("[server] ERROR: Main display not found, fallback to 1920x1080 240dpi\nERROR: Demuxer error") != notFound)
+    #expect(title("[server] WARN: Audio encoder 'c2.x' not found\nERROR: Demuxer error") != notFound)
+    // The video file couldn’t be written: trying the cable again doesn’t help.
+    let full = FriendlyError.fromScrcpy(exitCode: 1, output: "ERROR: Recording failed to /Users/x/Movies/Phone Recording.mp4")
+    #expect(full.title.contains("recording") && full.advice.contains("disk"))
+}
+
+/// People who downloaded the app have never heard of its tools or of Homebrew.
+@Test func messagesAreForPeopleWhoDownloadedTheApp() throws {
+    #expect(FriendlyError.toolsMissing.advice.contains("phonemirror.in"))
+    for (file, text) in try visibleTexts() {
+        for word in ["brew ", "adb is missing", "scrcpy or adb"] where text.contains(word) { Issue.record("“\(word)” in \(file): \(text)") }
+    }
+    let lost = FriendlyError.phoneNotFound().advice
+    #expect(lost.contains("Wireless debugging") && lost.contains("same Wi-Fi") && !lost.contains("Local Network"))
+    #expect(FriendlyError.phoneNotFound(details: "failed to connect to '192.168.0.10:5555': No route to host").advice.contains("Local Network"))
+}
+
+/// Every text in quotation marks in the app's own source, without comments. `\n`, `\(…)` and the like stay as they are written.
+func visibleTexts() throws -> [(file: String, text: String)] {
+    let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/PhoneMirror")
+    var found: [(String, String)] = []
+    for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+        for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            guard !line.hasPrefix("//"), !line.hasPrefix("*") else { continue }
+            // Every other piece between quotation marks is text; what follows the last one can be a comment.
+            let pieces = line.replacingOccurrences(of: "\\\"", with: "”").components(separatedBy: "\"")
+            for piece in stride(from: 1, to: pieces.count, by: 2) { found.append((file.lastPathComponent, pieces[piece])) }
+            if pieces.count == 1 { found.append((file.lastPathComponent, line)) } // may be a line of a longer text
+        }
+    }
+    return found
+}

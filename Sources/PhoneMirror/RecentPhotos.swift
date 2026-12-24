@@ -221,7 +221,7 @@ final class RecentPhotos: ObservableObject {
             source = nil
             thumbnails.source = nil
             previews.source = nil
-            return empty(adb == nil ? .init(symbol: "wrench.and.screwdriver", title: "adb is missing", detail: "Phone Mirror needs it to talk to your phone.")
+            return empty(adb == nil ? .init(symbol: "wrench.and.screwdriver", title: "A part of Phone Mirror is missing", detail: "Download it again from phonemirror.in.")
                 : devices.contains { $0.state == "unauthorized" }
                 ? .init(symbol: "lock.iphone", title: "Allow this Mac on your phone", detail: "Unlock the phone, tap “Allow”, then click Refresh.")
                 : .init(symbol: "iphone.slash", title: "No phone connected", detail: "Plug in the USB cable, or connect over Wi-Fi from the menu bar icon."))

@@ -25,7 +25,7 @@ extension AppState {
         busyMessage = "Finding your phone’s Wi-Fi address…"
         guard let ip = await adb.wifiIP(serial: usb.serial) else {
             return show(FriendlyError(title: "Couldn’t find your phone’s Wi-Fi address.",
-                                      advice: "Make sure Wi-Fi is turned ON on the phone and it’s connected to your home network. (Using the phone’s hotspot instead? Use “Hotspot Mode” in the menu.)"))
+                                      advice: "Make sure Wi-Fi is turned ON on the phone and it’s connected to your home network. (Using the phone’s hotspot instead? Click the phone’s name at the top of the panel, then “Hotspot Mode”.)"))
         }
         guard Validation.isPrivateLANIPv4(ip) else {
             return show(FriendlyError(title: "That network doesn’t look like a home network.",
@@ -109,7 +109,7 @@ extension AppState {
         guard let phoneIP = MacNetwork.wifiRouterIP() else {
             return show(FriendlyError(title: "Your Mac isn’t connected to a Wi-Fi hotspot.",
                                       advice: """
-                                      1. On your phone, turn on Hotspot (Settings → Connection & sharing → Portable hotspot).
+                                      1. On your phone, turn on the hotspot (search for “hotspot” in its Settings).
                                       2. On your Mac, click the Wi-Fi icon and join the phone’s hotspot.
                                       3. Click “Connect via Hotspot” again.
                                       """))

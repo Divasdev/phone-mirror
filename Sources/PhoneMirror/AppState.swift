@@ -637,8 +637,8 @@ final class AppState: ObservableObject {
         } catch {
             mirroredSerial = nil
             recordingWanted = false
-            show(FriendlyError(title: "Couldn't start scrcpy.",
-                               advice: "Try reinstalling it with: brew reinstall scrcpy",
+            show(FriendlyError(title: "Couldn’t start the mirror.",
+                               advice: "Click “Mirror Phone” again. If it keeps happening, download Phone Mirror again from phonemirror.in and replace the copy in your Applications folder.",
                                details: error.localizedDescription))
         }
     }

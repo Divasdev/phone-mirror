@@ -424,6 +424,11 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     let image = try #require(context.makeImage())
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try png.write(to: file)
+    // PHONEMIRROR_SPOKEN=1 writes next to every picture what VoiceOver finds in that window.
+    if ProcessInfo.processInfo.environment["PHONEMIRROR_SPOKEN"] != nil {
+        let lines = try Spoken.now(in: window).map(\.line).joined(separator: "\n")
+        try lines.write(to: file.deletingPathExtension().appendingPathExtension("txt"), atomically: true, encoding: .utf8)
+    }
 }
 
 /// Whether the middle part of a picture, without the title bar, has one colour only.
