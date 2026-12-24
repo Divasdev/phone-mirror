@@ -243,6 +243,15 @@ private final class PresentationBench {
     #expect(!presentation.drawing.isEmpty)
     #expect(bench.key("z", .command) && presentation.drawing.isEmpty)
     #expect(!bench.key("q", .command)) // the Mac's own
+    // A German keyboard: [ is Option and 5, \ is Option, Shift and 7, and @ (Option and L) means nothing here.
+    func option(_ typed: String, on key: String, code: UInt16) -> Bool {
+        presentation.handle(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .option, timestamp: 0, windowNumber: 0, context: nil,
+                                             characters: typed, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)!)
+    }
+    #expect(option("[", on: "5", code: 23) && presentation.drawing.width == .thin && presentation.drawing.ink == .green)
+    #expect(option("\\", on: "/", code: 26) && presentation.drawing.width == .medium)
+    #expect(option("]", on: "6", code: 22) && presentation.drawing.width == .thick)
+    #expect(!option("@", on: "l", code: 37))
     #expect(bench.key("k") && presentation.isTyping && presentation.drawing.tool == nil)
     #expect(!bench.key("p") && presentation.drawing.tool == nil) // now it goes on to the phone
     #expect(bench.key("\u{1b}") && !presentation.isTyping && presentation.isPresenting)

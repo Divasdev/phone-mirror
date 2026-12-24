@@ -431,8 +431,10 @@ final class Presentation: ObservableObject {
                 }
                 return true
             }
-            guard flags.isEmpty else { return false }
-            let letter = Self.letter(event)
+            // Many keyboards (a German one, for example) have [ \ ] only together with Option.
+            let withOption = flags == .option && !isTyping && ["[", "\\", "]"].contains(event.characters)
+            guard flags.isEmpty || withOption else { return false }
+            let letter = withOption ? event.characters! : Self.letter(event)
             if letter == "\u{1b}" {
                 run(.leave)
                 return true
