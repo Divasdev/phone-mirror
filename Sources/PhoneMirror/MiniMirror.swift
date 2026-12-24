@@ -48,7 +48,8 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
     /// What is free on every display, without the menu bar and the Dock.
     var displays: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     var arrangement: () -> String = { MiniPlace.arrangement(NSScreen.screens.map(\.frame)) }
-    var server = PhoneLink.Server.found
+    /// Looked for when it is needed: that runs scrcpy once, and the start of the app doesn't wait for it.
+    lazy var server = PhoneLink.Server.found
 
     private weak var state: AppState?
     private(set) var link: PhoneLink?

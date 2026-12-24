@@ -394,6 +394,9 @@ final class AppState: ObservableObject {
             await adb?.ensureOwnServer() // not a leftover from an earlier run or version (see ADB.swift)
             await refresh()
         }
+        // Runs scrcpy once, for its version. Ready here for the first Mini Mirror or clipboard line, without the
+        // person having to wait for it.
+        Task.detached(priority: .utility) { _ = PhoneLink.Server.found }
         connectShortcuts()
         connectQuickShare()
         applyQuickShare()
