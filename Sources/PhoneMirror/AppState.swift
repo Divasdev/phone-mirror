@@ -403,7 +403,14 @@ final class AppState: ObservableObject {
 
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
                                                           object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { AppState.shared.expireVisibility() }
+            MainActor.assumeIsolated {
+                AppState.shared.expireVisibility()
+                AppState.shared.macWokeUp()
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification,
+                                                          object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AppState.shared.macWillSleep() }
         }
 
         let adbStart = prepareADB()

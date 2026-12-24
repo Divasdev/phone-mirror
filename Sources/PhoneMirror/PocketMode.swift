@@ -282,6 +282,19 @@ extension AppState {
         if phoneInHand { phoneInHand = false }
     }
 
+    /// The Mac goes to sleep, for example because its lid was closed. A phone on the Wi-Fi can't tell that from a quiet
+    /// line for about a quarter of an hour (adb on the phone never asks whether the Mac is still there), and all that
+    /// time it would be awake and unlocked in the bag. So the mirror ends, and the phone locks itself.
+    func macWillSleep() {
+        guard mirroringInPocketMode else { return }
+        if isMirroring { stopMirroring() }
+        phoneScreen.endAndWait() // macOS waits for this
+        endPocketMode()
+    }
+
+    /// Mini Mirror carries on by itself after a pause, and so does its Pocket mode.
+    func macWokeUp() { if !isMirroring { applyPocketMode() } }
+
     /// The line that keeps the phone dark is gone. Mostly the whole connection is, and the mirror ends within a
     /// moment, too. If it doesn't, Pocket mode is put in place again, twice a minute at most.
     private func pocketLineEnded() {
