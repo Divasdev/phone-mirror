@@ -865,8 +865,7 @@ final class AppState: ObservableObject {
 
     /// The "Update to …" line at the top of the menu: shows the window, "Later" or not.
     func showUpdateWindow() {
-        guard let version = availableUpdate else { return }
-        UpdateWindowController.shared.show(version, installed: Self.appVersion)
+        if let version = availableUpdate { showUpdate(version) }
     }
 
     var isFreeToUpdate: Bool {

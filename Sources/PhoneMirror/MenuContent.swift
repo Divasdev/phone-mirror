@@ -62,6 +62,7 @@ struct MenuContent: View {
         .fixedSize(horizontal: false, vertical: true)
         .background { if connected { panelKeys } }
         .mirrorBackground()
+        .environment(\.leavePanel) { dismiss() }
         .onDisappear { navigation.page = .controls }
         .onChange(of: connected) { _, _ in navigation.page = .controls }
     }
@@ -94,8 +95,8 @@ struct MenuContent: View {
 
     private var connection: some View {
         Menu {
-            Button("Getting Started…") { state.showSetup() }
-            Button("Pair Without Cable…") { state.showPairing() }.disabled(state.adb == nil)
+            Button("Getting Started…") { open(state.showSetup) }
+            Button("Pair Without Cable…") { open(state.showPairing) }.disabled(state.adb == nil)
             Button("Go Wireless (home Wi-Fi)") { state.goWireless() }
                 .disabled(!state.hasUSBDevice || state.isBusy || state.recordingActive)
             Menu("Hotspot Mode") {

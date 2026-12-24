@@ -9,6 +9,7 @@ import Testing
 /// One thing VoiceOver can stand on.
 struct Spoken {
     var role: String, name: String, value: String, help: String, isEnabled: Bool, isSelected: Bool, size: CGSize
+    var press: () -> Void = {}
     var isControl: Bool {
         ["AXButton", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXSwitch", "AXRadioButton", "AXTextField", "AXTextArea", "AXSlider",
          "AXLink", "AXColorWell"].contains(role) && size.width > 0
@@ -61,7 +62,8 @@ struct Spoken {
             found.append(Spoken(role: role, name: name, value: words("accessibilityValue", of: item), help: words("accessibilityHelp", of: item),
                                 isEnabled: (any.isAccessibilityEnabled?() ?? true) as Bool,
                                 isSelected: (any.isAccessibilitySelected?() ?? false) as Bool,
-                                size: (any.accessibilityFrame?() as NSRect?)?.size ?? .zero))
+                                size: (any.accessibilityFrame?() as NSRect?)?.size ?? .zero,
+                                press: { _ = any.accessibilityPerformPress?() }))
         }
         for child in answer("accessibilityChildren", of: item) as? [Any] ?? [] { collect(child, into: &found, depth: depth + 1) }
     }
@@ -161,4 +163,18 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     state.thankIfDue(.launch, isFirstLaunch: false)
     state.thankIfDue(.itJustWorked, isFirstLaunch: false)
     #expect(thanks == 1) // once
+}
+
+/// The panel lies above every window: a click that opens one has to put it away.
+@MainActor @Test func thePanelDoesNotCoverTheWindowItOpened() throws {
+    let suite = "panel-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    var opened = 0, left = 0
+    state.showUpdate = { _ in opened += 1 }
+    state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
+    let notices = PanelNotices(connected: false).environmentObject(state).environment(\.leavePanel) { left += 1 }
+    try #require(try Spoken.now(in: notices).first { $0.name.hasPrefix("Update to Phone Mirror 9.0") }).press()
+    #expect(opened == 1 && left == 1)
 }
