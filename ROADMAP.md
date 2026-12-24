@@ -1,6 +1,6 @@
 # Phone Mirror agent guide
 
-## 2.0 · build 19 (prepared, not released)
+## 2.0 · build 20 (prepared, not released)
 
 Everything that was prepared as 1.7, improved, and ten larger additions: Mini Mirror, phone apps in the Dock with their real icons, workspaces, Recent Photos with previews, sending from Finder, copy and paste, Copy Text, Present, recording controls, and a panel and toolbar whose tools can be chosen. Pocket mode no longer touches the mirror. 1.7 itself is never released. Release 2.0 only when the owner says so.
 
