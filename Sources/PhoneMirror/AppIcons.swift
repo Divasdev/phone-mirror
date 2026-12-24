@@ -345,7 +345,7 @@ struct ApkOnPhone: Equatable {
 extension ADB {
     /// The files of all apps, asked for once for the whole list.
     func appFiles(serial: String) async -> [String: ApkOnPhone] {
-        let answer = await bytes("pm list packages -f --show-versioncode 2>/dev/null", serial: serial, limit: 4 << 20)
+        let answer = await bytes("pm list packages -f --show-versioncode --user 0 2>/dev/null", serial: serial, limit: 4 << 20)
         return ApkOnPhone.list(String(decoding: answer ?? Data(), as: UTF8.self))
     }
 

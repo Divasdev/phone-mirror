@@ -192,7 +192,7 @@ extension AppState {
 extension ADB {
     /// The names of all apps on the phone. nil when the phone didn't answer.
     func installedPackages(serial: String) async -> Set<String>? {
-        guard let answer = await bytes("pm list packages 2>/dev/null", serial: serial, limit: 1 << 20) else { return nil }
+        guard let answer = await bytes("pm list packages --user 0 2>/dev/null", serial: serial, limit: 1 << 20) else { return nil }
         let names = String(decoding: answer, as: UTF8.self).split(whereSeparator: \.isNewline)
             .filter { $0.hasPrefix("package:") }.map { String($0.dropFirst(8)).trimmingCharacters(in: .whitespaces) }
         return names.isEmpty ? nil : Set(names)

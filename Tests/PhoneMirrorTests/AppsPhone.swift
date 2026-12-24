@@ -87,7 +87,11 @@ struct AppsPhone {
     with open(os.path.join(here, "calls.txt"), "a") as log:
         log.write(line + "\n")
     apps = sorted(os.listdir(os.path.join(here, "apps")))
-    if line.startswith("pm list packages -f"):
+    if line.startswith("pm list packages") and has("work-profile") and " --user 0" not in line:
+        # Without a user Android goes through all of them, and adb may not look into a work profile.
+        print("Exception occurred while executing 'list': java.lang.SecurityException: Shell does not have permission to access user 10")
+        sys.exit(255)
+    elif line.startswith("pm list packages -f"):
         for app in apps:
             print("package:/data/app/%s/base.apk=%s versionCode:%s" % (app, app, text("version")))
     elif line.startswith("pm list packages"):
