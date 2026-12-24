@@ -193,3 +193,18 @@ func visibleTexts() throws -> [(file: String, text: String)] {
         }
     }
 }
+
+// MARK: - The panel
+
+/// adb writes “Pixel_8”. People see “Pixel 8”, wherever the name stands.
+@MainActor @Test func aPhonesNameIsWrittenWithSpaces() throws {
+    let suite = "names-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    state.devices = [Device(serial: "A", state: "device", model: "Pixel_8", connection: .usb),
+                     Device(serial: "B", state: "device", model: "SM_S921B", connection: .usb)]
+    let heard = try Spoken.now(in: MenuContent().environmentObject(state))
+    #expect(heard.contains { $0.name.contains("Pixel 8") } && heard.contains { $0.name.contains("SM S921B") })
+    for one in heard where (one.name + one.value + one.help).contains("_") { Issue.record("\(one.line)") }
+}
