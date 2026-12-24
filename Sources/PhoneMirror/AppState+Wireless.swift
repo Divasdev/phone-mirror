@@ -64,7 +64,7 @@ extension AppState {
             quality = nil // measure the new link next time the menu opens
             busyMessage = nil
             FriendlyError.info("Wireless is ready! 🎉",
-                               "Connected to your phone at \(ip).\nYou can unplug the USB cable now, then click “Mirror Phone”.\n\nWhen you're done, use “Disconnect Wireless” to switch it off.")
+                               "Connected to your phone at \(ip).\nYou can unplug the USB cable now, then click “Mirror Phone”.\n\nWhen you’re done, use “Disconnect Wireless” to switch it off.")
             return
         }
         // Didn't work: switch the phone back to USB-only instead of leaving it listening.

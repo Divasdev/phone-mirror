@@ -59,7 +59,7 @@ struct ConnectionQuality {
             text += String(format: " · ping %.0f ms · jitter %.0f ms", median, ping.jitterMs)
             if ping.lossPercent > 0 { text += String(format: " · %.0f%% lost", ping.lossPercent) }
         } else {
-            text += " · phone didn't answer ping"
+            text += " · phone didn’t answer ping"
         }
         return text
     }

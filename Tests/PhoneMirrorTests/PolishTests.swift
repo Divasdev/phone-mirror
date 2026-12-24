@@ -108,10 +108,14 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     var found: [(String, String)] = []
     for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
         for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") {
-            let line = line.trimmingCharacters(in: .whitespaces)
+            var line = line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\\\"", with: "”")
             guard !line.hasPrefix("//"), !line.hasPrefix("*") else { continue }
-            // Every other piece between quotation marks is text; what follows the last one can be a comment.
-            let pieces = line.replacingOccurrences(of: "\\\"", with: "”").components(separatedBy: "\"")
+            // A remark at the end: two slashes that don't stand inside a text.
+            if let remark = line.range(of: " // "), line[..<remark.lowerBound].filter({ $0 == "\"" }).count % 2 == 0 {
+                line = String(line[..<remark.lowerBound])
+            }
+            // Every other piece between quotation marks is text.
+            let pieces = line.components(separatedBy: "\"")
             for piece in stride(from: 1, to: pieces.count, by: 2) { found.append((file.lastPathComponent, pieces[piece])) }
             if pieces.count == 1 { found.append((file.lastPathComponent, line)) } // may be a line of a longer text
         }
@@ -177,4 +181,15 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     let notices = PanelNotices(connected: false).environmentObject(state).environment(\.leavePanel) { left += 1 }
     try #require(try Spoken.now(in: notices).first { $0.name.hasPrefix("Update to Phone Mirror 9.0") }).press()
     #expect(opened == 1 && left == 1)
+}
+
+/// One look for every text: “curly” quotation marks and apostrophes, no price, no promise the app can't keep.
+@Test func textsInTheAppAreWrittenAlike() throws {
+    let straight = try Regex("[a-z]'(t|s|re|ll|ve|d|m)\\b")
+    for (file, text) in try visibleTexts() {
+        if text.firstMatch(of: straight) != nil { Issue.record("straight apostrophe in \(file): \(text)") }
+        for word in ["zero lag", "for free", "free app", "Divas’s", "Sharma’s app"] where text.localizedCaseInsensitiveContains(word) {
+            Issue.record("“\(word)” in \(file): \(text)")
+        }
+    }
 }

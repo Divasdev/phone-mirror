@@ -193,7 +193,7 @@ struct ADB {
     /// and empty). `adb exec-out screencap -p` sends the PNG straight to the Mac; nothing is
     /// saved on the phone. Returns nil when it worked, otherwise what went wrong.
     func screenshot(serial: String, into file: FileHandle) async -> String? {
-        guard Validation.isSafeSerial(serial) else { return "Refused: that phone name doesn't look right." }
+        guard Validation.isSafeSerial(serial) else { return "Refused: that phone name doesn’t look right." }
         let result = await ProcessRunner.run(executable, ["-s", serial, "exec-out", "screencap", "-p"],
                                              environment: environment, timeout: 30, standardOutput: file)
         if result.timedOut { return "The phone took too long to send the picture." }
@@ -218,7 +218,7 @@ struct ADB {
     /// Returns nil when it worked, otherwise what the phone said.
     func openApp(_ package: String, serial: String) async -> String? {
         guard Validation.isSafeSerial(serial), Validation.isSafePackageName(package) else {
-            return "Refused: that app name doesn't look right."
+            return "Refused: that app name doesn’t look right."
         }
         // `monkey` with one event only starts the app's main screen: nothing is tapped.
         let result = await run(["-s", serial, "shell", "monkey", "-p", package,
@@ -277,7 +277,7 @@ struct ADB {
         guard Validation.isPrivateLANIPv4(ip), Validation.isValidPort(port) else {
             return (false, "Refused: \(ip):\(port) is not a private home-network address.")
         }
-        guard Validation.isSafePairingSecret(secret) else { return (false, "Refused: that code doesn't look right.") }
+        guard Validation.isSafePairingSecret(secret) else { return (false, "Refused: that code doesn’t look right.") }
         let result = await run(["pair", "\(ip):\(port)", secret], timeout: 25)
         return (ADB.pairingWorked(result.combinedOutput), result.combinedOutput)
     }
