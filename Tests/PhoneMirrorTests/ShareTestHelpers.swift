@@ -78,12 +78,17 @@ func listed(_ listing: FolderListing) -> [PhoneFile]? {
     return nil
 }
 
-/// Waits until something is true, for at most 20 seconds.
+/// Waits until something is true. How long that may take is the test's own time limit and nothing else: in a full
+/// run hundreds of tests share the main thread, and each of them may wait a while for its turn. When the limit
+/// is over the test ends here, because going on could crash and take all the others with it.
 @MainActor
-func soon(_ condition: () -> Bool) async throws {
-    let start = Date()
-    while !condition(), Date().timeIntervalSince(start) < 20 { try await Task.sleep(for: .milliseconds(20)) }
-    #expect(condition())
+func soon(_ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    while !condition() {
+        do { try await Task.sleep(for: .milliseconds(20)) } catch {
+            Issue.record("This never happened.", sourceLocation: sourceLocation)
+            throw error
+        }
+    }
 }
 
 /// A window for a picture, behind everything else on the screen.

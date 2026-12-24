@@ -239,6 +239,8 @@ final class AppState: ObservableObject {
         }
     }
     private var refreshTimer: Timer?
+    /// See `prepareADB`.
+    private(set) var adbStart: Task<Void, Never>?
     /// Checks once an hour whether today's "opened" count still has to go (the app often runs for days).
     private var usageTimer: Timer?
 
@@ -397,10 +399,14 @@ final class AppState: ObservableObject {
             MainActor.assumeIsolated { AppState.shared.expireVisibility() }
         }
 
+        let adbStart = prepareADB()
         Task {
-            await adb?.ensureOwnServer() // not a leftover from an earlier run or version (see ADB.swift)
+            await adbStart.value
             await refresh()
         }
+        // Runs scrcpy once, for its version. Ready here for the first Mini Mirror or clipboard line, without the
+        // person having to wait for it.
+        Task.detached(priority: .utility) { _ = PhoneLink.Server.found }
         connectShortcuts()
         connectQuickShare()
         applyQuickShare()
@@ -431,6 +437,15 @@ final class AppState: ObservableObject {
             try? await Task.sleep(for: .seconds(13))
             await checkForUpdateIfDue()
         }
+    }
+
+    /// adb's server must be one this app has started, not a leftover from an earlier run or version (see ADB.swift).
+    /// Mirrors and windows wait for this: one that opens while the old server is being stopped loses its phone.
+    @discardableResult
+    func prepareADB() -> Task<Void, Never> {
+        let task = Task { [adb] () -> Void in await adb?.ensureOwnServer() }
+        adbStart = task
+        return task
     }
 
     func menuOpened() {
@@ -464,8 +479,10 @@ final class AppState: ObservableObject {
     /// Ask adb which phones are connected (and which router the Mac's Wi-Fi uses).
     func refresh() async {
         guard let adb else { return }
-        devices = await adb.devices()
-        macRouterIP = MacNetwork.wifiRouterIP()
+        let found = await adb.devices(), router = MacNetwork.wifiRouterIP()
+        // Only news: this runs every three seconds, and every change draws the whole panel again.
+        if devices != found { devices = found }
+        if macRouterIP != router { macRouterIP = router }
         usePhoneSettings()
     }
 
@@ -484,6 +501,7 @@ final class AppState: ObservableObject {
         guard let adb, scrcpyURL != nil else { return show(.toolsMissing) }
         defer { busyMessage = nil }
 
+        await adbStart?.value
         var found = await adb.devices()
         macRouterIP = MacNetwork.wifiRouterIP()
         var target = pickDevice(from: found)
@@ -974,11 +992,11 @@ final class AppState: ObservableObject {
 
     // MARK: Quit
 
-    /// Called when the app quits: close the mirror window, and (if enabled)
-    /// switch wireless debugging off. Runs synchronously with short timeouts.
-    func cleanupForQuit() {
-        reconnectTask?.cancel()
-        alerts?.stop()                        // takes the phone's notifications off this Mac
+    /// The mirror and the phone's windows. All of them are asked first and waited for afterwards, so that five
+    /// windows don't take five times as long: a Mac that shuts down doesn't wait for ever.
+    func stopScrcpyForQuit() {
+        scrcpy.askToStop()
+        phoneWindowRunners.values.forEach { $0.askToStop() }
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
         phoneScreen.endAndWait()              // a phone in Pocket mode locks itself
         finishRecording()
@@ -986,6 +1004,14 @@ final class AppState: ObservableObject {
             phoneWindowRunners[window.id]?.stopAndWait(grace: window.recording == nil ? 2 : 8)
             if let file = window.recording { keepRecording(file) }
         }
+    }
+
+    /// Called when the app quits: close the mirror window, and (if enabled)
+    /// switch wireless debugging off. Runs synchronously with short timeouts.
+    func cleanupForQuit() {
+        reconnectTask?.cancel()
+        alerts?.stop()                        // takes the phone's notifications off this Mac
+        stopScrcpyForQuit()
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
         PhoneSending.shared.stopAndWait()     // tell a phone that is receiving right now

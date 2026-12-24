@@ -37,6 +37,8 @@ private final class PocketTest {
         return await waitFor { self.state.isMirroring && !self.state.isBusy }
     }
     var mirrorArguments: String { (try? String(contentsOf: phone.root.appendingPathComponent("windows.txt"), encoding: .utf8)) ?? "" }
+    /// How often the app has asked whether the phone is awake.
+    var looks: Int { phone.calls.filter { $0.contains("mWakefulness") }.count }
     var isLocked: Bool { phone.events.contains("locked") || phone.events.contains("asleep") }
 }
 
@@ -129,7 +131,9 @@ private final class PocketTest {
     for time in 1...3 {
         try test.phone.set("wakefulness.txt", "Asleep")
         #expect(await waitFor { test.phone.events.filter { $0 == "woken" }.count == 1 + time })
-        try await Task.sleep(for: .milliseconds(400))
+        // The app has seen that it is awake: only then is the next time a new one. (It asks again after that answer.)
+        let asked = test.looks
+        #expect(await waitFor { test.looks >= asked + 2 })
     }
     // Somebody wants it asleep: it is left alone, and the mirror was never started again.
     try test.phone.set("wakefulness.txt", "Asleep")

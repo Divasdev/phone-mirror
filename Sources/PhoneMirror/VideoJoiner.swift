@@ -1,4 +1,4 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import CryptoKit
 
 /// Puts the parts of a paused recording together to one video, without encoding anything again.
@@ -117,8 +117,9 @@ enum VideoJoiner {
             let parts = placed.filter { $0.kind == kind }
             guard !parts.isEmpty else { continue }
             guard let track = try await asset.loadTracks(withMediaType: kind).first else { throw different }
-            let expected = try parts.flatMap { try pieces(of: $0.track, in: $0.asset, offset: $0.offset) }
-            let found = try pieces(of: track, in: asset, offset: .zero)
+            var expected: [Piece] = []
+            for part in parts { expected += try await pieces(of: part.track, in: part.asset, offset: part.offset) }
+            let found = try await pieces(of: track, in: asset, offset: .zero)
             if kind == .video {
                 guard expected.map(\.mark) == found.map(\.mark),
                       zip(expected, found).allSatisfy({ abs(($0.time - $1.time).seconds) < 0.02 }) else { throw different }
@@ -138,8 +139,30 @@ enum VideoJoiner {
 
     private static let different = Problem.failed("The joined video isn’t the same as its parts.")
 
-    /// Reads the compressed pictures or sounds as they are in the file.
-    private static func pieces(of track: AVAssetTrack, in asset: AVAsset, offset: CMTime) throws -> [Piece] {
+    /// Reads the compressed pictures or sounds as they are in the file. Not on one of the few threads Swift has for
+    /// tasks: every read waits for AVFoundation, which needs such a thread itself. With all of them waiting here,
+    /// none would ever go on.
+    private static func pieces(of track: AVAssetTrack, in asset: AVAsset, offset: CMTime) async throws -> [Piece] {
+        let stop = Stop()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    done.resume(with: Result { try read(track, in: asset, offset: offset, until: stop) })
+                }
+            }
+        } onCancel: { stop.isWanted = true }
+    }
+
+    private final class Stop: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored = false
+        var isWanted: Bool {
+            get { lock.withLock { stored } }
+            set { lock.withLock { stored = newValue } }
+        }
+    }
+
+    private static func read(_ track: AVAssetTrack, in asset: AVAsset, offset: CMTime, until stop: Stop) throws -> [Piece] {
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         output.alwaysCopiesSampleData = false
@@ -148,7 +171,7 @@ enum VideoJoiner {
         guard reader.startReading() else { throw reader.error ?? Problem.unreadable }
         var result: [Piece] = []
         while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
+            if stop.isWanted { throw CancellationError() }
             let count = CMSampleBufferGetNumSamples(sample)
             guard count > 0, let block = CMSampleBufferGetDataBuffer(sample) else { continue }
             var bytes = Data(count: CMBlockBufferGetDataLength(block))

@@ -48,7 +48,8 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
     /// What is free on every display, without the menu bar and the Dock.
     var displays: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     var arrangement: () -> String = { MiniPlace.arrangement(NSScreen.screens.map(\.frame)) }
-    var server = PhoneLink.Server.found
+    /// Looked for when it is needed: that runs scrcpy once, and the start of the app doesn't wait for it.
+    lazy var server = PhoneLink.Server.found
 
     private weak var state: AppState?
     private(set) var link: PhoneLink?
@@ -196,11 +197,12 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         self.link = link
         content.screen.show(link)
         let draw = link.onFrame, first = FirstOnly()
-        link.onFrame = { [weak self] frame in
+        // Weakly: a link that held itself would stay in memory for good, with its picture.
+        link.onFrame = { [weak self, weak link] frame in
             draw?(frame)
-            if first.take() { DispatchQueue.main.async { MainActor.assumeIsolated { self?.pictureArrived(link) } } }
+            if first.take() { DispatchQueue.main.async { MainActor.assumeIsolated { if let link { self?.pictureArrived(link) } } } }
         }
-        link.onEnd = { [weak self] problem in MainActor.assumeIsolated { self?.ended(link, problem) } }
+        link.onEnd = { [weak self, weak link] problem in MainActor.assumeIsolated { if let link { self?.ended(link, problem) } } }
         work = Task {
             do {
                 if dark, let problem = await state.enterPocketMode(serial) { state.show(problem) } // dark first, then the picture

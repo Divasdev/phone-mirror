@@ -26,12 +26,13 @@ final class OutputBuffer: @unchecked Sendable {
     func append(_ chunk: Data) {
         lock.lock(); defer { lock.unlock() }
         data.append(chunk)
-        if data.count > limit { data.removeFirst(data.count - limit) }
+        // A fresh copy, now and then: `removeFirst` would keep everything that was ever added in memory.
+        if data.count > 2 * limit { data = Data(data.suffix(limit)) }
     }
 
     var text: String {
         lock.lock(); defer { lock.unlock() }
-        return String(decoding: data, as: UTF8.self)
+        return String(decoding: data.suffix(limit), as: UTF8.self)
     }
 }
 
@@ -95,16 +96,8 @@ enum ProcessRunner {
 
         // Read output as it arrives (so a chatty command can't fill the pipe and stall).
         let outBuffer = OutputBuffer(limit: outputLimit), errBuffer = OutputBuffer()
-        if standardOutput == nil {
-            outPipe.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if chunk.isEmpty { handle.readabilityHandler = nil } else { outBuffer.append(chunk) }
-            }
-        }
-        errPipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty { handle.readabilityHandler = nil } else { errBuffer.append(chunk) }
-        }
+        var readers = [PipeReader(errPipe.fileHandleForReading, into: errBuffer)]
+        if standardOutput == nil { readers.append(PipeReader(outPipe.fileHandleForReading, into: outBuffer)) }
 
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }
@@ -112,8 +105,7 @@ enum ProcessRunner {
         do {
             try process.run()
         } catch {
-            outPipe.fileHandleForReading.readabilityHandler = nil
-            errPipe.fileHandleForReading.readabilityHandler = nil
+            for reader in readers { reader.finish() }
             return ProcessResult(exitCode: -1, stdout: "",
                                  stderr: "Could not start \(executable.lastPathComponent): \(error.localizedDescription)",
                                  timedOut: false)
@@ -130,28 +122,61 @@ enum ProcessRunner {
             }
         }
 
-        // Collect whatever output is still sitting in the pipes. We read in
-        // non-blocking mode because a background helper (the adb server) may
-        // keep the pipe open after the command itself has exited.
-        outPipe.fileHandleForReading.readabilityHandler = nil
-        errPipe.fileHandleForReading.readabilityHandler = nil
-        if standardOutput == nil { drainNonBlocking(outPipe.fileHandleForReading, into: outBuffer) }
-        drainNonBlocking(errPipe.fileHandleForReading, into: errBuffer)
+        // Collect whatever output is still sitting in the pipes. We don't wait for their end,
+        // because a background helper (the adb server) may keep the pipe open after the
+        // command itself has exited.
+        for reader in readers { reader.finish() }
 
         return ProcessResult(exitCode: process.terminationStatus,
                              stdout: outBuffer.text.trimmingCharacters(in: .whitespacesAndNewlines),
                              stderr: errBuffer.text.trimmingCharacters(in: .whitespacesAndNewlines),
                              timedOut: timedOut)
     }
+}
 
-    private static func drainNonBlocking(_ handle: FileHandle, into buffer: OutputBuffer) {
+/// Reads what a program prints, as it arrives. All reading happens on one queue, so the last look for output
+/// can't meet a read that is still under way: that would lose or mix up words, or end the app.
+private final class PipeReader: @unchecked Sendable {
+    private let handle: FileHandle
+    private let buffer: OutputBuffer
+    private let queue = DispatchQueue(label: "phonemirror.output", qos: .userInitiated)
+    private let source: DispatchSourceRead
+
+    init(_ handle: FileHandle, into buffer: OutputBuffer) {
+        self.handle = handle
+        self.buffer = buffer
         let fd = handle.fileDescriptor
-        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-        var bytes = [UInt8](repeating: 0, count: 4096)
+        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) // read() never waits
+        source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        source.setEventHandler { [self] in
+            if !readAvailable() { source.cancel() }
+        }
+        // Closed as soon as nobody reads it any more: a program may only have so many files open at once.
+        source.setCancelHandler { try? handle.close() }
+        source.resume()
+    }
+
+    /// The program has ended: takes what is still waiting, and stops.
+    func finish() {
+        queue.sync {
+            if !source.isCancelled { _ = readAvailable() }
+            source.cancel()
+        }
+    }
+
+    /// Reads everything that is waiting. Returns false once the other end is closed.
+    private func readAvailable() -> Bool {
+        var chunk = [UInt8](repeating: 0, count: 16 * 1024)
         while true {
-            let count = read(fd, &bytes, bytes.count)
-            if count <= 0 { break }
-            buffer.append(Data(bytes[0..<count]))
+            let count = read(handle.fileDescriptor, &chunk, chunk.count)
+            let problem = errno
+            if count > 0 {
+                buffer.append(Data(chunk[0..<count]))
+            } else if count == 0 || (problem != EINTR && problem != EAGAIN) {
+                return false
+            } else if problem == EAGAIN {
+                return true
+            }
         }
     }
 }

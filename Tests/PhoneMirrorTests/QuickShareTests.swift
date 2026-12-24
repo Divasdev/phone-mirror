@@ -251,7 +251,9 @@ private final class PretendPhone: @unchecked Sendable {
 
     init(port: UInt16, name: String = "Pixel 8") throws {
         socket = Darwin.socket(AF_INET, SOCK_STREAM, 0)
-        var timeout = timeval(tv_sec: 10, tv_usec: 0)
+        // As patient as a phone, which waits for a click: in a full test run the Mac's main thread, which answers, is
+        // sometimes busy for longer than ten seconds. This only has to end before the test's own minute does.
+        var timeout = timeval(tv_sec: 55, tv_usec: 0)
         setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         // Writing to a connection the Mac has already closed must fail quietly, not stop the whole test run.
         var quiet: Int32 = 1
