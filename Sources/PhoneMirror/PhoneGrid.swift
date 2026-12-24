@@ -192,6 +192,13 @@ final class GridView: NSCollectionView {
     weak var coordinator: PhoneGrid.Coordinator?
     private weak var target: GridCell?
 
+    /// A new width means new picture sizes. The layout only moves the pictures by itself and keeps their old size.
+    override func setFrameSize(_ size: NSSize) {
+        let isNewWidth = size.width != frame.width
+        super.setFrameSize(size)
+        if isNewWidth { collectionViewLayout?.invalidateLayout() }
+    }
+
     private var actions: PhoneGrid.Actions? { coordinator?.parent.actions }
 
     override func keyDown(with event: NSEvent) {
@@ -412,6 +419,7 @@ final class GridCell: NSView {
         for view in [icon, name, check] as [NSView] {
             addSubview(view)
             view.setAccessibilityElement(false)
+            (view as? NSControl)?.cell?.setAccessibilityElement(false) // this is what VoiceOver really looks at
         }
     }
 
@@ -427,6 +435,7 @@ final class GridCell: NSView {
         toolTip = entry.file.name
         set(thumbnails.known(entry.file, at: entry.path))
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true) // a view of our own is “dimmed” otherwise
         setAccessibilityRole(.image)
         let when = Self.when.string(from: entry.file.modified)
         setAccessibilityLabel(look == .photos ? "\(entry.file.name.lowercased().hasPrefix("screenshot") ? "Screenshot" : "Photo"), \(when)" : entry.file.name)

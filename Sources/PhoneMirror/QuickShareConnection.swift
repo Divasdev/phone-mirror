@@ -155,7 +155,7 @@ final class QuickShareInbound: @unchecked Sendable {
             return end(.failed(problem.reason))
         } catch {
             try? send(.response(.reject))
-            return end(.failed("the files couldn't be created in your Downloads folder"))
+            return end(.failed("the files couldn’t be created in your Downloads folder"))
         }
         accepted = true
         lastHeard = Date()

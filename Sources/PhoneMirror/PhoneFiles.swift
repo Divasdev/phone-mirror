@@ -72,7 +72,7 @@ extension ADB {
 
     func listBlocking(_ folder: PhoneFolder, serial: String, timeout: TimeInterval = 20) -> FolderListing {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(folder.path) else {
-            return .failed("Refused: that is not a folder in the phone's shared storage.")
+            return .failed("Refused: that is not a folder in the phone’s shared storage.")
         }
         // A camera folder can hold thousands of photos, so keep a long output.
         let result = ProcessRunner.runBlocking(executable, ["-s", serial, "ls", folder.path],
@@ -127,7 +127,7 @@ extension ADB {
                       onStart: ((Process) -> Void)? = nil) -> ProcessResult {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath),
               phonePath != Validation.phoneStorageRoot else {
-            return ADB.refused("that is not a place in the phone's shared storage.")
+            return ADB.refused("that is not a place in the phone’s shared storage.")
         }
         guard local.isFileURL, local.path.hasPrefix("/") else { return ADB.refused("not a file on this Mac.") }
         return ProcessRunner.runBlocking(executable, ["-s", serial, "push", local.path, phonePath],
@@ -149,7 +149,7 @@ extension ADB {
                       onStart: ((Process) -> Void)? = nil) -> ProcessResult {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath),
               phonePath != Validation.phoneStorageRoot else {
-            return ADB.refused("that is not a file in the phone's shared storage.")
+            return ADB.refused("that is not a file in the phone’s shared storage.")
         }
         guard local.isFileURL, local.path.hasPrefix("/") else { return ADB.refused("not a place on this Mac.") }
         return ProcessRunner.runBlocking(executable, ["-s", serial, "pull", "-a", phonePath, local.path],

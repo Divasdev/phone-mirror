@@ -130,7 +130,7 @@ struct CapturesView: View {
             Divider()
             bar
         }
-        .frame(minWidth: 560, minHeight: 320)
+        .frame(minWidth: 590, minHeight: 320)
         .mirrorBackground()
     }
 
@@ -237,7 +237,7 @@ final class CapturesWindowController: NSObject, NSWindowDelegate {
             let window = CaptureWindow.make("Screenshots and Recordings", size: NSSize(width: 620, height: 460))
             window.contentViewController = NSHostingController(rootView: CapturesView(model: model))
             window.setContentSize(NSSize(width: 620, height: 460))
-            window.contentMinSize = NSSize(width: 560, height: 320)
+            window.contentMinSize = NSSize(width: 590, height: 320)
             window.onCommand = { [weak model] key, flags in
                 guard key == "c", flags == .command, let model, model.canUseSelection else { return false }
                 model.copy()

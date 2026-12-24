@@ -62,6 +62,7 @@ struct MenuContent: View {
         .fixedSize(horizontal: false, vertical: true)
         .background { if connected { panelKeys } }
         .mirrorBackground()
+        .environment(\.leavePanel) { dismiss() }
         .onDisappear { navigation.page = .controls }
         .onChange(of: connected) { _, _ in navigation.page = .controls }
     }
@@ -94,8 +95,8 @@ struct MenuContent: View {
 
     private var connection: some View {
         Menu {
-            Button("Getting Started…") { state.showSetup() }
-            Button("Pair Without Cable…") { state.showPairing() }.disabled(state.adb == nil)
+            Button("Getting Started…") { open(state.showSetup) }
+            Button("Pair Without Cable…") { open(state.showPairing) }.disabled(state.adb == nil)
             Button("Go Wireless (home Wi-Fi)") { state.goWireless() }
                 .disabled(!state.hasUSBDevice || state.isBusy || state.recordingActive)
             Menu("Hotspot Mode") {
@@ -117,7 +118,7 @@ struct MenuContent: View {
                 PhonePortrait().saturation(connected ? 1 : 0).opacity(connected ? 1 : 0.6)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
-                        Text(state.currentPhone?.model ?? (connected ? "Android phone" : "Phone Mirror"))
+                        Text(state.currentPhone?.shownName ?? (connected ? "Android phone" : "Phone Mirror"))
                             .font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.secondary)
@@ -144,9 +145,9 @@ struct MenuContent: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }
-        .accessibilityLabel("\(state.currentPhone?.model ?? "Phone Mirror"), connection options")
+        .accessibilityLabel("\(state.currentPhone?.shownName ?? "Phone Mirror"), connection options")
         .accessibilityValue([linkDetail, state.battery?.menuLine].compactMap { $0 }.joined(separator: ", "))
-        .help("\(state.currentPhone?.model.map { "\($0): " } ?? "")Connection options and network details")
+        .help("\(state.currentPhone.map { "\($0.shownName): " } ?? "")Connection options and network details")
     }
 
     /// Green only while everything is fine.
@@ -392,7 +393,7 @@ struct MenuContent: View {
             Button { open(state.showSetup) } label: {
                 Image(systemName: "questionmark.circle").font(.system(size: 15)).frame(width: 28, height: 28)
             }.accessibilityLabel("Getting Started").help("Getting Started")
-            Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button { NSApp.terminate(nil) } label: { Text("Quit").frame(height: 28) }.keyboardShortcut("q")
         }
         .font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 6)
     }

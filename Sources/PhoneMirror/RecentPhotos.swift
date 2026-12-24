@@ -221,7 +221,7 @@ final class RecentPhotos: ObservableObject {
             source = nil
             thumbnails.source = nil
             previews.source = nil
-            return empty(adb == nil ? .init(symbol: "wrench.and.screwdriver", title: "adb is missing", detail: "Phone Mirror needs it to talk to your phone.")
+            return empty(adb == nil ? .init(symbol: "wrench.and.screwdriver", title: "A part of Phone Mirror is missing", detail: "Download it again from phonemirror.in.")
                 : devices.contains { $0.state == "unauthorized" }
                 ? .init(symbol: "lock.iphone", title: "Allow this Mac on your phone", detail: "Unlock the phone, tap “Allow”, then click Refresh.")
                 : .init(symbol: "iphone.slash", title: "No phone connected", detail: "Plug in the USB cable, or connect over Wi-Fi from the menu bar icon."))
@@ -459,7 +459,7 @@ struct RecentPhotosView: View {
             Divider()
             PreviewBar(previews: photos.previews, copies: photos.previews.copies) { bottomBar }
         }
-        .frame(minWidth: 620, minHeight: 380)
+        .frame(minWidth: 770, minHeight: 380)
         .mirrorBackground()
     }
 
@@ -474,9 +474,13 @@ struct RecentPhotosView: View {
             Picker("Show", selection: $photos.filter) {
                 ForEach(PhotoFilter.allCases) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
-            if photos.isLoading, !photos.sections.isEmpty { ProgressView().controlSize(.small) }
             Spacer(minLength: 4)
-            Button { photos.reload() } label: { ToolbarIcon("arrow.clockwise") }
+            // The spinner takes the arrow's place, so nothing in the bar moves when the window looks again.
+            Button { photos.reload() } label: {
+                let isLooking = photos.isLoading && !photos.sections.isEmpty
+                ToolbarIcon("arrow.clockwise").opacity(isLooking ? 0 : 1)
+                    .overlay { if isLooking { ProgressView().controlSize(.mini) } }
+            }
                 .keyboardShortcut("r").accessibilityLabel("Refresh").help("Refresh (⌘R)")
             Button { photos.preview() } label: { ToolbarIcon("eye") }
                 .disabled(photos.selected.isEmpty).accessibilityLabel("Quick Look").help("Look at it in full size (Space)")

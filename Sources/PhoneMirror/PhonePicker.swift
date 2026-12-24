@@ -106,7 +106,7 @@ struct PhonePicker: View {
         return Button { state.choosePhone(phone) } label: {
             HStack(spacing: 5) {
                 Image(systemName: phone.connection == .usb ? "cable.connector" : "wifi").font(.system(size: 10, weight: .semibold))
-                Text(phone.model ?? "Phone").lineLimit(1).frame(maxWidth: 120)
+                Text(phone.shownName).lineLimit(1).frame(maxWidth: 120)
                     .fixedSize(horizontal: true, vertical: false)
                 Text(link).foregroundStyle(selected ? .white.opacity(0.8) : .secondary)
             }
@@ -117,7 +117,7 @@ struct PhonePicker: View {
                         in: Capsule())
             .contentShape(Capsule())
         }
-        .accessibilityLabel("\(phone.model ?? "Phone"), \(link)")
+        .accessibilityLabel("\(phone.shownName), \(link)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

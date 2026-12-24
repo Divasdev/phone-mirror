@@ -173,6 +173,7 @@ private struct PlacementMenu: View {
 /// All tools, on a page of the panel.
 struct MoreToolsPage: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.leavePanel) private var leavePanel
     let back: () -> Void
     let use: (Tool) -> Void
 
@@ -184,7 +185,7 @@ struct MoreToolsPage: View {
                     Label("All tools", systemImage: "chevron.left").font(.headline).contentShape(Rectangle())
                 }.keyboardShortcut(.cancelAction).accessibilityLabel("Back from All tools")
                 Spacer()
-                Button("Customize…") { PreferencesWindow.shared.show(.tools) }
+                Button("Customize…") { PreferencesWindow.shared.show(.tools); leavePanel() }
                     .font(.callout).foregroundStyle(.blue).help("Choose what the panel and the toolbar show")
             }.frame(height: 26)
             ForEach(Tool.Section.allCases, id: \.self) { section in

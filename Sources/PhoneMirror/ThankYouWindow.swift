@@ -25,16 +25,19 @@ enum ThankYouNote {
         }
     }
 
-    static func showIfDue(_ moment: Moment, defaults: UserDefaults = .standard, isFirstLaunch: Bool) {
-        guard isDue(moment, defaults: defaults, isFirstLaunch: isFirstLaunch) else { return }
-        markShown(defaults: defaults)
-        ThankYouWindowController.shared.show()
-    }
-
     static func markShown(defaults: UserDefaults, now: Date = Date()) {
         defaults.set(true, forKey: shownKey)
         // Thanking somebody and asking them for support doesn't belong on the same day.
         defaults.set(UsageCount.day(now), forKey: SupportAsk.askedKey)
+    }
+}
+
+extension AppState {
+    /// Shows the note if this is the moment and nothing else is going on. Otherwise it waits for the next one.
+    func thankIfDue(_ moment: ThankYouNote.Moment, isFirstLaunch: Bool) {
+        guard ThankYouNote.isDue(moment, defaults: defaults, isFirstLaunch: isFirstLaunch), mayInterrupt else { return }
+        ThankYouNote.markShown(defaults: defaults)
+        showThankYou()
     }
 }
 
@@ -69,7 +72,7 @@ struct ThankYouView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(systemName: "heart.fill").font(.title).foregroundStyle(.pink)
+                Image(systemName: "heart.fill").font(.title).foregroundStyle(.pink).accessibilityHidden(true)
                 Text("Thank you").font(.title.bold())
             }.padding(.bottom, 4)
 
@@ -86,8 +89,9 @@ struct ThankYouView: View {
                 Button("Write to Me") { NSWorkspace.shared.open(ThankYouNote.contact) }
                 ShareButton().fixedSize()
                 Spacer(minLength: 12)
+                // Not with Return: the note opens by itself, and somebody may be typing in another app.
                 Button("Close", action: close)
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.cancelAction)
             }
             .padding(.top, 6)
         }

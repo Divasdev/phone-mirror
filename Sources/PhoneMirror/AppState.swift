@@ -214,6 +214,13 @@ final class AppState: ObservableObject {
     let support: SupportAsk
     /// The tests put something else here, so that no card pops up on the screen while they run.
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
+    var showUpdate: (_ version: NewVersion, _ byItself: Bool) -> Void = { UpdateWindowController.shared.show($0, installed: appVersion, byItself: $1) }
+    var showThankYou: () -> Void = { ThankYouWindowController.shared.show() }
+    /// One of the app's windows that wants an answer is open.
+    var isAsking: () -> Bool = {
+        ThankYouWindowController.shared.isVisible || UpdateWindowController.shared.isVisible || SupportCard.shared.isVisible
+            || SetupWindowController.shared.isVisible || PairingWindowController.shared.isVisible
+    }
     var presentError: (FriendlyError) -> Void = { $0.present() }
     let shortcuts: Shortcuts
     /// Which tools stand in the panel and in the toolbar (PanelTools.swift).
@@ -419,7 +426,7 @@ final class AppState: ObservableObject {
         let firstLaunch = isFirstLaunch
         Task {
             try? await Task.sleep(for: .seconds(2))
-            ThankYouNote.showIfDue(.launch, isFirstLaunch: firstLaunch)
+            thankIfDue(.launch, isFirstLaunch: firstLaunch)
             // A newer version? Looked for a little later, so it never competes with the start.
             try? await Task.sleep(for: .seconds(13))
             await checkForUpdateIfDue()
@@ -637,8 +644,8 @@ final class AppState: ObservableObject {
         } catch {
             mirroredSerial = nil
             recordingWanted = false
-            show(FriendlyError(title: "Couldn't start scrcpy.",
-                               advice: "Try reinstalling it with: brew reinstall scrcpy",
+            show(FriendlyError(title: "Couldn’t start the mirror.",
+                               advice: "Click “Mirror Phone” again. If it keeps happening, download Phone Mirror again from phonemirror.in and replace the copy in your Applications folder.",
                                details: error.localizedDescription))
         }
     }
@@ -702,7 +709,7 @@ final class AppState: ObservableObject {
         // It worked for a while and ended normally: a good moment for a first-time thank-you, and on
         // later days for asking for support (once a week at most; SupportCard.swift).
         if stoppedByUser || exitCode == 0, let launched, Date().timeIntervalSince(launched.startedAt) >= 30 {
-            if !capture.presentation.isPresenting { ThankYouNote.showIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch) }
+            thankIfDue(.itJustWorked, isFirstLaunch: isFirstLaunch)
             somethingWorked()
         }
         // A newer version found while mirroring waited until now, so it never interrupted.
@@ -848,26 +855,27 @@ final class AppState: ObservableObject {
         presentUpdateIfDue()
     }
 
-    /// Shows the update window by itself only when nothing else is going on: not while mirroring or
-    /// connecting, not over another of the app's windows, and not while "Later" is running.
+    /// Shows the update window by itself only when nothing else is going on, and not while "Later" is
+    /// running. A mirror that failed doesn't keep it back: the new version may be the cure.
     func presentUpdateIfDue() {
         guard let version = availableUpdate else { return }
-        let busy = isMirroring || isBusy || areas.contains { $0.isBusy } || ThankYouWindowController.shared.isVisible
-            || UpdateWindowController.shared.isVisible || SupportCard.shared.isVisible
-        guard updates.mayPresent(version, busy: busy) else { return }
-        UpdateWindowController.shared.show(version, installed: Self.appVersion)
+        guard updates.mayPresent(version, busy: !mayInterrupt) else { return }
+        showUpdate(version, true)
     }
 
     /// The "Update to …" line at the top of the menu: shows the window, "Later" or not.
     func showUpdateWindow() {
-        guard let version = availableUpdate else { return }
-        UpdateWindowController.shared.show(version, installed: Self.appVersion)
+        if let version = availableUpdate { showUpdate(version, false) }
     }
 
     var isFreeToUpdate: Bool {
         !isMirroring && !isBusy && !recordingActive && phoneWindows.isEmpty && !PhoneSending.shared.step.isBusy
             && !FileBrowser.shared.transfers.isBusy && !QuickSharePrompts.shared.isBusy && !areas.contains { $0.isBusy }
     }
+
+    /// May one of the app's windows come up by itself now? Nothing is running or being connected again, and no
+    /// other window of the app wants an answer.
+    var mayInterrupt: Bool { isFreeToUpdate && reconnecting == nil && !isAsking() }
 
     /// The "Update Now" button. Never in the middle of something: the app has to close for it.
     func updateNow(_ model: UpdateWindowModel) {

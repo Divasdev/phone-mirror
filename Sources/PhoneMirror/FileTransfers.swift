@@ -75,7 +75,7 @@ final class FileTransfers: @unchecked Sendable {
             announce("Checking the folder on your phone…")
             guard case .files(let existing, _) = adb.listBlocking(folder, serial: serial) else {
                 note(unsent: urls)
-                record(folder.title, failure: "couldn't look inside that folder on the phone, so nothing was copied")
+                record(folder.title, failure: "couldn’t look inside that folder on the phone, so nothing was copied")
                 return
             }
             var taken = Set(existing.map { Self.diskName($0.name) })
@@ -89,12 +89,12 @@ final class FileTransfers: @unchecked Sendable {
                 let original = url.lastPathComponent
                 guard Validation.isSafeFileName(original) else {
                     note(unsent: [url])
-                    record(original, failure: "its name has characters the phone can't use")
+                    record(original, failure: "its name has characters the phone can’t use")
                     continue
                 }
                 guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]) else {
                     note(unsent: [url])
-                    record(original, failure: "it can't be read on this Mac")
+                    record(original, failure: "it can’t be read on this Mac")
                     continue
                 }
                 let name = Self.freeName(for: original, taken: &taken)
@@ -326,12 +326,12 @@ final class FileTransfers: @unchecked Sendable {
         let text = result.combinedOutput.lowercased()
         let blocked = text.contains("permission denied") || text.contains("not permitted")
 
-        if text.contains("no space left") { return "there isn't enough free space" }
-        if blocked && text.contains("remote") { return "the phone doesn't allow using that folder" }
+        if text.contains("no space left") { return "there isn’t enough free space" }
+        if blocked && text.contains("remote") { return "the phone doesn’t allow using that folder" }
         if text.contains("operation not permitted") {
             return "macOS blocked that folder (allow Phone Mirror in System Settings → Privacy & Security → Files and Folders)"
         }
-        if blocked { return "that folder can't be used" }
+        if blocked { return "that folder can’t be used" }
         if text.contains("device offline") || text.contains("no devices") || text.contains("connection reset")
             || (text.contains("device") && text.contains("not found")) || text.hasSuffix("closed") {
             return "the phone was disconnected"

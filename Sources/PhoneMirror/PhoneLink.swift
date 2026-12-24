@@ -56,7 +56,7 @@ final class PhoneLink: @unchecked Sendable {
 
         var details: String {
             switch self {
-            case .refused:  return "Refused: a phone name or option that doesn't look right."
+            case .refused:  return "Refused: a phone name or option that doesn’t look right."
             case .noServer: return "The phone-side part of scrcpy is missing."
             case .couldNotCopy(let text), .couldNotStart(let text), .noPicture(let text), .lost(let text): return text
             }

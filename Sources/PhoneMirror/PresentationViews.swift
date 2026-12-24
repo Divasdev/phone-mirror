@@ -1,12 +1,20 @@
 import SwiftUI
 
-private extension View {
-    /// Nearly solid: whatever the phone shows underneath, the words stay readable.
-    func presentationSurface() -> some View {
+/// Nearly solid: whatever the phone shows underneath, the words stay readable.
+private struct PresentationSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return background(Color(nsColor: .windowBackgroundColor).opacity(0.97), in: shape)
-            .overlay(shape.strokeBorder(.primary.opacity(0.14), lineWidth: 1)).shadow(color: .black.opacity(0.25), radius: 10, y: 3)
+        content.background(Color(nsColor: .windowBackgroundColor).opacity(opaque ? 1 : 0.97), in: shape)
+            .overlay(shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.5 : 0.14), lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 10, y: 3)
     }
+}
+
+private extension View {
+    func presentationSurface() -> some View { modifier(PresentationSurface()) }
 }
 
 /// The tools of a presentation: beside the phone when there is room, at the bottom otherwise.

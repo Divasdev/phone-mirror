@@ -146,7 +146,7 @@ struct ShareCardView: View {
             HStack(alignment: .top, spacing: 14) {
                 Image(systemName: card.symbol).font(.system(size: 23, weight: .medium))
                     .foregroundStyle(tint).frame(width: 44, height: 44)
-                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(card.title).font(.system(size: 15, weight: .semibold))
                     Text(card.detail).foregroundStyle(.secondary).lineLimit(4).truncationMode(.middle)
@@ -255,6 +255,7 @@ final class QuickSharePrompts {
         cards[share.id] = (card, panel)
         arrange()
         panel.orderFrontRegardless()
+        Announcement.say("\(card.title). \(card.detail)") // the card never takes the keyboard, so nothing else tells it
     }
 
     func progress(_ id: UUID, bytes: Int64) {
@@ -276,6 +277,7 @@ final class QuickSharePrompts {
         }
         card.phase = .done(result)
         fit(id)
+        Announcement.say("\(card.title). \(card.detail)")
         // A result doesn't need to stay on screen forever.
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.close(id) }
     }

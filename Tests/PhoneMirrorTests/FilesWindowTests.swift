@@ -68,7 +68,7 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     let unplugged = browser(for: phone, connected: false)
     unplugged.reload()
     try await waitUntil { !unplugged.isLoading }
-    #expect(unplugged.notice?.hasPrefix("Phone not found.") == true)
+    #expect(unplugged.notice?.hasPrefix("No phone connected") == true)
     #expect(!unplugged.isConnected)
     unplugged.send([URL(fileURLWithPath: "/etc/hosts")])
     #expect(unplugged.resultLine == "Connect your phone first, then drop the files again.")
@@ -174,10 +174,11 @@ private func waitUntil(_ condition: () -> Bool) async throws {
         ("setup-allow.png", SetupGuide(engineFound: true, engineLine: "Included", phone: .waitingForAllow)),
         ("setup-waiting.png", SetupGuide(engineFound: true, engineLine: "scrcpy 5.0.1, included in the app", phone: .notFound)),
         ("setup-ready.png", SetupGuide(engineFound: true, engineLine: "scrcpy 5.0.1, included in the app", phone: .ready("USB cable"))),
+        ("setup-share.png", SetupGuide(engineFound: true, engineLine: "Included", phone: .notFound)),
         ("setup-no-engine.png", SetupGuide(engineFound: false, engineLine: "Not found on this Mac", phone: .notFound)),
     ]
     for (name, guide) in states {
-        if guide.engineFound && name != "setup-choice.png" { guide.route = .usb }
+        if guide.engineFound && name != "setup-choice.png" { guide.route = name == "setup-share.png" ? .share : .usb }
         let host = NSHostingView(rootView: SetupView().environmentObject(guide))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 560),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -424,6 +425,11 @@ func savePicture(of window: NSWindow, to file: URL) throws {
     let image = try #require(context.makeImage())
     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try png.write(to: file)
+    // PHONEMIRROR_SPOKEN=1 writes next to every picture what VoiceOver finds in that window.
+    if ProcessInfo.processInfo.environment["PHONEMIRROR_SPOKEN"] != nil {
+        let lines = try Spoken.now(in: window).map(\.line).joined(separator: "\n")
+        try lines.write(to: file.deletingPathExtension().appendingPathExtension("txt"), atomically: true, encoding: .utf8)
+    }
 }
 
 /// Whether the middle part of a picture, without the title bar, has one colour only.

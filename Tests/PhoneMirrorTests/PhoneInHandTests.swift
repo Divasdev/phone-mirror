@@ -105,8 +105,8 @@ private func wait(_ condition: () -> Bool) async throws {
 @Test func whatWentWrongWithACopyIsSaid() {
     var summary = FileTransfers.Summary(copied: 2)
     #expect(PhoneSending.result(of: summary) == .sent)
-    summary.failures = ["a.txt: there isn't enough free space", "b.txt: the phone was disconnected"]
-    #expect(PhoneSending.result(of: summary) == .failed("2 copied, but a.txt: there isn't enough free space (and 1 more)"))
+    summary.failures = ["a.txt: there isn’t enough free space", "b.txt: the phone was disconnected"]
+    #expect(PhoneSending.result(of: summary) == .failed("2 copied, but a.txt: there isn’t enough free space (and 1 more)"))
     summary.cancelled = true
     #expect(PhoneSending.result(of: summary) == .stopped)
 }

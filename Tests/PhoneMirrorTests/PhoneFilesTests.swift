@@ -85,7 +85,7 @@ import UniformTypeIdentifiers
         FileTransfers.reason(from: ProcessResult(exitCode: 1, stdout: "", stderr: text, timedOut: timedOut))
     }
     #expect(reason("adb: error: failed to copy 'a' to 'b': remote No space left on device").contains("free space"))
-    #expect(reason("adb: error: failed to copy: remote couldn't create file: Permission denied").contains("phone doesn't allow"))
+    #expect(reason("adb: error: failed to copy: remote couldn't create file: Permission denied").contains("phone doesn’t allow"))
     #expect(reason("adb: error: cannot create 'x': Operation not permitted").contains("macOS blocked"))
     #expect(reason("adb: device 'FAKE123' not found") == "the phone was disconnected")
     #expect(reason("adb: error: something new") == "something new")

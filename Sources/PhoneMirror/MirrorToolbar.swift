@@ -182,8 +182,7 @@ struct MirrorToolbarView: View {
         }
         .contextMenu { Button("Customize Toolbar…") { PreferencesWindow.shared.show(.tools) } }
         .padding(.vertical, 7).padding(.horizontal, 5)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.8))
+        .floatingSurface(radius: 14)
         .fixedSize()
     }
 

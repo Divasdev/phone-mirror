@@ -15,12 +15,12 @@ struct FriendlyError {
         FriendlyError(
             title: "Phone not found.",
             advice: """
-            Check:
-            • Plug in the USB cable, or
-            • Make sure the Mac and phone are on the same Wi-Fi, and
-            • USB debugging is still ON in Developer options.
-            If you rebooted the phone, plug in the cable and click “Go Wireless” again.
-            """,
+            With the cable: plug it in, unlock the phone, and check that USB debugging is on in Developer options.
+            Without it: the phone and this Mac need the same Wi-Fi, and Wireless debugging has to be on in \
+            Developer options. Restarting the phone usually switches it off. If you used “Go Wireless”, plug in the \
+            cable once and click it again.
+            """ + (looksBlockedByMacOS(details)
+                   ? "\nmacOS may also be blocking it: allow Phone Mirror in System Settings → Privacy & Security → Local Network." : ""),
             details: details)
     }
 
@@ -45,19 +45,17 @@ struct FriendlyError {
             details: details)
     }
 
-    /// adb's words when macOS refused to let it reach an address on the local network.
+    /// adb's words when macOS refused to let it reach an address on the local network. macOS 14 doesn't ask about
+    /// that and has no such settings page: there it really is the network.
     static func looksBlockedByMacOS(_ adbOutput: String) -> Bool {
-        adbOutput.localizedCaseInsensitiveContains("No route to host")
+        guard #available(macOS 15, *) else { return false }
+        return adbOutput.localizedCaseInsensitiveContains("No route to host")
     }
 
     static let toolsMissing = FriendlyError(
-        title: "scrcpy or adb is missing.",
-        advice: """
-        Phone Mirror only runs these tools from Homebrew (/opt/homebrew).
-        Install them with:
-          brew install scrcpy
-          brew install --cask android-platform-tools
-        """)
+        title: "A part of Phone Mirror is missing.",
+        advice: "Download Phone Mirror again from phonemirror.in and replace the copy in your Applications folder. Your settings stay.",
+        details: "No scrcpy, no adb: the copies inside the app are missing or were changed, and there are none in /opt/homebrew.")
 
     /// Turn scrcpy's output into a helpful message.
     static func fromScrcpy(exitCode: Int32, output: String) -> FriendlyError {
@@ -72,8 +70,16 @@ struct FriendlyError {
                 advice: "On Xiaomi/POCO phones, turn ON “USB debugging (Security settings)” in Developer options (it needs a SIM and a Mi account sign-in), then restart mirroring.",
                 details: output)
         }
-        if text.contains("could not find any adb device") || text.contains("no devices")
-            || text.contains("device offline") || text.contains("not found") {
+        if text.contains("recording failed to") {
+            return FriendlyError(
+                title: "The recording stopped, and the mirror with it.",
+                advice: "The video couldn’t be saved. Your Mac’s disk may be full, or the folder for recordings can’t be used. Make some room or choose another folder in Settings → Tools, then try again.",
+                details: output)
+        }
+        // Only when it is the phone that isn't there: "Main display not found" is something else.
+        if text.contains("could not find any adb device") || text.contains("could not find adb device") || text.contains("no devices")
+            || text.contains("device offline") || text.contains("could not be connected (state=")
+            || text.range(of: #"device (\S+ )?not found"#, options: .regularExpression) != nil {
             return .phoneNotFound(details: output)
         }
         if exitCode == 2 {
@@ -84,7 +90,7 @@ struct FriendlyError {
         }
         return FriendlyError(
             title: "Mirroring stopped unexpectedly.",
-            advice: "Try unplugging and replugging the cable, or choose “Low latency (Wi-Fi)” under Video quality. Click “Show Details” to see scrcpy’s message.",
+            advice: "Try unplugging and replugging the cable, or choose “Low latency” under Video quality. Click “Show Details” to see the technical message.",
             details: output)
     }
 

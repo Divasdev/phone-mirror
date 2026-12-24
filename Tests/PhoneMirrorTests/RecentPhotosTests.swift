@@ -252,3 +252,49 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
     try await snap("photos-empty.png")
     window.close()
 }
+
+/// The window looks again whenever it comes to the front: the bar must not move or cut its words then, not even in the smallest window.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func lookingAgainDoesNotSqueezeTheButtons() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.add("DCIM/Camera/IMG_1.jpg", data: TestPicture.file(.jpeg, 120, 90, hue: 0.3, orientation: 1), modified: day(0))
+    let photos = photos(on: phone)
+    photos.reload()
+    try await soon { !photos.isLoading && !photos.sections.isEmpty }
+    let window = pictureWindow(RecentPhotosView().environmentObject(photos), title: "Recent Photos", size: NSSize(width: 1000, height: 400))
+    defer { window.close() }
+    func width() throws -> CGFloat { try #require(try Spoken.now(in: window).first { $0.name == "Save to Downloads" }).size.width }
+    let whole = try width()
+    window.setContentSize(NSSize(width: 770, height: 400))
+    #expect(try width() == whole)
+    photos.reload()
+    #expect(photos.isLoading)
+    #expect(try width() == whole)
+}
+
+/// Making the window wider or narrower keeps the photos close together: they used to stay at their old size, with wide gaps.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func photosFillTheRowAfterResizingTheWindow() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let data = TestPicture.file(.jpeg, 120, 90, hue: 0.3, orientation: 1)
+    for index in 0..<14 { try phone.add("DCIM/Camera/IMG_\(index).jpg", data: data, modified: day(0)) }
+    let photos = photos(on: phone)
+    photos.reload()
+    try await soon { !photos.isLoading && !photos.sections.isEmpty }
+    let window = pictureWindow(RecentPhotosView().environmentObject(photos), title: "Recent Photos", size: NSSize(width: 780, height: 560))
+    defer { window.close() }
+    func grid(in view: NSView) -> NSCollectionView? { (view as? NSCollectionView) ?? view.subviews.lazy.compactMap { grid(in: $0) }.first }
+    let content = try #require(window.contentView)
+    try await soon { grid(in: content)?.numberOfSections == 1 }
+    let view = try #require(grid(in: content))
+    for width in [780.0, 1000, 800, 1300, 780] {
+        window.setContentSize(NSSize(width: width, height: 560))
+        content.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        content.layoutSubtreeIfNeeded()
+        let first = view.frameForItem(at: 0), second = view.frameForItem(at: 1)
+        #expect(second.minX - first.maxX < 9, "\(Int(width)) points wide: photos of \(Int(first.width)), a gap of \(Int(second.minX - first.maxX))")
+    }
+}

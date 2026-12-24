@@ -53,7 +53,8 @@ private struct GroupSurface: ViewModifier {
 struct ControlPress: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(!enabled ? 0.48 : configuration.isPressed ? 0.62 : 1)
+        // The whole frame of the label can be clicked, not only its letters and lines.
+        configuration.label.contentShape(Rectangle()).opacity(!enabled ? 0.48 : configuration.isPressed ? 0.62 : 1)
     }
 }
 

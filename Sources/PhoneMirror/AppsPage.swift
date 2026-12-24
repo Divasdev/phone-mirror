@@ -44,6 +44,7 @@ extension AppState {
 /// Everything that can be done with one phone app, the same wherever it is shown.
 struct AppMenu: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.leavePanel) private var leavePanel
     let app: PhoneApp
 
     var body: some View {
@@ -58,7 +59,7 @@ struct AppMenu: View {
         } else {
             Button("Pin to the Panel") { state.toggleFavorite(app) }.disabled(state.favorites.count >= AppState.maxFavorites)
         }
-        Button("Add to Mac…") { state.mac.dock.add(app, state) }.disabled(state.mac.dock.adding != nil)
+        Button("Add to Mac…") { state.mac.dock.add(app, state); leavePanel() }.disabled(state.mac.dock.adding != nil)
     }
 }
 
@@ -207,7 +208,7 @@ struct AppsPage: View {
                 if state.isLoadingApps {
                     ProgressView().controlSize(.small)
                 } else if state.appsForCurrentPhone != nil {
-                    Button { state.loadApps() } label: { Image(systemName: "arrow.clockwise") }
+                    Button { state.loadApps() } label: { Image(systemName: "arrow.clockwise").frame(width: 26, height: 26) }
                         .help("Read the list again").accessibilityLabel("Refresh Apps")
                 }
             }.frame(height: 26)

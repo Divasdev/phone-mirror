@@ -205,14 +205,14 @@ final class FileBrowser: ObservableObject {
     }
 
     private func show(_ listing: FolderListing?, devices: [Device]) {
-        guard adb != nil else { return showNotice("adb is missing.\nInstall it with: brew install --cask android-platform-tools") }
+        guard adb != nil else { return showNotice("A part of Phone Mirror is missing.\nDownload it again from phonemirror.in.") }
         guard let phone else {
             linkLine = ""
             phoneName = ""
             if devices.contains(where: { $0.state == "unauthorized" }) {
-                return showNotice("Unlock your phone and tap “Allow”,\nthen click ↻")
+                return showNotice("Allow this Mac on your phone\nUnlock the phone, tap “Allow”, then click Refresh.")
             }
-            return showNotice("Phone not found.\nPlug in the USB cable (or connect wirelessly from the menu bar icon), then click ↻")
+            return showNotice("No phone connected\nPlug in the USB cable, or connect over Wi-Fi from the menu bar icon. Then click Refresh.")
         }
         phoneName = phone.shownName
         linkLine = phone.connection == .usb ? "USB cable"

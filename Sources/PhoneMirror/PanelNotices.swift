@@ -15,6 +15,8 @@ struct PanelNotice: Identifiable {
     /// What a click does, and the button's own title when the text isn't the button.
     var action: (() -> Void)?
     var button: String?
+    /// The click opens a window, which the panel would cover: it goes away.
+    var opensWindow = false
 
     /// Splits the notices into those shown as lines and those behind "more".
     static func arrange(_ all: [PanelNotice], room: Int = 3) -> (shown: [PanelNotice], more: [PanelNotice]) {
@@ -54,11 +56,12 @@ extension AppState {
             list.append(.init(id: "hotspot", text: "Using your phone’s mobile data.", symbol: "personalhotspot"))
         }
         if let file = lastCapture {
-            list.append(.init(id: "capture", text: "Show “\(file.lastPathComponent)”", symbol: "photo", action: { [weak self] in self?.showLastCapture() }))
+            list.append(.init(id: "capture", text: "Show “\(file.lastPathComponent)”", symbol: "photo", action: { [weak self] in self?.showLastCapture() },
+                              opensWindow: true))
         }
         if let update = availableUpdate {
             list.append(.init(id: "update", text: "Update to Phone Mirror \(update.version)…", symbol: "arrow.down.circle",
-                              action: { [weak self] in self?.showUpdateWindow() }))
+                              action: { [weak self] in self?.showUpdateWindow() }, opensWindow: true))
         }
         if visibility != .off, let line = quickShareLine {
             if case .failed = quickShareStatus {} else {
@@ -98,6 +101,7 @@ struct RecordingBanner: View {
                 Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill").font(.system(size: 14, weight: .semibold))
                     .symbolEffect(.pulse, options: .repeating, isActive: !still && !paused).accessibilityHidden(true)
                 Text(paused ? "Paused" : recording.startedAt == nil ? "Starting to record…" : "Recording").fontWeight(.semibold)
+                    .help("While recording, sound, quality and On top can’t be changed.")
                 RecordingTimeLabel(clock: recording.clock).font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
                 Button { paused ? state.resumeRecording() : state.pauseRecording() } label: {
@@ -113,7 +117,6 @@ struct RecordingBanner: View {
         .font(.system(size: 11.5)).lineLimit(1).foregroundStyle(.white)
         .padding(.leading, 10).padding(.trailing, 6).frame(height: 32)
         .background((paused ? Color(red: 0.42, green: 0.32, blue: 0.34) : Color(red: 0.75, green: 0.13, blue: 0.18)).gradient, in: shape)
-        .help("While recording, sound, quality and On top can’t be changed.")
     }
 
     private func key(_ content: some View) -> some View {
@@ -124,6 +127,7 @@ struct RecordingBanner: View {
 
 struct PanelNotices: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.leavePanel) private var leavePanel
     let connected: Bool
     var room = 3
 
@@ -134,7 +138,7 @@ struct PanelNotices: View {
             if !more.isEmpty {
                 Menu {
                     ForEach(more) { notice in
-                        if let action = notice.action {
+                        if let action = action(of: notice) {
                             Button(notice.button.map { "\(notice.text) \($0)" } ?? notice.text, action: action)
                         } else {
                             Text(notice.text)
@@ -154,6 +158,11 @@ struct PanelNotices: View {
         .padding(.horizontal, 5).padding(.top, shown.isEmpty ? 0 : 11)
     }
 
+    private func action(of notice: PanelNotice) -> (() -> Void)? {
+        guard let action = notice.action, notice.opensWindow else { return notice.action }
+        return { action(); leavePanel() }
+    }
+
     private func line(_ notice: PanelNotice) -> some View {
         HStack(spacing: 7) {
             if notice.isBusy {
@@ -161,18 +170,27 @@ struct PanelNotices: View {
             } else if let symbol = notice.symbol {
                 Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 17).accessibilityHidden(true)
             }
-            if let action = notice.action, notice.button == nil {
+            if let action = action(of: notice), notice.button == nil {
                 Button(action: action) { Text(notice.text).lineLimit(1).truncationMode(.middle) }.foregroundStyle(.blue)
             } else {
                 Text(notice.text).lineLimit(notice.tone == .warning || notice.isBusy ? 2 : 1)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let action = notice.action, let title = notice.button {
+            if let action = action(of: notice), let title = notice.button {
                 Spacer(minLength: 4)
                 Button(title, action: action).foregroundStyle(.blue).fontWeight(.semibold).disabled(state.isBusy)
             }
         }
         .foregroundStyle(notice.tone == .warning ? AnyShapeStyle(Color.caution) : notice.tone == .recording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         .help(notice.text)
+    }
+}
+
+/// Puts the panel away. It lies above every window, so whatever opens one calls this; outside the panel it does nothing.
+private struct LeavePanel: EnvironmentKey { static let defaultValue: @MainActor () -> Void = {} }
+extension EnvironmentValues {
+    var leavePanel: @MainActor () -> Void {
+        get { self[LeavePanel.self] }
+        set { self[LeavePanel.self] = newValue }
     }
 }
