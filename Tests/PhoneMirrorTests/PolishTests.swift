@@ -98,6 +98,7 @@ struct Spoken {
     }
     let lost = FriendlyError.phoneNotFound().advice
     #expect(lost.contains("Wireless debugging") && lost.contains("same Wi-Fi") && !lost.contains("Local Network"))
+    #expect(lost.contains("carries data") && lost.contains("Auto Blocker")) // the two reasons nobody thinks of
     #expect(FriendlyError.phoneNotFound(details: "failed to connect to '192.168.0.10:5555': No route to host").advice.contains("Local Network"))
 }
 

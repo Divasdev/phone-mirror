@@ -15,7 +15,9 @@ struct FriendlyError {
         FriendlyError(
             title: "Phone not found.",
             advice: """
-            With the cable: plug it in, unlock the phone, and check that USB debugging is on in Developer options.
+            With the cable: use one that carries data, not only power. Unlock the phone, and check that USB debugging is \
+            on in Developer options. On a Samsung, is it greyed out? Switch off Settings → Security and privacy → Auto \
+            Blocker first.
             Without it: the phone and this Mac need the same Wi-Fi, and Wireless debugging has to be on in \
             Developer options. Restarting the phone usually switches it off. If you used “Go Wireless”, plug in the \
             cable once and click it again.
