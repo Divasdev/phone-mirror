@@ -263,11 +263,17 @@ private final class PresentationBench {
     }
     presentation.drawing.tool = nil
 
-    // Full screen and back, without a new connection.
+    // Full screen and back, without a new connection, and in the same window: that is what others see in a video call.
     #expect(!presentation.displays.isEmpty)
+    let window = try #require(presentation.window), frame = window.frame, style = window.styleMask
     #expect(bench.key("f") && presentation.isFullScreen && presentation.stage === stage)
+    #expect(presentation.window === window && window.contentView === stage && window.styleMask == .borderless && window.level == PresentationWindow.above)
+    #expect(NSScreen.screens.contains { $0.frame == window.frame && $0.displayID == presentation.displayID })
+    presentation.fill(presentation.displays[0].id) // another display, straight from the first one
     presentation.leaveFullScreen()
-    #expect(!presentation.isFullScreen && bench.links.count == 1)
+    #expect(!presentation.isFullScreen && presentation.displayID == nil && bench.links.count == 1)
+    #expect(presentation.window === window && window.contentView === stage && window.styleMask == style && window.level == .normal)
+    #expect(window.frame == frame && window.titlebarAppearsTransparent && window.titleVisibility == .hidden)
 
     // The mirror can be brought back meanwhile, and one that starts again is hidden again.
     presentation.hidesMirror = false

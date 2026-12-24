@@ -68,8 +68,7 @@ final class Presentation: ObservableObject {
     private var hidden: pid_t?
     private var idle: Task<Void, Never>?
     private var lastMove = Date.distantPast
-    /// Keeps the display awake while there is something to see.
-    private(set) var activity: NSObjectProtocol?
+    private var activity: NSObjectProtocol?
     private var screens: NSObjectProtocol?
     /// An error of the rest of the app that came up meanwhile. It is shown at the end, not to the audience.
     private var held: FriendlyError?
@@ -124,7 +123,7 @@ final class Presentation: ObservableObject {
         line.onState = { [weak self] in self?.changed($0) }
         self.line = line
         phase = .connecting
-        keepAwake(true)
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Presenting the phone’s screen")
         screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }
@@ -158,7 +157,8 @@ final class Presentation: ObservableObject {
         windowed = nil
         stage = nil
         isFullScreen = false
-        keepAwake(false)
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
         if let screens { NotificationCenter.default.removeObserver(screens) }
         screens = nil
         unhideMirror()
@@ -166,15 +166,6 @@ final class Presentation: ObservableObject {
         if let held {
             self.held = nil
             showHeld(held)
-        }
-    }
-
-    private func keepAwake(_ on: Bool) {
-        if on, activity == nil {
-            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Presenting the phone’s screen")
-        } else if !on, let activity {
-            ProcessInfo.processInfo.endActivity(activity)
-            self.activity = nil
         }
     }
 
@@ -195,12 +186,9 @@ final class Presentation: ObservableObject {
         showControls()
         switch state {
         case .live: Announcement.say("Presenting \(phoneName)")
-        case .lost:
-            keepAwake(false) // a window left like this would keep the display on for days
-            return Announcement.say("The connection to the phone was lost")
+        case .lost: Announcement.say("The connection to the phone was lost")
         default:    break
         }
-        keepAwake(true)
     }
 
     func tryAgain() { line?.tryAgain() }
@@ -431,10 +419,8 @@ final class Presentation: ObservableObject {
                 }
                 return true
             }
-            // Many keyboards (a German one, for example) have [ \ ] only together with Option.
-            let withOption = flags == .option && !isTyping && ["[", "\\", "]"].contains(event.characters)
-            guard flags.isEmpty || withOption else { return false }
-            let letter = withOption ? event.characters! : Self.letter(event)
+            guard flags.isEmpty else { return false }
+            let letter = Self.letter(event)
             if letter == "\u{1b}" {
                 run(.leave)
                 return true
