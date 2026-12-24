@@ -247,6 +247,28 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     #expect(setup.clipboard.sync == .off && !setup.links[1].isOpen)
 }
 
+/// Letters like "é" are typed on the phone through its clipboard. The Mac's clipboard doesn't become that letter.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func whatTheAppTypesOnThePhoneStaysThere() async throws {
+    let setup = try Setup()
+    defer { setup.end() }
+    setup.clipboard.expectEcho("é") // nothing is shared: nothing to remember
+    setup.clipboard.syncIsWanted = true
+    setup.clipboard.follow(setup.pixel(mirrored: true))
+    try await soon { setup.clipboard.isSyncing }
+    let link = setup.links[0]
+    setup.copy("mine")
+    // Typed faster than the phone reports it.
+    for letter in ["é", "ü", "ü", "é"] { setup.clipboard.expectEcho(letter) }
+    for letter in ["é", "ü", "é"] { link.onClipboard?(letter) } // the same text twice is reported once
+    #expect(setup.macText == "mine")
+    // Really copied on the phone, also when it is such a letter.
+    link.onClipboard?("ü")
+    #expect(setup.macText == "ü")
+    link.onClipboard?("a text")
+    #expect(setup.macText == "a text")
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(1))) func sharedTextsDoNotGoRoundInCircles() async throws {
     let setup = try Setup()

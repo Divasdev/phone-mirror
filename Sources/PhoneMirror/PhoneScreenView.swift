@@ -95,9 +95,15 @@ final class PhoneScreenView: NSView {
     override func scrollWheel(with event: NSEvent) {
         guard isInteractive, let link,
               let point = Self.pointInPicture(convert(event.locationInWindow, from: nil), picture: pictureSize, bounds: bounds) else { return }
-        let scale = event.hasPreciseScrollingDeltas ? 0.1 : 1.0
-        let amount = CGVector(dx: event.scrollingDeltaX * scale, dy: event.scrollingDeltaY * scale)
+        let amount = Self.scroll(event)
         if amount.dx != 0 || amount.dy != 0 { link.send(.scroll(amount, at: point, in: pictureSize)) }
+    }
+
+    /// How far the phone scrolls, the same as in the mirror window. Sideways Android counts the other way round, and one
+    /// click of a mouse wheel turned slowly is only 0.1 for macOS, which the phone would hardly show: it counts as one.
+    static func scroll(_ event: NSEvent) -> CGVector {
+        func amount(_ value: CGFloat) -> CGFloat { event.hasPreciseScrollingDeltas ? value * 0.1 : value.rounded(.awayFromZero) }
+        return CGVector(dx: -amount(event.scrollingDeltaX), dy: amount(event.scrollingDeltaY))
     }
 
     override func keyDown(with event: NSEvent) {
@@ -107,7 +113,9 @@ final class PhoneScreenView: NSView {
             link.send(.key(key, down: false))
         } else if let text = event.characters, !text.isEmpty, !text.unicodeScalars.contains(where: { $0.value < 0x20 || (0xF700...0xF8FF).contains($0.value) }) {
             // The phone's key map only knows plain letters; everything else goes in through its clipboard.
-            if text.allSatisfy(\.isASCII) { link.send(.type(text)) } else { Task { _ = await link.setPhoneClipboard(text, pasting: true) } }
+            guard !text.allSatisfy(\.isASCII) else { return link.send(.type(text)) }
+            link.onTypedPaste?(text)
+            Task { _ = await link.setPhoneClipboard(text, pasting: true) }
         }
     }
 

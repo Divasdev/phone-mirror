@@ -169,8 +169,6 @@ struct KeyCombo: Equatable {
 final class Shortcuts: ObservableObject {
     @Published private(set) var isOn: Bool
     @Published private(set) var combos: [ShortcutAction: KeyCombo] = [:]
-    /// Keys that macOS wouldn't give us, because another app has them.
-    @Published private(set) var taken: Set<ShortcutAction> = []
     /// VoiceOver uses ⌃⌥⌘ and a letter to move around, and people who can't see the screen need those keys.
     @Published var voiceOverIsOn = false {
         didSet { if voiceOverIsOn != oldValue { register() } }
@@ -178,6 +176,8 @@ final class Shortcuts: ObservableObject {
     private var voiceOver: NSKeyValueObservation?
 
     var perform: (ShortcutAction) -> Void = { _ in }
+    /// The phone is being looked for: the same keys pressed again do nothing more.
+    var isLooking = false
     private let defaults: UserDefaults
     private var registered: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
@@ -250,14 +250,14 @@ final class Shortcuts: ObservableObject {
 
     private func register() {
         unregister()
-        taken = []
         guard started, isOn else { return }
         installHandler()
         for (action, combo) in active {
             var key: EventHotKeyRef?
             let id = EventHotKeyID(signature: 0x504D4952, id: action.rawValue) // "PMIR"
+            // Not exclusively: an app that uses the same keys gets them as well, and macOS doesn't say that there is one.
             let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &key)
-            if status == noErr, let key { registered.append(key) } else { taken.insert(action) }
+            if status == noErr, let key { registered.append(key) }
         }
     }
 
@@ -293,7 +293,17 @@ extension AppState {
         case .record:
             if recordingWanted { stopRecording() } else { startRecording() }
         default:
-            if let tool = action.tool { use(tool) }
+            guard let tool = action.tool, !shortcuts.isLooking else { return }
+            // Without the panel or a mirror, nobody has looked which phone is there now. Ending something needs no phone,
+            // and neither does the window with the captures.
+            guard tool != .captures, mirroredSerial == nil, self.tool(tool)?.isOn == false else { return use(tool) }
+            shortcuts.isLooking = true
+            Task {
+                await adbStart?.value // the app may have started a moment ago
+                await refresh()
+                shortcuts.isLooking = false
+                use(tool)
+            }
         }
     }
 }
@@ -312,10 +322,6 @@ struct ShortcutsView: View {
                     ShortcutField(shortcuts: shortcuts, action: action)
                 }.disabled(!shortcuts.isOn)
             }
-        }
-        if !shortcuts.taken.isEmpty {
-            Label("Another app already uses \(shortcuts.taken.compactMap { shortcuts.combos[$0]?.label }.sorted().joined(separator: ", ")). Choose different keys.",
-                  systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Color.caution)
         }
         if shortcuts.voiceOverIsOn, shortcuts.isOn, shortcuts.active != shortcuts.combos {
             Label("VoiceOver is on and needs the standard keys, so they are paused here. Keys you choose yourself work.",
@@ -339,12 +345,16 @@ struct ShortcutField: View {
     @MainActor
     final class Recorder: ObservableObject {
         @Published var listening = false
-        private var monitor: Any?
+        private var monitor: Any?, leaving: NSObjectProtocol?
 
         func listen(for action: ShortcutAction, in shortcuts: Shortcuts) {
             guard !listening else { return stop(shortcuts) }
             shortcuts.pause()
             listening = true
+            // Whoever goes to another app has forgotten about it, and the shortcuts have to work there.
+            leaving = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop(shortcuts) }
+            }
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
                 guard let self else { return event }
                 guard event.type == .keyDown else { // a click anywhere else: never mind
@@ -362,6 +372,8 @@ struct ShortcutField: View {
         func stop(_ shortcuts: Shortcuts) {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+            if let leaving { NotificationCenter.default.removeObserver(leaving) }
+            leaving = nil
             guard listening else { return }
             listening = false
             shortcuts.resume()

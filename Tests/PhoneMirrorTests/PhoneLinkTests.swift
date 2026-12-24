@@ -179,6 +179,61 @@ private func waitUntil(_ seconds: Double = 8, _ condition: () -> Bool) async -> 
     #expect(PhoneScreenView.pointInPicture(.zero, picture: .zero, bounds: bounds, clamped: true) == nil)
 }
 
+/// Like the mirror window: sideways Android counts the other way round, and a slow click of a wheel (0.1 for macOS) is a whole one.
+@MainActor
+@Test func scrollingGoesTheSameWayAsInTheMirror() throws {
+    func scroll(_ units: CGScrollEventUnit, x: Double, y: Double) throws -> CGVector {
+        let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: units, wheelCount: 2, wheel1: Int32(y), wheel2: Int32(x), wheel3: 0))
+        if units == .line {
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: y)
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: x)
+        }
+        return PhoneScreenView.scroll(try #require(NSEvent(cgEvent: event)))
+    }
+    #expect(try scroll(.pixel, x: 30, y: -20) == CGVector(dx: -3, dy: -2)) // two fingers on a trackpad
+    #expect(try scroll(.line, x: 0, y: 0.1) == CGVector(dx: 0, dy: 1))
+    #expect(try scroll(.line, x: 0, y: -0.1) == CGVector(dx: 0, dy: -1))
+    #expect(try scroll(.line, x: 0.1, y: 0) == CGVector(dx: -1, dy: 0))
+    #expect(try scroll(.line, x: 0, y: 3) == CGVector(dx: 0, dy: 3))
+}
+
+/// The phone may send a little more than this Mac may send to it.
+@Test(.timeLimit(.minutes(1))) func theLongestClipboardOfAPhoneArrives() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let longest = (1 << 18) - 5
+    try phone.set("clipboard.txt", String(repeating: "x", count: longest))
+    let link = PhoneLink(adb: phone.adb, serial: phone.serial, options: .init(control: true), server: server)
+    try await link.open()
+    #expect(await link.phoneClipboard(timeout: 20)?.utf8.count == longest)
+    #expect(link.isOpen)
+    // More than that never comes from a phone.
+    try phone.set("clipboard.txt", String(repeating: "x", count: longest + 1))
+    #expect(await link.phoneClipboard(timeout: 20) == nil)
+    #expect(!link.isOpen)
+}
+
+/// "é" goes in through the phone's clipboard, and whoever shares the clipboard hears about it first. "e" is simply typed.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func aTypedAccentIsAnnouncedBeforeItGoesThroughTheClipboard() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let link = PhoneLink(adb: phone.adb, serial: phone.serial, options: .init(control: true), server: server)
+    var announced: [String] = []
+    link.onTypedPaste = { announced.append($0) }
+    try await link.open()
+    defer { link.close() }
+    let view = PhoneScreenView(frame: NSRect(x: 0, y: 0, width: 100, height: 200))
+    view.show(link)
+    for letter in ["e", "é"] {
+        view.keyDown(with: try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                                        characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: 14)))
+    }
+    #expect(announced == ["é"])
+    #expect(await waitUntil { phone.has("clipboard.txt") })
+    #expect(await link.phoneClipboard() == "é")
+}
+
 @Test func theServerIsToldTheRightVersion() {
     #expect(PhoneLink.Server.version("scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>\n\nDependencies") == "5.0.1")
     #expect(PhoneLink.Server.version("scrcpy 5.0.1;reboot") == nil)

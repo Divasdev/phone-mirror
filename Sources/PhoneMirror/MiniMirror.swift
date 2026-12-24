@@ -196,6 +196,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
                                                                      control: true, wake: !withMirror), server: server)
         self.link = link
         content.screen.show(link)
+        link.onTypedPaste = { [weak state] text in MainActor.assumeIsolated { state?.share.clipboard.expectEcho(text) } }
         let draw = link.onFrame, first = FirstOnly()
         // Weakly: a link that held itself would stay in memory for good, with its picture.
         link.onFrame = { [weak self, weak link] frame in
@@ -228,6 +229,9 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         self.link = nil
         guard !isAsleep, phase != .startingMirror else { return }
         if withMirror, !state.isMirroring { return mirrorHasGone() }
+        // A phone that can't make a second video hangs up before the first picture. That isn't a bad cable.
+        var problem = problem
+        if !wasLive, case .lost(let text) = problem { problem = .noPicture(text) }
         // It worked for a while: start counting again. Not when it breaks right away every time.
         if let liveSince, Date().timeIntervalSince(liveSince) > 5 { tries = 0 }
         liveSince = nil

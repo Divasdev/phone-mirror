@@ -385,6 +385,35 @@ private final class MiniTest {
     #expect(MiniMirror.words(.noPicture(""), isConnected: false, withMirror: true) == "Your phone isn’t connected.")
 }
 
+/// The app was started with the Mac and its panel never opened: it doesn't know yet that a phone is there.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func theKeysLookForThePhoneFirst() async throws {
+    let test = try MiniTest()
+    defer { test.end() }
+    test.state.devices = []
+    #expect(test.state.tool(.miniMirror)?.isEnabled == false)
+    test.state.perform(.miniMirror)
+    test.state.perform(.miniMirror) // pressed again while the phone is being looked for: still one window, and it stays
+    #expect(await waitFor { test.mini.phase == .live })
+    #expect(test.state.currentPhone?.serial == test.phone.serial && test.problems.isEmpty)
+    #expect(test.mini.link?.onTypedPaste != nil)
+    test.state.perform(.miniMirror) // closing needs no phone
+    #expect(!test.mini.isOpen)
+}
+
+/// A phone that can't make a second video hangs up before the first picture.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aPhoneThatRefusesASecondVideoIsNotABrokenConnection() async throws {
+    let test = try MiniTest()
+    defer { test.end() }
+    try test.phone.set("link-no-picture", "")
+    #expect(await test.startMirror())
+    test.state.use(.miniMirror)
+    #expect(await waitFor { if case .lost = test.mini.phase { true } else { false } })
+    #expect(test.mini.phase == .lost("Your phone didn’t send a picture. Some phones can’t send two at once."))
+    #expect(test.state.isMirroring && test.hidden.isEmpty) // the big mirror stays where it is
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(2))) func theKeyboardMovesAndSizesIt() async throws {
     let test = try MiniTest()

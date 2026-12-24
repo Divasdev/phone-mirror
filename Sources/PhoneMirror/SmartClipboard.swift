@@ -275,6 +275,8 @@ final class SmartClipboard: ObservableObject {
     private var timer: Timer?
     /// Which text is on which side, as a fingerprint: the text itself isn't kept.
     private var onPhone: Data?, onMac: Data?
+    /// Texts of the app's own that the phone is going to report, the same way.
+    private var echoes: [Data] = []
     private var lastChange = 0
     private var announced: Set<String> = []
 
@@ -345,7 +347,7 @@ final class SmartClipboard: ObservableObject {
         let link = syncLink
         syncLink = nil // first, so that its end isn't taken for a broken line
         link?.close()
-        (onPhone, onMac) = (nil, nil)
+        (onPhone, onMac, echoes) = (nil, nil, [])
     }
 
     /// Something new on the Mac's clipboard? Asking for its number neither reads it nor makes macOS ask.
@@ -365,9 +367,23 @@ final class SmartClipboard: ObservableObject {
         Task { _ = await setText(text, on: link, pasting: false) }
     }
 
+    /// Another part of the app is about to put this text on the phone's clipboard, only to type it there (an "é" in the
+    /// Mini Mirror). The phone reports it like something that was copied, but the Mac's clipboard has to stay as it is.
+    func expectEcho(_ text: String) {
+        let new = mark(text)
+        // What is on the phone's clipboard already isn't reported again.
+        guard syncLink != nil, (echoes.last ?? onPhone) != new else { return }
+        echoes = echoes.suffix(19) + [new]
+    }
+
     private func phoneCopied(_ text: String) {
         guard syncLink != nil, !text.isEmpty, text.utf8.count <= Self.longestSynced else { return }
         let new = mark(text)
+        if let echo = echoes.firstIndex(of: new) {
+            echoes.removeSubrange(...echo)
+            onPhone = new
+            return
+        }
         // The phone also reports what was put there from here.
         guard new != onPhone else { return }
         onPhone = new
