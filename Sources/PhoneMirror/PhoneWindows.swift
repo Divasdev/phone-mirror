@@ -316,8 +316,9 @@ enum AppRefusal: Equatable {
     /// A fixed line for the phone: which app is in front on each display. It only reads.
     static let question = "dumpsys activity activities | grep -E '^ *Display #|ResumedActivity'"
 
-    /// The answer has a line for each display, and under it the app in front there:
-    /// "Display #0 (activities from top to bottom):", "  mResumedActivity: ActivityRecord{… u0 com.example.a/.Main t12}".
+    /// The answer has a line for each display, and under it the app in front there: "Display #0 (activities from top to
+    /// bottom):", "    mResumedActivity: ActivityRecord{… u0 com.example.a/.Main t12}" ("topResumedActivity=" since 12L).
+    /// After the last display comes one more line for the whole phone, "  ResumedActivity: …". It belongs to no display.
     /// Only a clear answer counts: the app is in front on the phone's own screen, and nowhere else.
     static func wentElsewhere(_ package: String, _ answer: String) -> Bool {
         var display: Int?, places = Set<Int>(), displays = Set<Int>()
@@ -325,7 +326,9 @@ enum AppRefusal: Equatable {
             if let mark = line.range(of: "Display #") {
                 display = Int(line[mark.upperBound...].prefix { $0.isNumber })
                 if let display { displays.insert(display) }
-            } else if let display, line.contains(" \(package)/") { places.insert(display) }
+            } else if let display, !line.drop(while: { $0 == " " }).hasPrefix("ResumedActivity"), line.contains(" \(package)/") {
+                places.insert(display)
+            }
         }
         return places == [0] && displays.count > 1
     }

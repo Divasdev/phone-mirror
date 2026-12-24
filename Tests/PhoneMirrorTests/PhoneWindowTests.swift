@@ -121,15 +121,37 @@ import Testing
     #expect(AppRefusal("[server] INFO: New display: 1080x2160/420 (id=5)") == nil)
     #expect(AppRefusal("SecurityException: Injecting input events requires the caller") == nil)
 
-    let start = "Display #0 (activities from top to bottom):\n"
-    let mine = "    mResumedActivity: ActivityRecord{1 u0 com.example.a/.Main t12}\n", home = "    topResumedActivity=ActivityRecord{2 u0 com.miui.home/.Launcher t1}\n"
-    let other = "Display #5 (activities from top to bottom):\n"
-    #expect(AppRefusal.wentElsewhere("com.example.a", start + mine + other))
-    #expect(!AppRefusal.wentElsewhere("com.example.a", start + home + other + mine))
-    #expect(!AppRefusal.wentElsewhere("com.example.a", start + mine + other + mine)) // in both places: fine
-    #expect(!AppRefusal.wentElsewhere("com.example.a", start + mine))                // the answer doesn't name the new display
-    #expect(!AppRefusal.wentElsewhere("com.example", start + mine + other))          // another app with a similar name
+    // The display with the focus comes first in the answer, and one more line about the whole phone comes last.
+    let mine = "com.example.a/.Main", home = "com.miui.home/.Launcher"
+    for android in 10...16 {
+        func answer(_ displays: [(Int, String?)]) -> String { DisplaysAnswer.text(android: android, displays) }
+        #expect(AppRefusal.wentElsewhere("com.example.a", answer([(0, mine), (5, nil)])))
+        #expect(AppRefusal.wentElsewhere("com.example.a", answer([(0, mine), (5, "com.android.launcher3/.SecondaryHome")])))
+        #expect(AppRefusal.wentElsewhere("com.example.a", answer([(5, nil), (0, mine)])))
+        #expect(!AppRefusal.wentElsewhere("com.example.a", answer([(5, mine), (0, home)])))
+        #expect(!AppRefusal.wentElsewhere("com.example.a", answer([(0, home), (5, mine)])))
+        #expect(!AppRefusal.wentElsewhere("com.example.a", answer([(5, mine), (0, nil)]))) // the phone is locked
+        #expect(!AppRefusal.wentElsewhere("com.example.a", answer([(0, mine), (5, mine)]))) // in both places: fine
+        #expect(!AppRefusal.wentElsewhere("com.example.a", answer([(0, mine)])))            // the new display isn't named
+        #expect(!AppRefusal.wentElsewhere("com.example", answer([(0, mine), (5, nil)])))    // another app with a similar name
+    }
     #expect(!AppRefusal.wentElsewhere("com.example.a", ""))
+}
+
+/// What a phone prints for `AppRefusal.question`: ActivityTaskManagerService.dumpActivitiesLocked of Android 10 to 16.
+enum DisplaysAnswer {
+    static func text(android: Int, _ displays: [(display: Int, front: String?)]) -> String {
+        func record(_ name: String) -> String { "ActivityRecord{6a1f0d2 u0 \(name) t12}" }
+        var lines: [String] = []
+        for (display, front) in displays {
+            lines.append("Display #\(display) (activities from top to bottom):")
+            guard let front else { continue }
+            lines.append(android >= 13 ? "    topResumedActivity=\(record(front))" : "    mResumedActivity: \(record(front))")
+            if android == 10 { lines.append(" ResumedActivity:\(record(front))") }
+        }
+        if let front = displays.first?.front { lines.append("  ResumedActivity: \(record(front))") }
+        return lines.map { $0 + "\n" }.joined()
+    }
 }
 
 @Test func aWindowKeepsItsPlace() {
@@ -203,7 +225,7 @@ private func phoneApp(_ letter: String) -> PhoneApp { PhoneApp(name: letter.uppe
     #expect(said.first?.wayOut?.title == "Open in Mirror" && state.phoneWindows.isEmpty)
 
     // Android said nothing, but the app is on the phone's own screen and the window is empty.
-    try phone.set("displays.txt", "Display #0 (activities):\n  mResumedActivity: ActivityRecord{1 u0 com.example.b/.Main t1}\nDisplay #5 (activities):\n")
+    try phone.set("displays.txt", DisplaysAnswer.text(android: 14, [(0, "com.example.b/.Main"), (5, nil)]))
     state.openInWindow(phoneApp("b"))
     #expect(await waitFor { said.count == 2 })
     #expect(said.last?.title.contains("“B”") == true && said.last?.wayOut != nil)
