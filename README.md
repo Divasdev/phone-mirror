@@ -309,7 +309,7 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
   **Stop** saves the video and the mirror carries on; closing the mirror window also ends the recording.
 - **Pause** ends the running video file and going on begins another one, so the mirror restarts for a moment both times.
   At the end the parts become one video, picture for picture, without encoding anything again. If they don't fit together (the phone was
-  turned in between), all parts stay as videos of their own, and the card says so.
+  turned in between), all parts stay as videos of their own, and the card says so. Turning the phone while it records also begins another video.
 - A small **preview** comes up in the corner afterwards: drag it into another app, copy, share or open it. It goes away by itself.
 - **Captures** lists the newest 50. The list keeps the kind, the date and a link to each file, never the picture; clearing it never deletes a file.
 - Settings → Tools: other **folders**, a **countdown** of 3, 5 or 10 seconds, no preview, no list.
@@ -658,7 +658,7 @@ defaults delete in.phonemirror.app
 | `Sources/PhoneMirror/PhoneSending.swift` | Send to Phone: what is sent, to whom, and its steps |
 | `Sources/PhoneMirror/ActionNotice.swift` | The few words low on the screen that say what a shortcut just did |
 | `Sources/PhoneMirror/CaptureTools.swift` | Capture: screenshots, recordings, Copy Text, Present and the camera, put together |
-| `Sources/PhoneMirror/Recording.swift` | A recording while it runs: time, pause, countdown (`VideoJoiner.swift`: its parts become one video) |
+| `Sources/PhoneMirror/Recording.swift` | A recording while it runs: time, pause, countdown (`VideoJoiner.swift`: its parts become one video; `VideoSplitter.swift`: a turned phone becomes several) |
 | `Sources/PhoneMirror/Captures.swift` | The list of the newest screenshots and recordings (`CaptureCard.swift`, `CapturesWindow.swift`) |
 | `Sources/PhoneMirror/CopyText.swift` | Copy Text (`TextReader.swift`: macOS's text recognition, `AreaPicker.swift`: marking a part) |
 | `Sources/PhoneMirror/Presentation.swift` | Present (`PresentationStage.swift`, `PresentationViews.swift`, `Annotations.swift`: the drawings) |

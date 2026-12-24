@@ -248,7 +248,7 @@ private final class Tally: @unchecked Sendable {
     recording.finish()
     #expect(recording.isJoining)
     #expect(await waitFor { outcome != nil })
-    #expect(outcome == .parts(parts) && recording.isIdle)
+    #expect(outcome == .parts(parts, turned: false) && recording.isIdle)
 
     try Data().write(to: answers)
     let left = ["ended", "one.mp4", "the disk answers", "two.mp4"]

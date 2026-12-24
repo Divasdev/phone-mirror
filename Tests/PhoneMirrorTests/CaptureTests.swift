@@ -5,7 +5,9 @@ import Testing
 
 /// Real little videos, like the ones scrcpy writes (H.264 and AAC in an mp4).
 enum TestVideo {
-    static func make(_ file: URL, width: Int = 320, height: Int = 640, seconds: Double = 1, shade: Int = 0, sound: Bool = false) async throws {
+    /// - soundFrom, soundSeconds: a phone's sound seldom begins and ends together with the pictures.
+    static func make(_ file: URL, width: Int = 320, height: Int = 640, seconds: Double = 1, shade: Int = 0, sound: Bool = false,
+                     soundFrom: Double = 0, soundSeconds: Double? = nil) async throws {
         let writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
@@ -32,7 +34,7 @@ enum TestVideo {
             var format: CMAudioFormatDescription?
             CMAudioFormatDescriptionCreate(allocator: nil, asbd: &description, layoutSize: 0, layout: nil, magicCookieSize: 0,
                                            magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
-            let count = Int(seconds * 48_000), size = count * 2
+            let count = Int((soundSeconds ?? seconds) * 48_000), size = count * 2
             var block: CMBlockBuffer?
             CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil, customBlockSource: nil,
                                                offsetToData: 0, dataLength: size, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
@@ -40,7 +42,7 @@ enum TestVideo {
             _ = tone.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block!, offsetIntoDestination: 0, dataLength: size) }
             var sample: CMSampleBuffer?
             CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format!,
-                sampleCount: count, presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &sample)
+                sampleCount: count, presentationTimeStamp: CMTime(seconds: soundFrom, preferredTimescale: 48_000), packetDescriptions: nil, sampleBufferOut: &sample)
             while !audio.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
             #expect(audio.append(try #require(sample)))
             audio.markAsFinished()
@@ -63,6 +65,101 @@ enum TestVideo {
     }
 
     static func seconds(_ file: URL) async throws -> Double { try await AVURLAsset(url: file).load(.duration).seconds }
+
+    /// What scrcpy 5.0.1 writes when the phone is turned while it records (recorder.c, packet_merger.c): one track with the
+    /// first size, and every later size only in front of the first picture that has it.
+    static func turned(_ parts: [URL], into file: URL, sound: URL? = nil) async throws {
+        let writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
+        let assets = parts.map { AVURLAsset(url: $0) } // a track doesn't keep its file
+        let tracks = try await assets.asyncMap { try #require(try await $0.loadTracks(withMediaType: .video).first) }
+        let formats = try await tracks.asyncMap { try #require(try await $0.load(.formatDescriptions).first) }
+        let video = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: formats[0])
+        writer.add(video)
+        var audio: (AVAssetWriterInput, [CMSampleBuffer])?
+        let soundAsset = sound.map { AVURLAsset(url: $0) }
+        if let soundAsset, let track = try await soundAsset.loadTracks(withMediaType: .audio).first {
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: try await track.load(.formatDescriptions).first)
+            writer.add(input)
+            audio = (input, try samples(track, of: soundAsset))
+        }
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        for sample in audio?.1 ?? [] {
+            while audio?.0.isReadyForMoreMediaData == false { try await Task.sleep(for: .milliseconds(2)) }
+            #expect(audio?.0.append(sample) == true)
+        }
+        audio?.0.markAsFinished()
+        var offset = CMTime.zero
+        for (asset, (track, format)) in zip(assets, zip(tracks, formats)) {
+            for (index, sample) in try samples(track, of: asset).enumerated() {
+                let block = try #require(CMSampleBufferGetDataBuffer(sample))
+                var bytes = Data(count: CMBlockBufferGetDataLength(block))
+                _ = bytes.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+                if index == 0 {
+                    var front = Data()
+                    for set in 0..<2 {
+                        var start: UnsafePointer<UInt8>?, size = 0
+                        CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: set, parameterSetPointerOut: &start, parameterSetSizeOut: &size,
+                                                                           parameterSetCountOut: nil, nalUnitHeaderLengthOut: nil)
+                        front += withUnsafeBytes(of: UInt32(size).bigEndian) { Data($0) } + Data(bytes: try #require(start), count: size)
+                    }
+                    bytes = front + bytes
+                }
+                var copy: CMBlockBuffer?, made: CMSampleBuffer?, timing = CMSampleTimingInfo(), size = bytes.count
+                CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: size, blockAllocator: nil, customBlockSource: nil, offsetToData: 0,
+                                                   dataLength: size, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &copy)
+                _ = bytes.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: copy!, offsetIntoDestination: 0, dataLength: size) }
+                CMSampleBufferGetSampleTimingInfo(sample, at: 0, timingInfoOut: &timing)
+                timing.presentationTimeStamp = timing.presentationTimeStamp + offset
+                timing.decodeTimeStamp = .invalid
+                CMSampleBufferCreateReady(allocator: nil, dataBuffer: copy, formatDescription: formats[0], sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+                                          sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &made)
+                if index > 0, let list = CMSampleBufferGetSampleAttachmentsArray(try #require(made), createIfNecessary: true) as? [NSMutableDictionary] {
+                    list.first?[kCMSampleAttachmentKey_NotSync] = true
+                }
+                while !video.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+                #expect(video.append(try #require(made)))
+            }
+            offset = offset + (try await track.load(.timeRange)).duration
+        }
+        video.markAsFinished()
+        await writer.finishWriting()
+        #expect(writer.status == .completed)
+    }
+
+    private static func samples(_ track: AVAssetTrack, of asset: AVAsset) throws -> [CMSampleBuffer] {
+        let reader = try AVAssetReader(asset: asset), output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+        reader.add(output)
+        #expect(reader.startReading())
+        var all: [CMSampleBuffer] = []
+        while let sample = output.copyNextSampleBuffer() { if CMSampleBufferGetNumSamples(sample) > 0 { all.append(sample) } }
+        return all
+    }
+
+    /// Plays the file through: the sizes of its pictures, and how many there are. Throws when a player would get stuck.
+    static func watch(_ file: URL) async throws -> (sizes: Set<String>, count: Int) {
+        let asset = AVURLAsset(url: file), track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        reader.add(output)
+        #expect(reader.startReading())
+        var sizes: Set<String> = [], count = 0
+        while let sample = output.copyNextSampleBuffer() {
+            guard let picture = CMSampleBufferGetImageBuffer(sample) else { continue }
+            sizes.insert("\(CVPixelBufferGetWidth(picture))x\(CVPixelBufferGetHeight(picture))")
+            count += 1
+        }
+        if reader.status != .completed { throw reader.error ?? VideoJoiner.Problem.unreadable }
+        return (sizes, count)
+    }
+}
+
+extension Array {
+    func asyncMap<Result>(_ change: (Element) async throws -> Result) async rethrows -> [Result] {
+        var all: [Result] = []
+        for element in self { all.append(try await change(element)) }
+        return all
+    }
 }
 
 /// A private folder that plays the Desktop and Movies, a clipboard of its own, no sounds and no windows.
@@ -163,6 +260,74 @@ func phonePicture(width: Int = 108, height: Int = 240, color: NSColor = .systemT
         try await VideoJoiner.join([file("a.mp4"), file("b.mp4")], into: file("silent.mp4"))
     }
     #expect(FileManager.default.fileExists(atPath: file("silent.mp4").path))
+}
+
+/// The phone's sound begins a moment after the first picture (or before it), and a screen that stands still sends no
+/// pictures while the sound goes on. Such parts are the normal case, and they must fit together too.
+@Test(.timeLimit(.minutes(2))) func partsWhoseSoundDoesntMatchTheirPicturesFitToo() async throws {
+    let folder = try FakePhone()
+    defer { folder.remove() }
+    func file(_ name: String) -> URL { folder.root.appendingPathComponent(name) }
+    try await TestVideo.make(file("late.mp4"), seconds: 1.5, sound: true, soundFrom: 0.4, soundSeconds: 1)
+    try await TestVideo.make(file("still.mp4"), seconds: 0.5, shade: 60, sound: true, soundSeconds: 2)
+    try await TestVideo.make(file("silent.mp4"), seconds: 0.5, shade: 120)
+    for (index, names) in [["late", "still", "late"], ["still", "still"], ["still", "silent", "late"], ["late", "late", "late"]].enumerated() {
+        let whole = file("whole\(index).mp4")
+        try await VideoJoiner.join(names.map { file($0 + ".mp4") }, into: whole)
+        let track = try #require(try await AVURLAsset(url: whole).loadTracks(withMediaType: .video).first)
+        #expect(try await track.load(.segments).allSatisfy { !$0.isEmpty }, "\(names)") // the last picture stands, nothing turns black
+        let wanted = names.reduce(0) { $0 + ($1 == "still" ? 2 : $1 == "late" ? 1.5 : 0.5) }
+        #expect(abs(try await TestVideo.seconds(whole) - wanted) < 0.2, "\(names)")
+        #expect(try await TestVideo.watch(whole).count == names.reduce(0) { $0 + ($1 == "late" ? 45 : 15) })
+    }
+}
+
+/// The phone is turned while it records: scrcpy goes on in the same file, and a player would show a picture that stands still.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aTurnedPhoneBecomesVideosThatPlay() async throws {
+    let bench = try CaptureBench()
+    defer { bench.remove() }
+    func file(_ name: String) -> URL { bench.movies.appendingPathComponent(name) }
+    func raw(_ name: String) -> URL { bench.desktop.appendingPathComponent(name) }
+    try await TestVideo.make(raw("tall.mp4"), seconds: 1, sound: true)
+    try await TestVideo.make(raw("wide.mp4"), width: 640, height: 320, seconds: 1, shade: 50)
+    try await TestVideo.make(raw("sound.mp4"), seconds: 3, sound: true)
+    try await TestVideo.turned([raw("tall.mp4"), raw("wide.mp4"), raw("tall.mp4")], into: file("a.mp4"), sound: raw("sound.mp4"))
+    try FileManager.default.copyItem(at: raw("tall.mp4"), to: file("a (2).mp4")) // a name that is taken
+    let taken = try Data(contentsOf: file("a (2).mp4"))
+
+    let tools = bench.tools()
+    tools.recording.partEnded(file("a.mp4"))
+    tools.recording.finish()
+    #expect(await eventually { !tools.recording.isJoining })
+    #expect(bench.files(bench.movies) == ["a (2).mp4", "a (3).mp4", "a (4).mp4", "a.mp4"]) // and nothing hidden
+    #expect(try Data(contentsOf: file("a (2).mp4")) == taken)
+    for (name, size) in [("a.mp4", "320x640"), ("a (3).mp4", "640x320"), ("a (4).mp4", "320x640")] {
+        let seen = try await TestVideo.watch(file(name))
+        #expect(seen.sizes == [size] && seen.count == 30, "\(name)")
+        #expect(abs(try await TestVideo.seconds(file(name)) - 1) < 0.1, "\(name)")
+        let sound = try #require(try await AVURLAsset(url: file(name)).loadTracks(withMediaType: .audio).first)
+        #expect(abs(try await sound.load(.timeRange).duration.seconds - 1) < 0.1, "\(name)")
+    }
+    #expect(tools.store.items.count == 3 && tools.card.note?.contains("3 videos: the phone was turned") == true)
+
+    // A phone that wasn't turned: the very same file. One that was, and a damaged one, when the app quits: nothing is lost.
+    let same = try Data(contentsOf: raw("tall.mp4"))
+    #expect(await VideoSplitter.separate(raw("tall.mp4"), scratch: raw(".x.mp4")) == [raw("tall.mp4")])
+    #expect(try Data(contentsOf: raw("tall.mp4")) == same)
+    try same.prefix(same.count / 2).write(to: raw("half.mp4"))
+    #expect(await VideoSplitter.separate(raw("half.mp4"), scratch: raw(".x.mp4")) == [raw("half.mp4")])
+    try await TestVideo.turned([raw("tall.mp4"), raw("wide.mp4")], into: file("b.mp4"))
+    tools.recording.partEnded(file("b.mp4"))
+    tools.recording.finishForQuit(atMost: 0)
+    #expect(FileManager.default.fileExists(atPath: file("b.mp4").path) && bench.files(bench.movies).allSatisfy { !$0.hasPrefix(".") })
+
+    // Parts that can't be joined for another reason: the card doesn't blame a phone that was never turned.
+    tools.recording.partEnded(raw("tall.mp4"))
+    tools.recording.partEnded(raw("half.mp4"))
+    tools.recording.finish()
+    #expect(await eventually { tools.card.note?.contains("2 videos") == true })
+    #expect(tools.card.note?.contains("turned") == false && tools.card.note?.contains("may not play") == true)
 }
 
 @MainActor
@@ -285,6 +450,7 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     try await TestVideo.make(phone.root.appendingPathComponent("part0.mp4"), seconds: 1)
     try await TestVideo.make(phone.root.appendingPathComponent("part1.mp4"), seconds: 1, shade: 100)
     let state = AppState(defaults: bench.defaults, tools: (phone.adb, try pretendScrcpy(in: phone)))
+    state.presentError = { _ in } // no alert on anybody's screen
     state.capture.world = bench.world
     defer { state.scrcpy.stopAndWait() }
 
@@ -327,7 +493,8 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     #expect(await eventually { state.isMirroring && state.recordingFile == nil && !state.isBusy })
     let paused = state.scrcpy.processID
     state.stopRecording()
-    #expect(!state.recordingActive && state.scrcpy.processID == paused && bench.files(bench.movies).count == 2)
+    #expect(await eventually { !state.recordingActive })
+    #expect(state.scrcpy.processID == paused && bench.files(bench.movies).count == 2)
 }
 
 @MainActor
@@ -336,6 +503,7 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     defer { bench.remove(); phone.remove() }
     try await TestVideo.make(phone.root.appendingPathComponent("part0.mp4"), seconds: 1)
     let state = AppState(defaults: bench.defaults, tools: (phone.adb, try pretendScrcpy(in: phone)))
+    state.presentError = { _ in } // no alert on anybody's screen
     state.capture.world = bench.world
     state.startRecording()
     #expect(await eventually { state.recordingStartedAt != nil })
@@ -378,6 +546,7 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     let picture = try phonePicture()
     try phone.set("screen.bin", data: picture)
     let state = AppState(defaults: bench.defaults, tools: (phone.adb, try pretendScrcpy(in: phone)))
+    state.presentError = { _ in } // no alert on anybody's screen
     let tools = state.capture
     tools.world = bench.world
 
