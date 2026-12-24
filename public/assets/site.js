@@ -4,6 +4,7 @@
 // no inline scripts). This file runs before /_vercel/insights/script.js because it comes first.
 window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 
+
 // "Download" buttons start the download, then show the page that explains how to open it.
 document.querySelectorAll("a[data-then]").forEach(function (link) {
   link.addEventListener("click", function () {

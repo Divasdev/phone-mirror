@@ -1,11 +1,19 @@
 {
-  "version": "1.6.3",
-  "build": 18,
+  "version": "2.0",
+  "build": 21,
   "important": true,
-  "headline": "A security fix for Quick Share.",
+  "headline": "Your phone feels at home on your Mac.",
   "news": [
-    "A specially made file name could save a file you accepted outside your Downloads folder. It can’t any more.",
-    "If you receive files with Quick Share, please update.",
-    "Something big is coming: the grand 2.0 update is on its way. Please keep using the app, it will tell you when 2.0 is ready."
-  ]
+    "Phone apps in their own Mac windows, in your Dock, or several at once as a workspace you open with one click (Android 10 or later).",
+    "Mini Mirror: your phone in a small window that stays in a corner. Double-click its bar for the big one.",
+    "A much sharper picture: 2.5 times as many pixels over Wi-Fi with the same amount of data, and more on fast Wi-Fi and the cable.",
+    "Send files, texts and links to your phone with one click, also from Finder’s right-click menu, even while it is in your pocket.",
+    "Recent Photos to drag out, previews with the space bar, and copy and paste between the Mac and the phone.",
+    "Copy Text picks up the words on the phone’s screen. Present shows the phone cleanly, with a pen and a highlighter.",
+    "Recordings with a timer, a countdown and a pause. The phone’s camera and its notifications on the Mac, if you want them.",
+    "Safer and steadier: security fixes for Quick Share, Pocket mode without a restart, dropped connections come back, updates in one click."
+  ],
+  "size": 19650375,
+  "sha256": "4fb2bf75a25574dc45df1484f611875e6c3bbd49c5b61f236158e988be1a1785",
+  "signature": "jncJhdyaVqin/TzIhDkvni8zg++glWTBAqAcCDR2Cp+ajRyKq9qq5y13PD8MyRA25oLXx4K7K7CESUH5wKtRDg=="
 }
