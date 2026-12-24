@@ -114,9 +114,9 @@ private func day(_ days: Int, hour: Int = 12) -> Date {
         PhonePhoto(filter: .camera, entry: PhoneEntry(folder: folder, file: PhoneFile(name: "IMG_\(index).jpg", kind: .file, size: 3_000_000,
             modified: Date(timeIntervalSince1970: 1_600_000_000 + Double.random(in: 0...150_000_000, using: &dice).rounded()))))
     }
-    let start = Date()
+    let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) // the work itself, however busy the Mac is
     let days = PhotoFinder.days(many, filter: .all)
-    #expect(Date().timeIntervalSince(start) < 6) // about half a second, also in this slower test build
+    #expect(Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e9 < 3) // about half a second, also in this slower test build
     let all = days.flatMap(\.entries)
     #expect(all.count == 20_000 && Set(all.map(\.id)).count == 20_000)
     #expect(zip(all, all.dropFirst()).allSatisfy { $0.file.modified >= $1.file.modified })
