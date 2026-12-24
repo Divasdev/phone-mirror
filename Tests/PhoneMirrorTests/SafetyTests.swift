@@ -109,3 +109,19 @@ import Testing
         #expect(mark?["LSQuarantineAgentName"] as? String == "Phone Mirror", "\(name)")
     }
 }
+
+/// An app on the phone can bring an icon that was made to be slow: a drawing of thousands of curves crossing each other
+/// kept the Mac busy for minutes.
+@Test(.timeLimit(.minutes(2))) func anIconMadeToBeSlowIsGivenUp() async throws {
+    let curves = "M0,0" + (0..<900).map { "C\($0 * 37 % 100),\($0 * 91 % 100) \($0 * 53 % 100),\($0 * 17 % 100) \($0 * 71 % 100),\($0 * 29 % 100)" }.joined()
+    let path = ApkMaker.Element("path", [("pathData", .text(curves)), ("strokeColor", .color(0x80FF_0000)), ("strokeWidth", .float(20)),
+                                         ("strokeLineJoin", .int(1)), ("strokeLineCap", .int(1))])
+    var files = ApkMaker.modern
+    files["res/front.xml"] = ApkMaker.xml(.init("vector", [("viewportWidth", .float(100)), ("viewportHeight", .float(100))], Array(repeating: path, count: 60)))
+    let start = clock()
+    #expect(await ApkIconReader(parts: 1) { _, name in files[name] }.icon() == nil)
+    #expect(Double(clock() - start) / Double(CLOCKS_PER_SEC) < 60)
+    // One drawing alone may not be endless either, and what people have is far below that.
+    #expect(IconPath.path("M0,0" + String(repeating: "c1,2 3,4 5,6", count: 4000)) == nil)
+    #expect(IconPath.path("M0,0" + String(repeating: "c1,2 3,4 5,6", count: 2700)) != nil) // as long as Android's tools allow
+}
