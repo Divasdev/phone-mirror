@@ -45,9 +45,11 @@ struct FriendlyError {
             details: details)
     }
 
-    /// adb's words when macOS refused to let it reach an address on the local network.
+    /// adb's words when macOS refused to let it reach an address on the local network. macOS 14 doesn't ask about
+    /// that and has no such settings page: there it really is the network.
     static func looksBlockedByMacOS(_ adbOutput: String) -> Bool {
-        adbOutput.localizedCaseInsensitiveContains("No route to host")
+        guard #available(macOS 15, *) else { return false }
+        return adbOutput.localizedCaseInsensitiveContains("No route to host")
     }
 
     static let toolsMissing = FriendlyError(
