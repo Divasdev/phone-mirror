@@ -6,7 +6,7 @@ struct CaptureToolsSettings: View {
 
     var body: some View {
         CaptureFilesSettings(capture: capture, store: capture.store)
-        CameraSettings(choices: capture.camera, capture: capture)
+        CameraSettings(choices: capture.camera)
         PresentationSettings(presentation: capture.presentation)
     }
 }
@@ -14,7 +14,6 @@ struct CaptureToolsSettings: View {
 /// How the phone's camera is opened.
 private struct CameraSettings: View {
     @ObservedObject var choices: CameraChoices
-    let capture: CaptureTools
 
     var body: some View {
         SettingsGroup("Phone camera", note: "For the next time you open the camera. Needs Android 12 or newer. If the phone’s camera can’t do 60 pictures a second, it runs with its usual speed.") {
@@ -23,9 +22,6 @@ private struct CameraSettings: View {
             row("The phone is", "rotate.right.fill", .teal, $choices.position, CameraPosition.allCases.map { ($0, $0.title) })
             SettingSwitch("Swap left and right", "Like in a mirror. Recorded videos stay the right way round.",
                           icon: "arrow.left.and.right.righttriangle.left.righttriangle.right.fill", tint: .orange, isOn: $choices.mirrored)
-            if !capture.offersWebcam {
-                SettingRow("Use the phone as a webcam", "Not available in this version. " + WebcamSetupCard.unavailable, icon: "web.camera", tint: .gray) { EmptyView() }
-            }
         }
     }
 
