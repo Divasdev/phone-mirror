@@ -1,6 +1,6 @@
 # Phone Mirror agent guide
 
-## 2.0 · build 20 (prepared, not released)
+## 2.0 · build 21 (prepared, not released)
 
 Everything that was prepared as 1.7, improved, and ten larger additions: Mini Mirror, phone apps in the Dock with their real icons, workspaces, Recent Photos with previews, sending from Finder, copy and paste, Copy Text, Present, recording controls, and a panel and toolbar whose tools can be chosen. Pocket mode no longer touches the mirror. 1.7 itself is never released. Release 2.0 only when the owner says so.
 
@@ -24,7 +24,10 @@ Everything was checked on the Mac with pretend phones. Try these on a real phone
 16. **Controller**: connect one to the Mac, switch it on in Settings and play something.
 17. **Alerts**: switch it on, allow the macOS question, send yourself a message, click it, mute an app. (Android 11+)
 18. **Support**: the button below Mirror Phone opens the payment page with an amount filled in. Mirror for more than 30 seconds, then stop: the card comes up, once a week at most. Pay once for real and check that it arrives.
-19. **Update**: install 1.6.2, change some settings, then replace it with 2.0: the settings are still there. **Update Now** can only be tried from 2.0 to the version after it.
+19. **After the last review**: close the Mac's lid in Pocket mode on Wi-Fi (the phone locks). Pull the cable while scrolling (it reconnects). Turn the
+    phone while recording (two videos, both play). Send a photo and look in the phone's gallery. Send a file with é in its name. Type @ with the
+    Option key. On a Xiaomi phone without "USB debugging (Security settings)": the first click brings an explanation.
+20. **Update**: install 1.6.2, change some settings, then replace it with 2.0: the settings are still there. **Update Now** can only be tried from 2.0 to the version after it.
 
 Not possible without a paid Apple developer account: the phone as a webcam in video call apps (built, see `CameraExtension/`), an entry in macOS's Share menu, and an app that opens without the "could not verify" message.
 
