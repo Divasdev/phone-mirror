@@ -172,7 +172,14 @@ struct FakePhone {
             print("connected to " + rest[0])
         else:
             print("failed to connect to " + rest[0])
-    elif command == "exec-out" and rest == ["screencap", "-p"]:
+    elif command == "exec-out" and rest and rest[0].split()[0] == "screencap":
+        line = " ".join(rest)
+        if not line.startswith("screencap -p"):
+            fail("unknown screencap")
+        # Like Android 14 on a phone with two screens: a warning on the error output, which exec-out mixes in.
+        if flag("two-screens") and not line.endswith(" 2>/dev/null"):
+            print("[Warning] Multiple displays were found, but no display id was specified! Defaulting to the first display found, "
+                  "however this default is not guaranteed to be consistent across captures.", flush=True)
         sys.stdout.buffer.write(open(os.path.join(here, "screen.bin"), "rb").read())
     elif command == "exec-out" and rest[0].startswith("dd if='"):
         # The first part of a file, for a small picture of it.

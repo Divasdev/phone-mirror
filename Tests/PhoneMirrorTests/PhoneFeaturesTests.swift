@@ -30,6 +30,18 @@ private let png = ADB.pngSignature + Data("pretend picture".utf8)
     #expect(try Data(contentsOf: second) == Data("mine".utf8))
 }
 
+/// A phone that folds has two screens, and Android 14 says so in the middle of the answer.
+@MainActor
+@Test func aScreenshotOfAPhoneWithTwoScreensIsAPicture() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.set("screen.bin", data: png)
+    try phone.set("two-screens", "yes")
+    let file = try phone.macFolder("Desktop").appendingPathComponent("shot.png")
+    #expect(await AppState.saveScreenshot(adb: phone.adb, serial: phone.serial, to: file) == nil)
+    #expect(try Data(contentsOf: file) == png)
+}
+
 @MainActor
 @Test func whenThePhoneSendsNoPictureNoFileIsLeft() async throws {
     let phone = try FakePhone()
