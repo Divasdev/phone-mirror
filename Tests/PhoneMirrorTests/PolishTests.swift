@@ -365,3 +365,28 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     try await MacPictures.save(FilesView().environmentObject(browser), state, as: "rare-files-allow.png", size: NSSize(width: 800, height: 420))
     #expect(FileManager.default.fileExists(atPath: folder + "/rare-files-allow.png"))
 }
+
+/// A Xiaomi, POCO or Redmi phone without “USB debugging (Security settings)” shows its picture and ignores every click.
+/// scrcpy says so and carries on: nothing ends, so the message can't wait for an end.
+@MainActor
+@Test(.timeLimit(.minutes(2)), arguments: [true, false]) func aPhoneThatIgnoresClicksIsExplainedWhileItIsMirrored(inOwnWindow: Bool) async throws {
+    let phone = try AppsPhone(apps: ["com.example.a"])
+    let (state, clean) = try phone.app()
+    defer { clean(); state.scrcpy.stopAndWait() }
+    var said: [FriendlyError] = []
+    state.presentError = { said.append($0) }
+    if inOwnWindow {
+        state.openInWindow(PhoneApp(name: "A", package: "com.example.a", builtIn: false))
+        #expect(await waitFor { state.phoneWindows.count == 1 && !state.isBusy })
+    } else {
+        await state.launchAgain(on: phone.device)
+        #expect(state.isMirroring)
+    }
+    #expect(said.isEmpty)
+
+    try phone.set("refuses-clicks")
+    #expect(await waitFor { !said.isEmpty })
+    try await Task.sleep(for: .milliseconds(400)) // it is said again with every click
+    #expect(said.count == 1 && said[0].advice.contains("USB debugging (Security settings)") && said[0].advice.contains("restart the phone"))
+    #expect(state.isMirroring == !inOwnWindow && state.phoneWindows.count == (inOwnWindow ? 1 : 0)) // the picture stays
+}

@@ -637,12 +637,17 @@ final class AppState: ObservableObject {
                                     alwaysOnTop: alwaysOnTop, recordTo: recording?.path, startApp: startApp)
         arguments += options.arguments
 
+        var refusalTold = false // once for each mirror
         do {
             frameRate.reading = nil
             try scrcpy.start(executable: scrcpyURL, arguments: arguments, environment: adb.environment,
                              onLine: { [weak self] line in
                                  if PhoneRecording.hasBegun(line) {
                                      DispatchQueue.main.async { MainActor.assumeIsolated { self?.capture.recording.began() } }
+                                 }
+                                 if !refusalTold, FriendlyError.saysControlIsRefused(line) {
+                                     refusalTold = true
+                                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(.controlRefused(details: line)) } }
                                  }
                                  guard let reading = ScrcpyOutput.fps(in: line) else { return }
                                  DispatchQueue.main.async {
