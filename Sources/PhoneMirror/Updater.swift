@@ -209,9 +209,12 @@ final class UpdateDownload: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     private let progress: @Sendable (Double) -> Void
     private var received = 0
     private var problem: Updater.Problem?
-    private var continuation: CheckedContinuation<Void, Error>?
+    /// Whoever waits for the end, or the end itself if it came first.
+    private var waiting: CheckedContinuation<Void, Error>?
+    private var ending: Result<Void, Error>?
+    private let lock = NSLock()
 
-    private init(_ package: UpdatePackage, handle: FileHandle, progress: @escaping @Sendable (Double) -> Void) {
+    init(_ package: UpdatePackage, handle: FileHandle, progress: @escaping @Sendable (Double) -> Void) {
         self.package = package
         self.handle = handle
         self.progress = progress
@@ -233,10 +236,17 @@ final class UpdateDownload: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         let task = session.dataTask(with: request)
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                download.continuation = continuation
+                download.wait(continuation)
                 task.resume()
             }
         } onCancel: { task.cancel() }
+    }
+
+    /// A download that is called off before it has started reports its end at once, sometimes before anybody waits for
+    /// it. Without this the window would say “Downloading…” until the app is quit.
+    func wait(_ continuation: CheckedContinuation<Void, Error>) {
+        lock.lock(); defer { lock.unlock() }
+        if let ending { continuation.resume(with: ending) } else { waiting = continuation }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -268,7 +278,8 @@ final class UpdateDownload: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         if let problem { result = .failure(problem) }
         else if let error { result = .failure((error as? URLError)?.code == .cancelled ? CancellationError() : Updater.Problem("the download broke off. Check the internet connection")) }
         else { result = .success(()) }
-        continuation?.resume(with: result)
-        continuation = nil
+        lock.lock(); defer { lock.unlock() }
+        if let waiting { waiting.resume(with: result) } else { ending = result }
+        waiting = nil
     }
 }
