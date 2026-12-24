@@ -251,6 +251,22 @@ enum ScrcpyOutput {
             .sorted { ($0.builtIn ? 1 : 0, $0.name.lowercased()) < ($1.builtIn ? 1 : 0, $1.name.lowercased()) }
     }
 
+    /// The phone shows its picture but refuses every click and key. scrcpy only writes this down and carries on.
+    static func saysControlIsBlocked(_ line: String) -> Bool { line.contains("INJECT_EVENTS permission") }
+
+    /// Did the connection to the phone break? Mostly scrcpy ends with code 2 then. But when it breaks in the middle
+    /// of a picture (on Wi-Fi that is likely while something moves), scrcpy calls that a "Demuxer error" and ends with 1,
+    /// and when it was just sending a click or a key, macOS ends it with the signal for a broken pipe.
+    static func lostConnection(exitCode: Int32, output: String) -> Bool {
+        switch exitCode {
+        case 2, SIGPIPE: return true
+        // The same words can mean that the video couldn't be used or saved. Then nothing was lost.
+        case 1: return output.contains("Demuxer error") && !["configuration error on the device", "unsupported codec", "could not send video packet",
+                                                             "could not receive video frame", "Recording failed to"].contains { output.contains($0) }
+        default: return false
+        }
+    }
+
     /// Does this output look like the phone's video encoder refused our settings?
     static func looksLikeEncoderError(_ text: String) -> Bool {
         let markers = ["Could not create video encoder", "Could not create default video encoder",

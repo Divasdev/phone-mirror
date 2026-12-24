@@ -18,10 +18,10 @@ enum Reconnect {
     /// A connection that keeps breaking: after this many times in ten minutes the person is told instead.
     static let mostPerTenMinutes = 5
 
-    /// scrcpy ends with code 2 when the phone disappears while it is running.
-    static func isDue(exitCode: Int32, stoppedByUser: Bool, ranFor seconds: TimeInterval, recent: [Date],
+    /// Only when the phone disappeared while the mirror was running (`ScrcpyOutput.lostConnection`).
+    static func isDue(exitCode: Int32, output: String = "", stoppedByUser: Bool, ranFor seconds: TimeInterval, recent: [Date],
                       now: Date = Date()) -> Bool {
-        guard exitCode == 2, !stoppedByUser, seconds >= shortestMirror else { return false }
+        guard ScrcpyOutput.lostConnection(exitCode: exitCode, output: output), !stoppedByUser, seconds >= shortestMirror else { return false }
         return recent.filter { now.timeIntervalSince($0) < 600 }.count < mostPerTenMinutes
     }
 
@@ -53,7 +53,7 @@ extension AppState {
     func reconnectIfPossible(to target: Device, ranFor seconds: TimeInterval, exitCode: Int32,
                              stoppedByUser: Bool, output: String) -> Bool {
         guard autoReconnect, !isBusy, let adb,
-              Reconnect.isDue(exitCode: exitCode, stoppedByUser: stoppedByUser, ranFor: seconds, recent: reconnects) else {
+              Reconnect.isDue(exitCode: exitCode, output: output, stoppedByUser: stoppedByUser, ranFor: seconds, recent: reconnects) else {
             return false
         }
         reconnects = reconnects.filter { Date().timeIntervalSince($0) < 600 } + [Date()]

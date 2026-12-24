@@ -229,7 +229,7 @@ extension AppState {
             if Date().timeIntervalSince(window.startedAt) >= 30 { somethingWorked() }
             return
         }
-        if exitCode == 2, window.app != nil { return mac.windowWasLost(window, output: output, state: self) }
+        if ScrcpyOutput.lostConnection(exitCode: exitCode, output: output), window.app != nil { return mac.windowWasLost(window, output: output, state: self) }
         if window.app != nil, let reason = AppRefusal(output) { return report(message(reason, window, details: output)) }
         var problem = FriendlyError.fromPhoneWindow(window, exitCode: exitCode, output: output)
         if let app = window.app {
@@ -401,12 +401,13 @@ enum MacIcon {
 extension FriendlyError {
     /// scrcpy's own message, turned into what the person can do about it.
     static func fromPhoneWindow(_ window: PhoneWindow, exitCode: Int32, output: String) -> FriendlyError {
+        let lost = ScrcpyOutput.lostConnection(exitCode: exitCode, output: output)
         if case .camera = window.content {
             if output.contains("Camera mirroring is not supported") {
                 return FriendlyError(title: "Your phone can’t share its camera.",
                                      advice: "This needs Android 12 or newer.", details: output)
             }
-            if exitCode != 2 {
+            if !lost {
                 return FriendlyError(title: "Couldn’t open the phone’s camera.",
                                      advice: "Unlock the phone, close other apps that use the camera, then try again.",
                                      details: output)
@@ -417,7 +418,7 @@ extension FriendlyError {
                                  advice: "This needs Android 10 or newer. You can still open “\(window.title)” in the mirror.",
                                  details: output)
         }
-        if exitCode == 2 {
+        if lost {
             return FriendlyError(title: "“\(window.title)” lost the connection to your phone.",
                                  advice: "The cable was unplugged or Wi-Fi dropped. Reconnect the phone and open it again.",
                                  details: output)

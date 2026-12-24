@@ -11,6 +11,13 @@ import Testing
     #expect(!due(0) && !due(1))            // closed by the person, or never started
     #expect(!due(2, byUser: true))         // Stop, or Disconnect Wireless
     #expect(!due(2, ran: 1))               // it never really worked
+    // The line broke in the middle of a picture, or of a click.
+    func lost(_ code: Int32, _ output: String) -> Bool { Reconnect.isDue(exitCode: code, output: output, stoppedByUser: false, ranFor: 60, recent: [], now: now) }
+    #expect(lost(1, "INFO: Renderer: metal\nERROR: Demuxer error") && lost(SIGPIPE, "INFO: Renderer: metal"))
+    #expect(!lost(1, "ERROR: Recording failed to /a.mp4\nERROR: Demuxer error") && !lost(1, "ERROR: Controller error") && !lost(SIGSEGV, ""))
+    #expect(!lost(1, "ERROR: Demuxer 'video': stream configuration error on the device\nERROR: Demuxer error"))
+    #expect(FriendlyError.fromScrcpy(exitCode: 1, output: "ERROR: Demuxer error").title.contains("connection to your phone was lost"))
+    #expect(FriendlyError.fromScrcpy(exitCode: 1, output: "ERROR: Recording failed to /a.mp4\nERROR: Demuxer error").title.contains("recording"))
     let recent = Array(repeating: now.addingTimeInterval(-60), count: Reconnect.mostPerTenMinutes)
     #expect(!due(2, recent: recent))       // a link that keeps breaking
     #expect(due(2, recent: recent.map { $0.addingTimeInterval(-900) }))
