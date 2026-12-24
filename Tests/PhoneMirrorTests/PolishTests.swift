@@ -257,7 +257,7 @@ func visibleTexts() throws -> [(file: String, text: String)] {
 
 // MARK: - Phone Files
 
-/// All four columns fit into the window, at its usual size and at its smallest: “Kind” used to lie beyond the edge.
+/// All four columns fit into the window, at its usual size and at its smallest (800): “Kind” used to lie beyond the edge.
 @MainActor @Test func everyColumnOfPhoneFilesIsInSight() async throws {
     _ = NSApplication.shared
     let phone = try FakePhone()
@@ -274,7 +274,7 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     browser.reload()
     func table(in view: NSView) -> NSTableView? { (view as? NSTableView) ?? view.subviews.lazy.compactMap { table(in: $0) }.first }
     for _ in 0..<100 where browser.files.isEmpty || table(in: host) == nil { try await Task.sleep(for: .milliseconds(50)) }
-    for width in [820.0, 760, 1200, 820] {
+    for width in [820.0, 800, 1200, 820] {
         window.setContentSize(NSSize(width: width, height: 490))
         host.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(100))
@@ -304,4 +304,39 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     #expect(closed == 0)
     try press("\u{1b}", 53)
     #expect(closed == 1) // Escape does
+}
+
+// MARK: - Pictures of states that are rarely seen
+
+/// PHONEMIRROR_SNAPSHOTS=/some/folder swift test --filter pictureOfRareStates
+@MainActor @Test(.timeLimit(.minutes(3))) func pictureOfRareStates() async throws {
+    guard let folder = MacPictures.folder else { return }
+    let state = try MacPictures.state()
+    // Two phones with very long names, one of them on weak Wi-Fi with a nearly empty battery.
+    state.devices = [Device(serial: "PICTURE", state: "device", model: "Samsung_Galaxy_S26_Ultra_Enterprise_Edition_512GB", connection: .usb),
+                     Device(serial: "192.168.1.9:5555", state: "device", model: "Redmi_Note_15_Pro_Max_5G_Special_Edition", connection: .wifi)]
+    state.battery = PhoneBattery(percent: 6, charging: false)
+    try await MacPictures.save(MenuContent(), state, as: "rare-panel-long-names.png")
+    state.devices = []
+    state.reconnecting = .init(attempt: 3, of: 8)
+    state.busyMessage = "Connection lost. Reconnecting (3 of 8)…"
+    try await MacPictures.save(MenuContent(), state, as: "rare-panel-reconnecting.png")
+
+    // 500 files with long names, on a phone with a long name, in the smallest window.
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    for number in 1...500 { try phone.add("Download/Holiday in the mountains, the long version with everybody in it (\(number)).mp4") }
+    let device = Device(serial: phone.serial, state: "device", model: "Samsung_Galaxy_S26_Ultra_Enterprise_Edition_512GB", connection: .wifi)
+    let browser = FileBrowser(), adb = phone.adb
+    browser.findPhone = { (adb, [device], device) }
+    browser.reload()
+    for _ in 0..<200 where browser.files.count < 500 { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(browser.files.count == 500)
+    try await MacPictures.save(FilesView().environmentObject(browser), state, as: "rare-files-500.png", size: NSSize(width: 800, height: 420))
+    // Nobody has tapped Allow yet.
+    browser.findPhone = { (adb, [Device(serial: "A", state: "unauthorized", model: nil, connection: .usb)], nil) }
+    browser.reload()
+    try await Task.sleep(for: .milliseconds(400))
+    try await MacPictures.save(FilesView().environmentObject(browser), state, as: "rare-files-allow.png", size: NSSize(width: 800, height: 420))
+    #expect(FileManager.default.fileExists(atPath: folder + "/rare-files-allow.png"))
 }

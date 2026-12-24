@@ -117,7 +117,7 @@ struct FilesView: View {
             }
             .onDrop(of: [.fileURL], isTargeted: $browser.isDropTarget, perform: receive)
         }
-        .frame(minWidth: 760, minHeight: 372)
+        .frame(minWidth: 800, minHeight: 372)
         .mirrorBackground()
     }
 
