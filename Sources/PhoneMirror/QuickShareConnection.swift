@@ -370,7 +370,7 @@ final class QuickShareInbound: @unchecked Sendable {
             throw Problem(Self.noSpace)
         }
         let existing = (try? FileManager.default.contentsOfDirectory(atPath: saveFolder.path)) ?? []
-        var taken = Set(existing.map { $0.lowercased() })
+        var taken = Set(existing.map(FileTransfers.diskName))
 
         do {
             for file in offeredFiles {

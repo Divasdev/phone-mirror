@@ -36,3 +36,33 @@ import Testing
     #expect(left.isEmpty, "\(left)")
 }
 
+/// Phone storage and Mac disks see "straße" and "STRASSE" as one name; so must the check for a free name.
+@Test func aFileIsNotReplacedByOneWhoseNameTheDiskTakesForTheSame() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.add("Download/Straße.txt", "already on the phone")
+    let mac = try phone.macFolder("mac"), file = mac.appendingPathComponent("STRASSE.txt")
+    try Data("new".utf8).write(to: file)
+    let transfers = FileTransfers()
+    transfers.send([file], into: .downloads, using: phone.adb, serial: phone.serial)
+    transfers.queue.waitUntilAllOperationsAreFinished()
+    #expect(phone.read("Download/Straße.txt") == "already on the phone")
+    #expect(phone.names(in: "Download").count == 2)
+
+    // Android's disks also ignore signs nobody sees: "❤️" with and without its variation sign is one name.
+    for (there, new) in [("❤.jpg", "❤\u{FE0F}.jpg"), ("ab.txt", "a\u{AD}b.txt"), ("fi.txt", "ﬁ.txt")] {
+        var taken = Set([there].map(FileTransfers.diskName))
+        #expect(FileTransfers.freeName(for: new, taken: &taken) != new)
+    }
+}
+
+@Test func aNameAsLongAsADiskAllowsGetsItsNumber() {
+    for name in [String(repeating: "ह", count: 83) + ".pdf", String(repeating: "x", count: 255), "a." + String(repeating: "y", count: 253)] {
+        var taken = Set([name].map(FileTransfers.diskName))
+        for _ in 0..<12 {
+            let free = FileTransfers.freeName(for: name, taken: &taken)
+            #expect(free != name && Validation.isSafeFileName(free), "\(free.utf8.count) bytes")
+        }
+    }
+}
+
