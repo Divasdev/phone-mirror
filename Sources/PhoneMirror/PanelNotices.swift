@@ -101,6 +101,7 @@ struct RecordingBanner: View {
                 Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill").font(.system(size: 14, weight: .semibold))
                     .symbolEffect(.pulse, options: .repeating, isActive: !still && !paused).accessibilityHidden(true)
                 Text(paused ? "Paused" : recording.startedAt == nil ? "Starting to record…" : "Recording").fontWeight(.semibold)
+                    .help("While recording, sound, quality and On top can’t be changed.")
                 RecordingTimeLabel(clock: recording.clock).font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 0)
                 Button { paused ? state.resumeRecording() : state.pauseRecording() } label: {
@@ -116,7 +117,6 @@ struct RecordingBanner: View {
         .font(.system(size: 11.5)).lineLimit(1).foregroundStyle(.white)
         .padding(.leading, 10).padding(.trailing, 6).frame(height: 32)
         .background((paused ? Color(red: 0.42, green: 0.32, blue: 0.34) : Color(red: 0.75, green: 0.13, blue: 0.18)).gradient, in: shape)
-        .help("While recording, sound, quality and On top can’t be changed.")
     }
 
     private func key(_ content: some View) -> some View {

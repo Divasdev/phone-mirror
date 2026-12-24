@@ -72,7 +72,7 @@ struct ThankYouView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Image(systemName: "heart.fill").font(.title).foregroundStyle(.pink)
+                Image(systemName: "heart.fill").font(.title).foregroundStyle(.pink).accessibilityHidden(true)
                 Text("Thank you").font(.title.bold())
             }.padding(.bottom, 4)
 

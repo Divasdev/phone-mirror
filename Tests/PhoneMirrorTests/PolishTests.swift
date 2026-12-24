@@ -244,3 +244,13 @@ func visibleTexts() throws -> [(file: String, text: String)] {
         #expect(clicks == before + 1, "at \(spot)")
     }
 }
+
+/// Pause and Stop say what they do; the banner's own remark used to stand on top of them.
+@MainActor @Test func pauseAndStopKeepTheirOwnTooltips() throws {
+    let suite = "banner-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let heard = try Spoken.now(in: RecordingBanner().environmentObject(AppState(defaults: defaults, shareOptions: { nil })))
+    #expect(heard.first { $0.name == "Pause Recording" }?.help.contains("Pause the recording") == true)
+    #expect(heard.first { $0.name == "Stop Recording" }?.help.contains("Stop and save") == true)
+}

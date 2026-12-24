@@ -363,7 +363,7 @@ struct ShortcutField: View {
         }
         .buttonStyle(ControlPress())
         .accessibilityLabel("Shortcut to \(action.title.lowercased())")
-        .accessibilityValue(shortcuts.combos[action]?.label ?? "None")
+        .accessibilityValue(recorder.listening ? "Press keys…" : shortcuts.combos[action]?.label ?? "None")
         .onDisappear { recorder.stop(shortcuts) }
     }
 }

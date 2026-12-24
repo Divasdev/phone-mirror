@@ -99,7 +99,7 @@ private struct CaptureFilesSettings: View {
                 if folders.hasChoice(kind) {
                     Button("Use \(folders.usual(kind).map(CaptureFolders.name) ?? "Default")") { capture.setFolder(nil, for: kind) }
                 }
-                Button("Choose…") { capture.chooseFolder(for: kind) }
+                Button("Choose…") { capture.chooseFolder(for: kind) }.accessibilityLabel("\(title): choose a folder")
             }
         }
     }

@@ -412,6 +412,7 @@ final class GridCell: NSView {
         for view in [icon, name, check] as [NSView] {
             addSubview(view)
             view.setAccessibilityElement(false)
+            (view as? NSControl)?.cell?.setAccessibilityElement(false) // this is what VoiceOver really looks at
         }
     }
 
@@ -427,6 +428,7 @@ final class GridCell: NSView {
         toolTip = entry.file.name
         set(thumbnails.known(entry.file, at: entry.path))
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true) // a view of our own is “dimmed” otherwise
         setAccessibilityRole(.image)
         let when = Self.when.string(from: entry.file.modified)
         setAccessibilityLabel(look == .photos ? "\(entry.file.name.lowercased().hasPrefix("screenshot") ? "Screenshot" : "Photo"), \(when)" : entry.file.name)
