@@ -197,6 +197,22 @@ private func waitUntil(_ seconds: Double = 8, _ condition: () -> Bool) async -> 
     #expect(try scroll(.line, x: 0, y: 3) == CGVector(dx: 0, dy: 3))
 }
 
+/// The phone may send a little more than this Mac may send to it.
+@Test(.timeLimit(.minutes(1))) func theLongestClipboardOfAPhoneArrives() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let longest = (1 << 18) - 5
+    try phone.set("clipboard.txt", String(repeating: "x", count: longest))
+    let link = PhoneLink(adb: phone.adb, serial: phone.serial, options: .init(control: true), server: server)
+    try await link.open()
+    #expect(await link.phoneClipboard(timeout: 20)?.utf8.count == longest)
+    #expect(link.isOpen)
+    // More than that never comes from a phone.
+    try phone.set("clipboard.txt", String(repeating: "x", count: longest + 1))
+    #expect(await link.phoneClipboard(timeout: 20) == nil)
+    #expect(!link.isOpen)
+}
+
 /// "é" goes in through the phone's clipboard, and whoever shares the clipboard hears about it first. "e" is simply typed.
 @MainActor
 @Test(.timeLimit(.minutes(1))) func aTypedAccentIsAnnouncedBeforeItGoesThroughTheClipboard() async throws {

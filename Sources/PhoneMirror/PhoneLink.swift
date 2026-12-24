@@ -375,6 +375,9 @@ final class PhoneLink: @unchecked Sendable {
         }
     }
 
+    /// The phone's own limit: 256 KB for the whole message, which is shorter around the text than the Mac's.
+    private static let longestFromPhone = (1 << 18) - 5
+
     private func readControl() throws {
         let fd = lock.withLock { control }
         // Closed on the sending queue, so that no message is ever written to a socket that isn't ours any more.
@@ -386,7 +389,7 @@ final class PhoneLink: @unchecked Sendable {
             switch try Self.readFully(fd, 1)[0] {
             case 0: // the phone's clipboard
                 let length = Int(try Self.readFully(fd, 4).bigEndianNumber(at: 0, bytes: 4))
-                guard length <= PhoneCommand.longestText else { throw Problem.lost("The phone sent something unexpected.") }
+                guard length <= Self.longestFromPhone else { throw Problem.lost("The phone sent something unexpected.") }
                 clipboardArrived(String(decoding: try Self.readFully(fd, length), as: UTF8.self))
             case 1: // "the clipboard is set"
                 let number = try Self.readFully(fd, 8).bigEndianNumber(at: 0, bytes: 8)
