@@ -197,6 +197,27 @@ private func waitUntil(_ seconds: Double = 8, _ condition: () -> Bool) async -> 
     #expect(try scroll(.line, x: 0, y: 3) == CGVector(dx: 0, dy: 3))
 }
 
+/// "é" goes in through the phone's clipboard, and whoever shares the clipboard hears about it first. "e" is simply typed.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func aTypedAccentIsAnnouncedBeforeItGoesThroughTheClipboard() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let link = PhoneLink(adb: phone.adb, serial: phone.serial, options: .init(control: true), server: server)
+    var announced: [String] = []
+    link.onTypedPaste = { announced.append($0) }
+    try await link.open()
+    defer { link.close() }
+    let view = PhoneScreenView(frame: NSRect(x: 0, y: 0, width: 100, height: 200))
+    view.show(link)
+    for letter in ["e", "é"] {
+        view.keyDown(with: try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                                        characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: 14)))
+    }
+    #expect(announced == ["é"])
+    #expect(await waitUntil { phone.has("clipboard.txt") })
+    #expect(await link.phoneClipboard() == "é")
+}
+
 @Test func theServerIsToldTheRightVersion() {
     #expect(PhoneLink.Server.version("scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>\n\nDependencies") == "5.0.1")
     #expect(PhoneLink.Server.version("scrcpy 5.0.1;reboot") == nil)

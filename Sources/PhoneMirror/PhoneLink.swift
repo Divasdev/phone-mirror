@@ -81,6 +81,8 @@ final class PhoneLink: @unchecked Sendable {
     var onSize: ((CGSize) -> Void)?
     /// Something was copied on the phone (only with `watchClipboard`), on the main thread.
     var onClipboard: ((String) -> Void)?
+    /// The person types something that goes in through the phone's clipboard. Called just before, on the main thread.
+    var onTypedPaste: ((String) -> Void)?
     /// The link has ended by itself: cable out, Wi-Fi gone, phone restarted. Not called after `close`.
     var onEnd: ((Problem) -> Void)?
 

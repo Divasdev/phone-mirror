@@ -147,7 +147,11 @@ final class CaptureTools: ToolArea {
         let serial = phone.serial
         presentation.start(.init(name: phone.model?.replacingOccurrences(of: "_", with: " ") ?? "your phone",
                                  video: Presentation.video(usb: phone.connection == .usb, quality: state.quality),
-                                 makeLink: { PhoneLink(adb: adb, serial: serial, options: $0) },
+                                 makeLink: { [weak state] options in
+                                     let link = PhoneLink(adb: adb, serial: serial, options: options)
+                                     link.onTypedPaste = { text in MainActor.assumeIsolated { state?.share.clipboard.expectEcho(text) } }
+                                     return link
+                                 },
                                  waitForPhone: { await Reconnect.waitForPhone(serial, adb: adb, waits: [1, 2, 3, 5, 8]) { _ in } != nil }))
     }
 

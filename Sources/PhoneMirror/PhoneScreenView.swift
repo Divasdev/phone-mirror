@@ -113,7 +113,9 @@ final class PhoneScreenView: NSView {
             link.send(.key(key, down: false))
         } else if let text = event.characters, !text.isEmpty, !text.unicodeScalars.contains(where: { $0.value < 0x20 || (0xF700...0xF8FF).contains($0.value) }) {
             // The phone's key map only knows plain letters; everything else goes in through its clipboard.
-            if text.allSatisfy(\.isASCII) { link.send(.type(text)) } else { Task { _ = await link.setPhoneClipboard(text, pasting: true) } }
+            guard !text.allSatisfy(\.isASCII) else { return link.send(.type(text)) }
+            link.onTypedPaste?(text)
+            Task { _ = await link.setPhoneClipboard(text, pasting: true) }
         }
     }
 

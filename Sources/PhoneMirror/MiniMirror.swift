@@ -196,6 +196,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
                                                                      control: true, wake: !withMirror), server: server)
         self.link = link
         content.screen.show(link)
+        link.onTypedPaste = { [weak state] text in MainActor.assumeIsolated { state?.share.clipboard.expectEcho(text) } }
         let draw = link.onFrame, first = FirstOnly()
         // Weakly: a link that held itself would stay in memory for good, with its picture.
         link.onFrame = { [weak self, weak link] frame in
