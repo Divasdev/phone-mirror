@@ -572,7 +572,6 @@ final class QuickShareInbound: @unchecked Sendable {
         let text = String(String(scalars).trimmingCharacters(in: .whitespaces).prefix(limit).unicodeScalars.prefix(limit * 4))
         return text.isEmpty ? fallback : text
     }
-}
 
     /// Control characters, line breaks of every kind, and signs that hide or turn the text around them.
     private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
@@ -581,3 +580,4 @@ final class QuickShareInbound: @unchecked Sendable {
         default: false
         }
     }
+}

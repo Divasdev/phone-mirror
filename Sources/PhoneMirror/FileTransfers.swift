@@ -301,6 +301,13 @@ final class FileTransfers: @unchecked Sendable {
         return candidate
     }
 
+    /// Two names with the same `diskName` are one file on phone storage and mostly on a Mac disk, too: "Photo.JPG"
+    /// and "photo.jpg", "Straße" and "STRASSE", and on Android also "❤️" with and without its invisible sign.
+    static func diskName(_ name: String) -> String {
+        let visible = name.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
+        return String(String.UnicodeScalarView(visible)).folding(options: .caseInsensitive, locale: nil)
+    }
+
     private static func isEmptyFile(_ url: URL) -> Bool {
         let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         return values?.isRegularFile == true && values?.fileSize == 0
@@ -313,13 +320,6 @@ final class FileTransfers: @unchecked Sendable {
         return min(4 * 3600, 120 + Double(bytes) / 100_000)
     }
 
-
-    /// Two names with the same `diskName` are one file on phone storage and mostly on a Mac disk, too: "Photo.JPG"
-    /// and "photo.jpg", "Straße" and "STRASSE", and on Android also "❤️" with and without its invisible sign.
-    static func diskName(_ name: String) -> String {
-        let visible = name.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
-        return String(String.UnicodeScalarView(visible)).folding(options: .caseInsensitive, locale: nil)
-    }
     /// Turns adb's output into a short reason.
     static func reason(from result: ProcessResult) -> String {
         if result.timedOut { return "it took too long and was stopped" }
