@@ -50,7 +50,7 @@ final class FileTransfers: @unchecked Sendable {
     var onProgress: ((Int64) -> Void)?
 
     private let lock = NSLock()
-    private var running: Process?
+    private var running: RunningProgram?
     private var cancelRequested = false
     private var summary = Summary()
     private var finished: Summary?
@@ -100,7 +100,9 @@ final class FileTransfers: @unchecked Sendable {
                     note(unsent: Array(urls[index...]))
                     break
                 }
-                let original = url.lastPathComponent
+                // A file URL takes letters like "é" or "한" apart. The phone gets the name as people type it, or
+                // searching for it there finds nothing.
+                let original = url.lastPathComponent.precomposedStringWithCanonicalMapping
                 guard Validation.isSafeFileName(original) else {
                     note(unsent: [url])
                     record(original, failure: "its name has characters the phone can’t use")
@@ -220,7 +222,7 @@ final class FileTransfers: @unchecked Sendable {
     }
 
     /// Remembers the running adb so `cancel()` can stop it.
-    private func track(_ process: Process) {
+    private func track(_ process: RunningProgram) {
         lock.lock()
         running = process
         let stopNow = cancelRequested

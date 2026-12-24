@@ -416,3 +416,13 @@ private struct Dice: RandomNumberGenerator {
     state.toggleFavorite(pinned)
     #expect(files().isEmpty)
 }
+
+/// With a work profile (or Samsung's Secure Folder) Android refuses the list of all users' apps, and then no app had
+/// an icon and every app of a workspace looked like it was missing.
+@Test func theAppsOfAPhoneWithAWorkProfileAreFound() async throws {
+    let phone = try AppsPhone(apps: ["com.example.chat", "com.example.maps"])
+    defer { phone.remove() }
+    try phone.set("work-profile")
+    #expect(await phone.adb.appFiles(serial: phone.serial).keys.sorted() == ["com.example.chat", "com.example.maps"])
+    #expect(await phone.adb.installedPackages(serial: phone.serial) == ["com.example.chat", "com.example.maps"])
+}

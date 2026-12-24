@@ -153,7 +153,8 @@ struct FakePhone {
         if not flag("no-usb"):
             print("FAKE123 device usb:1-1 product:fake model:Fake_Phone device:fake transport_id:1")
         if flag("connected"):
-            print("adb-FAKE123-AbCdEf._adb-tls-connect._tcp device product:fake model:Fake_Phone device:fake transport_id:2")
+            # paired-name.txt: the phone's name when it announced itself twice, "adb-FAKE123-AbCdEf (2)".
+            print((text("paired-name.txt") or "adb-FAKE123-AbCdEf") + "._adb-tls-connect._tcp device product:fake model:Fake_Phone device:fake transport_id:2")
     elif command == "start-server":
         touch("server-running")
     elif command == "kill-server":
@@ -182,7 +183,14 @@ struct FakePhone {
             print("connected to " + rest[0])
         else:
             print("failed to connect to " + rest[0])
-    elif command == "exec-out" and rest == ["screencap", "-p"]:
+    elif command == "exec-out" and rest and rest[0].split()[0] == "screencap":
+        line = " ".join(rest)
+        if not line.startswith("screencap -p"):
+            fail("unknown screencap")
+        # Like Android 14 on a phone with two screens: a warning on the error output, which exec-out mixes in.
+        if flag("two-screens") and not line.endswith(" 2>/dev/null"):
+            print("[Warning] Multiple displays were found, but no display id was specified! Defaulting to the first display found, "
+                  "however this default is not guaranteed to be consistent across captures.", flush=True)
         sys.stdout.buffer.write(open(os.path.join(here, "screen.bin"), "rb").read())
     elif command == "exec-out" and rest[0].startswith("dd if='"):
         # The first part of a file, for a small picture of it.
@@ -307,11 +315,17 @@ struct FakePhone {
                   "  level: 76\n  scale: 100\n  temperature: 312")
         elif line.startswith("getprop ro.serialno; echo '--- names'; cmd notification list"):
             sys.stdout.write(text("notifications.txt") or "")
-        elif rest[:2] == ["monkey", "-p"]:
-            if rest[2] == "com.example.notes":
-                print("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms")
+        elif rest[:-1] == "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER".split():
+            screens = {"com.example.notes": "com.example.notes/.Main$Start", "com.example.shy": "com.example.shy/com.example.other.Main"}
+            if rest[-1] in screens:
+                print("1 activities found:\n  Activity #0:\n    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false\n    "
+                      + screens[rest[-1]])
             else:
-                print("** No activities found to run, monkey aborted.")
+                print("No activities found")
+        elif line.startswith("am start -a android.intent.action.MAIN ") and rest[-2] == "-n":
+            print("Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=%s }" % rest[-1].strip("'"))
+            if "com.example.shy" in rest[-1]:
+                fail("java.lang.SecurityException: Permission Denial: starting Intent")
         elif rest[:2] == ["input", "keyevent"] and len(rest) == 3 and (rest[2].isdigit() or rest[2] == "KEYCODE_WAKEUP"):
             pass
         elif rest[:4] == ["cmd", "package", "resolve-activity", "--brief"]:

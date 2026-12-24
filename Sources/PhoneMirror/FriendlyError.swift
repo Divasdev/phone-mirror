@@ -92,7 +92,7 @@ struct FriendlyError {
             || text.range(of: #"device (\S+ )?not found"#, options: .regularExpression) != nil {
             return .phoneNotFound(details: output)
         }
-        if exitCode == 2 {
+        if ScrcpyOutput.lostConnection(exitCode: exitCode, output: output) {
             return FriendlyError(
                 title: "The connection to your phone was lost.",
                 advice: "The cable was unplugged or Wi-Fi dropped. Reconnect and click “Mirror Phone” again.",

@@ -143,7 +143,7 @@ final class PhoneThumbnails {
     private final class Job: @unchecked Sendable {
         let adb: ADB, serial: String, file: PhoneFile, path: String, folder: PrivateFolder
         private let lock = NSLock()
-        private var process: Process?
+        private var process: RunningProgram?
         private var cancelled = false
         private var isLong = false
 
@@ -177,7 +177,7 @@ final class PhoneThumbnails {
             if long { cancel() }
         }
 
-        private func track(_ process: Process) {
+        private func track(_ process: RunningProgram) {
             lock.lock()
             self.process = process
             let stopNow = cancelled
@@ -433,7 +433,7 @@ extension ADB {
     /// fixed command. The path goes into it inside single quotes: it has passed the usual check and holds no
     /// quote itself, and between single quotes the phone's shell takes every other character as it is.
     func readStartBlocking(of path: String, bytes: Int64, into file: URL, serial: String,
-                           onStart: ((Process) -> Void)? = nil) -> Bool {
+                           onStart: ((RunningProgram) -> Void)? = nil) -> Bool {
         let block: Int64 = 16 * 1024
         guard Validation.isSafeSerial(serial), let quoted = Validation.quotedPhonePath(path),
               (block...4 * 1024 * 1024).contains(bytes) else { return false }

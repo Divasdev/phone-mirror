@@ -155,7 +155,7 @@ phone in your bag, connect wirelessly first (**Go Wireless** or **Hotspot Mode**
   with the PIN from the Mac. (Fingerprint and face unlock need the phone itself.)
 - It uses the phone's battery (the phone is awake and sending video) and the phone can get warm in a closed
   bag. Keep the phone on the same Wi-Fi or hotspot as the Mac.
-- Shortcuts in the mirror window: **⌥O** phone screen off, **⌥⇧O** phone screen on, **⌥P** power button.
+- Shortcuts in the mirror window: **⌘O** phone screen off, **⌘⇧O** phone screen on, **⌘P** power button.
 
 ## Copying files (drag and drop)
 Menu bar icon → **Files** opens a window with the phone's shared storage (Downloads,

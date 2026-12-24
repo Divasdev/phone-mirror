@@ -124,7 +124,7 @@ extension ADB {
 
     /// `adb push`: copies a Mac file or folder to this exact path on the phone.
     func pushBlocking(_ local: URL, to phonePath: String, serial: String, timeout: TimeInterval,
-                      onStart: ((Process) -> Void)? = nil) -> ProcessResult {
+                      onStart: ((RunningProgram) -> Void)? = nil) -> ProcessResult {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath),
               phonePath != Validation.phoneStorageRoot else {
             return ADB.refused("that is not a place in the phone’s shared storage.")
@@ -138,7 +138,7 @@ extension ADB {
     /// apps until it looks through its storage by itself, often only after a restart. This asks it to look at these files now,
     /// the way apps do. The phone's shell reads the command: every byte of a path that isn't a plain letter, digit, "/", "."
     /// "_" or "-" is written as "%" and two digits. Without an answer nothing is lost but time.
-    func showInGalleryBlocking(_ phonePaths: [String], serial: String, onStart: ((Process) -> Void)? = nil) {
+    func showInGalleryBlocking(_ phonePaths: [String], serial: String, onStart: ((RunningProgram) -> Void)? = nil) {
         guard Validation.isSafeSerial(serial) else { return }
         let longest = 3000 // old phones take 4 KB at once
         var line = ""
@@ -178,7 +178,7 @@ extension ADB {
     /// `adb pull -a`: copies a phone file or folder to this exact path on the Mac,
     /// keeping its date.
     func pullBlocking(_ phonePath: String, to local: URL, serial: String, timeout: TimeInterval,
-                      onStart: ((Process) -> Void)? = nil) -> ProcessResult {
+                      onStart: ((RunningProgram) -> Void)? = nil) -> ProcessResult {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath),
               phonePath != Validation.phoneStorageRoot else {
             return ADB.refused("that is not a file in the phone’s shared storage.")

@@ -224,6 +224,30 @@ private final class PocketTest {
     #expect(test.phone.events.contains("locked") && Date().timeIntervalSince(start) < 6)
 }
 
+/// The lid is closed, and the phone is in the bag: on the Wi-Fi it wouldn't notice for a long time.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aMacThatGoesToSleepLocksAPhoneInPocketMode() async throws {
+    let test = try PocketTest(pocket: true)
+    defer { test.end() }
+    #expect(await test.mirror())
+    #expect(await waitFor { test.state.mirroringInPocketMode })
+    test.state.macWillSleep()
+    #expect(test.phone.events.contains("locked") && !test.state.mirroringInPocketMode) // before the Mac sleeps, not afterwards
+    // Ended like with Stop: no message, and nothing connects to the phone again.
+    #expect(await waitFor { !test.state.isMirroring })
+    #expect(test.state.reconnecting == nil && !test.state.isBusy && test.problems.isEmpty && test.state.pocketMode)
+}
+
+/// Without Pocket mode the phone is lit and in sight: a sleeping Mac changes nothing.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aMacThatGoesToSleepLeavesAnOrdinaryMirrorAlone() async throws {
+    let test = try PocketTest()
+    defer { test.end() }
+    #expect(await test.mirror())
+    test.state.macWillSleep()
+    #expect(test.state.isMirroring && !test.isLocked)
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(2))) func recordingAndPocketModeDoNotDisturbEachOther() async throws {
     let test = try PocketTest()

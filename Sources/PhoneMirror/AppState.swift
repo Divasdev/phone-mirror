@@ -352,7 +352,7 @@ final class AppState: ObservableObject {
 
     var toolsFound: Bool { adb != nil && scrcpyURL != nil }
     var isBusy: Bool { busyMessage != nil }
-    var hasUSBDevice: Bool { devices.contains { $0.connection == .usb && $0.isReady } }
+    var hasUSBDevice: Bool { devices.contains { $0.isOnCable && $0.isReady } }
     /// Any Wi-Fi adb connection means wireless debugging is on.
     var wirelessActive: Bool { devices.contains { $0.connection == .wifi } }
 
@@ -367,8 +367,8 @@ final class AppState: ObservableObject {
     var statusText: String {
         guard toolsFound else { return "adb or scrcpy not found" }
         let ready = devices.filter(\.isReady)
-        let usb = ready.first { $0.connection == .usb }
         let wifi = ready.first { $0.connection == .wifi }
+        let usb = ready.first(where: \.isOnCable) ?? (wifi == nil ? ready.first : nil)
         let name = (usb ?? wifi)?.model.map { " (\($0))" } ?? ""
         let wifiKind = wifi.map { isHotspot($0) ? "Hotspot" : "Wi-Fi" } ?? "Wi-Fi"
 
@@ -405,6 +405,10 @@ final class AppState: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
                                                           object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { AppState.shared.expireVisibility() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification,
+                                                          object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { AppState.shared.macWillSleep() }
         }
 
         let adbStart = prepareADB()
@@ -561,7 +565,7 @@ final class AppState: ObservableObject {
         return addresses
     }
 
-    /// Prefer a ready USB phone, then a ready Wi-Fi phone (private IPs only).
+    /// Prefer a ready USB phone, then a ready Wi-Fi phone (private IPs only), and Android Studio's emulator last.
     /// Passing its exact serial with `-s` avoids the "multiple devices" error.
     func pickDevice(from list: [Device]) -> Device? {
         if mirroredSerial == nil, let chosen = list.first(where: { $0.serial == chosenSerial && $0.isReady }) { return chosen }
@@ -571,11 +575,11 @@ final class AppState: ObservableObject {
     static func readyDevice(in list: [Device], pinnedTo serial: String?) -> Device? {
         if let serial { return list.first { $0.serial == serial && $0.isReady } }
         let ready = list.filter(\.isReady)
-        if let usb = ready.first(where: { $0.connection == .usb }) { return usb }
+        if let usb = ready.first(where: \.isOnCable) { return usb }
         return ready.first { device in
             device.connection == .wifi &&
             (Validation.privateHostPort(device.serial) != nil || device.serial.contains("._adb-tls-connect._tcp"))
-        }
+        } ?? ready.first(where: \.isEmulator)
     }
 
     /// Turn the chosen preset into concrete settings. "Auto" looks at the connection:

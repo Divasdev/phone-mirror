@@ -56,6 +56,34 @@ func releaseFeed() throws -> NewVersion {
     #expect(release.build > 14)
 }
 
+/// Android Studio's pretend phone is listed like one on the cable, and used to be mirrored instead of the real one.
+@MainActor
+@Test func anEmulatorOnlyCountsWhenThereIsNoPhone() throws {
+    let suite = "emulator-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil }, tools: (ADB(executable: URL(fileURLWithPath: "/x/adb")), URL(fileURLWithPath: "/x/scrcpy")))
+    let listed = ADB.parseDevices("""
+    List of devices attached
+    emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:1
+    192.168.1.50:5555      device product:x model:Real_Phone device:x transport_id:2
+    """)
+    let (emulator, phone) = (try #require(listed.first), try #require(listed.last))
+    #expect(emulator.isEmulator && !emulator.isOnCable && !phone.isEmulator)
+    #expect(state.pickDevice(from: listed) == phone && state.pickDevice(from: [emulator]) == emulator)
+    state.devices = listed
+    #expect(state.statusText == "Connected via Wi-Fi (Real_Phone)" && !state.hasUSBDevice)
+    state.devices = [emulator]
+    #expect(state.statusText == "Connected via USB (sdk_gphone64_arm64)" && !state.hasUSBDevice) // no Go Wireless
+    #expect(AppState.wirelessOffPlan([emulator], pairedAddresses: [], savedIP: nil, port: 5555).phone.isEmpty)
+    let cable = Device(serial: "abc", state: "device", model: "Real_Phone", connection: .usb)
+    #expect(state.pickDevice(from: [emulator, cable]) == cable)
+    // Whoever wants to mirror it can still choose it.
+    state.devices = listed
+    state.choosePhone(emulator)
+    #expect(state.pickDevice(from: listed) == emulator)
+}
+
 @MainActor
 @Test func onlyAlwaysSurvivesRelaunchAndStaleTimersCannotStopNewSessions() throws {
     let suite = "share-tests-\(UUID())"

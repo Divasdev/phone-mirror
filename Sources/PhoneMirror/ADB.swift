@@ -10,6 +10,10 @@ struct Device: Equatable {
     let connection: Connection
 
     var isReady: Bool { state == "device" }
+    /// Android Studio's pretend phone, "emulator-5554": a program on this Mac. adb lists it like a phone on the cable.
+    var isEmulator: Bool { serial.hasPrefix("emulator-") }
+    /// A real phone on the cable.
+    var isOnCable: Bool { connection == .usb && !isEmulator }
 }
 
 /// One phone that adb found on the local network with mDNS (Android 11+ wireless debugging).
@@ -138,15 +142,18 @@ struct ADB {
     static func parseDevices(_ text: String) -> [Device] {
         var result: [Device] = []
         for line in text.split(separator: "\n") {
-            let fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
             // Skip the header and adb's "* daemon started *" messages.
-            guard fields.count >= 2, !line.hasPrefix("List of"), !line.hasPrefix("*") else { continue }
-
-            let serial = fields[0]
-            guard Validation.isSafeSerial(serial) else { continue }
+            guard !line.hasPrefix("List of"), !line.hasPrefix("*") else { continue }
+            // The name ends at the first space. Only a phone paired without a cable can have one inside its name:
+            // "adb-R5CT123ABC-AbCdEf (2)._adb-tls-connect._tcp" (see Validation.isSafeSerial).
+            let nameEnd = line.range(of: Validation.pairedPhoneEnding)?.upperBound
+                ?? line.firstIndex(where: { $0 == " " || $0 == "\t" }) ?? line.endIndex
+            let serial = String(line[..<nameEnd])
+            let fields = line[nameEnd...].split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            guard let state = fields.first, Validation.isSafeSerial(serial) else { continue }
 
             let model = fields.first(where: { $0.hasPrefix("model:") }).map { String($0.dropFirst(6)) }
-            result.append(Device(serial: serial, state: fields[1], model: model,
+            result.append(Device(serial: serial, state: state, model: model,
                                  connection: connectionType(for: serial)))
         }
         return result
@@ -192,9 +199,11 @@ struct ADB {
     /// Saves a full-size picture of the phone's screen into `file` (which must already be open
     /// and empty). `adb exec-out screencap -p` sends the PNG straight to the Mac; nothing is
     /// saved on the phone. Returns nil when it worked, otherwise what went wrong.
+    /// The command is one fixed line for the phone's shell: a phone with two screens also prints a warning
+    /// (Android 14 and newer), and `exec-out` would put that into the picture.
     func screenshot(serial: String, into file: FileHandle) async -> String? {
         guard Validation.isSafeSerial(serial) else { return "Refused: that phone name doesn’t look right." }
-        let result = await ProcessRunner.run(executable, ["-s", serial, "exec-out", "screencap", "-p"],
+        let result = await ProcessRunner.run(executable, ["-s", serial, "exec-out", "screencap -p 2>/dev/null"],
                                              environment: environment, timeout: 30, standardOutput: file)
         if result.timedOut { return "The phone took too long to send the picture." }
         return result.succeeded ? nil : (result.stderr.isEmpty ? "adb stopped with code \(result.exitCode)." : result.stderr)
@@ -220,16 +229,33 @@ struct ADB {
         guard Validation.isSafeSerial(serial), Validation.isSafePackageName(package) else {
             return "Refused: that app name doesn’t look right."
         }
-        // `monkey` with one event only starts the app's main screen: nothing is tapped.
-        let result = await run(["-s", serial, "shell", "monkey", "-p", package,
-                                "-c", "android.intent.category.LAUNCHER", "1"], timeout: 10)
-        return ADB.appOpened(result.combinedOutput) && result.succeeded ? nil : result.combinedOutput
+        // Not `monkey`, the short way to do this: it always switches the phone's auto-rotate on when it ends.
+        let icon = ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"]
+        let answer = await run(["-s", serial, "shell", "cmd", "package", "query-activities", "--brief"] + icon + [package], timeout: 8)
+        guard let screen = ADB.mainScreen(of: package, in: answer.stdout) else { return answer.combinedOutput }
+        // The flags a home screen uses: a new task, or the app as it was left.
+        let result = await run(["-s", serial, "shell", "am", "start"] + icon + ["-f", "0x10200000", "-n", "'\(screen)'"], timeout: 10)
+        return result.succeeded && ADB.wasStarted(result.combinedOutput) ? nil : result.combinedOutput
     }
 
-    /// monkey prints "Events injected: 1" when it started the app, and "No activities found to
-    /// run, monkey aborted" when the app has no main screen.
-    static func appOpened(_ output: String) -> Bool {
-        output.contains("Events injected: 1") && !output.contains("aborted")
+    /// The first screen of this app in the answer of `cmd package query-activities --brief`, e.g.
+    /// "com.whatsapp/.Main" or "com.example/.Outer$Inner". The phone's shell reads it next (inside single
+    /// quotes), so only plain letters, digits, "_", "." and "$" get through.
+    static func mainScreen(of package: String, in output: String) -> String? {
+        output.split(separator: "\n").lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { line in
+            let start = package + "/", name = line.utf8.dropFirst(start.utf8.count)
+            return line.utf8.starts(with: start.utf8) && !name.isEmpty && name.count <= 255 && name.allSatisfy {
+                (0x30...0x39).contains($0) || (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) || [0x5F, 0x2E, 0x24].contains($0)
+            }
+        }
+    }
+
+    /// `am start` prints "Starting: Intent { … }" first, whatever happens. A problem is on a line of its own; old
+    /// Android versions report it only there.
+    static func wasStarted(_ output: String) -> Bool {
+        let lines = output.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        return lines.contains { $0.hasPrefix("Starting: ") }
+            && !lines.contains { $0.hasPrefix("Error") || !$0.hasPrefix("Starting: ") && $0.contains("Exception") }
     }
 
     // MARK: Wireless debugging (Android 11+, no cable)

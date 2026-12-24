@@ -345,7 +345,7 @@ struct ApkOnPhone: Equatable {
 extension ADB {
     /// The files of all apps, asked for once for the whole list.
     func appFiles(serial: String) async -> [String: ApkOnPhone] {
-        let answer = await bytes("pm list packages -f --show-versioncode 2>/dev/null", serial: serial, limit: 4 << 20)
+        let answer = await bytes("pm list packages -f --show-versioncode --user 0 2>/dev/null", serial: serial, limit: 4 << 20)
         return ApkOnPhone.list(String(decoding: answer ?? Data(), as: UTF8.self))
     }
 
@@ -379,9 +379,9 @@ extension ADB {
     /// Lets a cancelled task end its program, also when it is just being started.
     private final class RunningProcess: @unchecked Sendable {
         private let lock = NSLock()
-        private var process: Process?, stopped = false
+        private var process: RunningProgram?, stopped = false
         var isStopped: Bool { lock.withLock { stopped } }
-        func started(_ process: Process) {
+        func started(_ process: RunningProgram) {
             lock.withLock {
                 self.process = process
                 if stopped { process.terminate() }

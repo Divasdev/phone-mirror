@@ -130,6 +130,23 @@ import UniformTypeIdentifiers
     }
 }
 
+/// There and back: the same letters, byte for byte.
+@Test func namesWithAccentsKeepTheirSpelling() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let names = ["caf\u{e9}.txt", "\u{439}\u{43e}\u{433}\u{430}.txt", "\u{d55c}\u{ae00}.txt"]
+    let transfers = FileTransfers(), files = try names.map { try phone.macFolder("mac").appendingPathComponent($0) }
+    for file in files { try Data("hello".utf8).write(to: file) }
+    transfers.send(files, into: .downloads, using: phone.adb, serial: phone.serial)
+    transfers.queue.waitUntilAllOperationsAreFinished()
+    #expect(transfers.lastSummary?.failures.isEmpty == true)
+    guard case .files(let there, _) = phone.adb.listBlocking(.downloads, serial: phone.serial) else {
+        Issue.record("no list")
+        return
+    }
+    #expect(Set(there.map { Array($0.name.utf8) }).isSuperset(of: names.map { Array($0.utf8) }))
+}
+
 @Test func sendingToThePhoneNeverReplacesAFile() throws {
     let phone = try FakePhone()
     defer { phone.remove() }
@@ -374,6 +391,8 @@ private struct Unchecked<Value>: @unchecked Sendable {
     #expect(basics.contains("--force-adb-forward"))
     // scrcpy would pass on every copied text, in both directions. That is a switch in the settings now.
     #expect(basics.contains("--no-clipboard-autosync"))
+    // scrcpy's own choice includes the left Option key, and then drops what is typed with it: @ [ ] { } | in German.
+    #expect(basics.contains("--shortcut-mod=lsuper,rsuper") && MirrorOptions.connection(serial: "abc123").contains("--shortcut-mod=lsuper,rsuper"))
 }
 
 @Test func usbPresetNamesItsSizeAndIsCappedAt60Frames() {
