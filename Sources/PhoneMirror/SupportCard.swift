@@ -138,7 +138,7 @@ final class SupportCard {
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.25
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.25
             panel.animator().alphaValue = 1
         }
         support.beat += 1
