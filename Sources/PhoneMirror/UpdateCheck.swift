@@ -173,8 +173,10 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
 
     var isVisible: Bool { window?.isVisible ?? false }
 
-    func show(_ version: NewVersion, installed: String) {
+    /// - byItself: nobody clicked for it, so somebody may be typing in another app: Return does nothing then.
+    func show(_ version: NewVersion, installed: String, byItself: Bool = false) {
         guard !model.isUpdating else { return }
+        model.cameByItself = byItself
         model.version = version
         model.installed = installed
         model.downloaded = false
@@ -211,6 +213,7 @@ final class UpdateWindowModel: ObservableObject {
     @Published var version: NewVersion?
     @Published var installed = ""
     @Published var downloaded = false
+    var cameByItself = false
     /// "Update Now" is running, and how far it is.
     @Published private(set) var step: Updater.Step?
     @Published var problem: String?
@@ -346,12 +349,12 @@ struct UpdateView: View {
                     Button { AppState.shared.updateNow(model) } label: {
                         Label("Update Now", systemImage: "arrow.down.circle").padding(.horizontal, 8)
                     }
-                    .controlSize(.large).keyboardShortcut(.defaultAction)
+                    .controlSize(.large).buttonStyle(.borderedProminent).keyboardShortcut(model.cameByItself ? nil : .defaultAction)
                 } else {
                     Button(action: openPage) {
                         Label("Download \(version.version)", systemImage: "arrow.down.circle").padding(.horizontal, 8)
                     }
-                    .controlSize(.large).keyboardShortcut(.defaultAction)
+                    .controlSize(.large).buttonStyle(.borderedProminent).keyboardShortcut(model.cameByItself ? nil : .defaultAction)
                 }
             }
         }

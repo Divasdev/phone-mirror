@@ -89,8 +89,9 @@ struct ThankYouView: View {
                 Button("Write to Me") { NSWorkspace.shared.open(ThankYouNote.contact) }
                 ShareButton().fixedSize()
                 Spacer(minLength: 12)
+                // Not with Return: the note opens by itself, and somebody may be typing in another app.
                 Button("Close", action: close)
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.cancelAction)
             }
             .padding(.top, 6)
         }

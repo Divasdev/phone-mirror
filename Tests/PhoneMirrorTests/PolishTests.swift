@@ -133,7 +133,7 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     defer { defaults.removePersistentDomain(forName: suite) }
     let state = AppState(defaults: defaults, shareOptions: { nil })
     var updates = 0, thanks = 0, asking = false
-    state.showUpdate = { _ in updates += 1 }
+    state.showUpdate = { _, _ in updates += 1 }
     state.showThankYou = { thanks += 1 }
     state.isAsking = { asking }
     state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
@@ -176,7 +176,7 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     defer { defaults.removePersistentDomain(forName: suite) }
     let state = AppState(defaults: defaults, shareOptions: { nil })
     var opened = 0, left = 0
-    state.showUpdate = { _ in opened += 1 }
+    state.showUpdate = { _, _ in opened += 1 }
     state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
     let notices = PanelNotices(connected: false).environmentObject(state).environment(\.leavePanel) { left += 1 }
     try #require(try Spoken.now(in: notices).first { $0.name.hasPrefix("Update to Phone Mirror 9.0") }).press()
@@ -281,4 +281,27 @@ func visibleTexts() throws -> [(file: String, text: String)] {
         let list = try #require(table(in: host)), room = try #require(list.enclosingScrollView).contentSize.width
         #expect(list.frame.width <= room, "at \(width)")
     }
+}
+
+/// The thank-you note and the update window open by themselves and get the keyboard. Whoever is typing in another
+/// app at that moment and presses Return must not close the one unread or start the other.
+@MainActor @Test func aReturnMeantForAnotherAppClicksNothing() async throws {
+    _ = NSApplication.shared
+    var closed = 0
+    let host = NSHostingView(rootView: ThankYouView(close: { closed += 1 }))
+    let window = NSWindow(contentRect: .init(x: -9000, y: -9000, width: 460, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    try await Task.sleep(for: .milliseconds(150))
+    func press(_ characters: String, _ code: UInt16) throws {
+        _ = window.performKeyEquivalent(with: try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+    }
+    try press("\r", 36)
+    #expect(closed == 0)
+    try press("\u{1b}", 53)
+    #expect(closed == 1) // Escape does
 }

@@ -214,7 +214,7 @@ final class AppState: ObservableObject {
     let support: SupportAsk
     /// The tests put something else here, so that no card pops up on the screen while they run.
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
-    var showUpdate: (NewVersion) -> Void = { UpdateWindowController.shared.show($0, installed: appVersion) }
+    var showUpdate: (_ version: NewVersion, _ byItself: Bool) -> Void = { UpdateWindowController.shared.show($0, installed: appVersion, byItself: $1) }
     var showThankYou: () -> Void = { ThankYouWindowController.shared.show() }
     /// One of the app's windows that wants an answer is open.
     var isAsking: () -> Bool = {
@@ -860,12 +860,12 @@ final class AppState: ObservableObject {
     func presentUpdateIfDue() {
         guard let version = availableUpdate else { return }
         guard updates.mayPresent(version, busy: !mayInterrupt) else { return }
-        showUpdate(version)
+        showUpdate(version, true)
     }
 
     /// The "Update to …" line at the top of the menu: shows the window, "Later" or not.
     func showUpdateWindow() {
-        if let version = availableUpdate { showUpdate(version) }
+        if let version = availableUpdate { showUpdate(version, false) }
     }
 
     var isFreeToUpdate: Bool {
