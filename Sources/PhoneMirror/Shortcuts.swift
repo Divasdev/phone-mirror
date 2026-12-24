@@ -176,6 +176,8 @@ final class Shortcuts: ObservableObject {
         didSet { if voiceOverIsOn != oldValue { register() } }
     }
     private var voiceOver: NSKeyValueObservation?
+    /// The phone is being looked for: the same keys pressed again do nothing more.
+    var isLooking = false
 
     var perform: (ShortcutAction) -> Void = { _ in }
     private let defaults: UserDefaults
@@ -293,7 +295,17 @@ extension AppState {
         case .record:
             if recordingWanted { stopRecording() } else { startRecording() }
         default:
-            if let tool = action.tool { use(tool) }
+            guard let tool = action.tool, !shortcuts.isLooking else { return }
+            // Without the panel or a mirror, nobody has looked which phone is there now. Ending something needs no phone,
+            // and neither does the window with the captures.
+            guard tool != .captures, mirroredSerial == nil, self.tool(tool)?.isOn == false else { return use(tool) }
+            shortcuts.isLooking = true
+            Task {
+                await adbStart?.value // the app may have started a moment ago
+                await refresh()
+                shortcuts.isLooking = false
+                use(tool)
+            }
         }
     }
 }
