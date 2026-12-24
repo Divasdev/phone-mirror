@@ -78,7 +78,7 @@ final class FileTransfers: @unchecked Sendable {
                 record(folder.title, failure: "couldn't look inside that folder on the phone, so nothing was copied")
                 return
             }
-            var taken = Set(existing.map { $0.name.lowercased() })
+            var taken = Set(existing.map { Self.diskName($0.name) })
             var arrived: Int64 = 0
 
             for (index, url) in urls.enumerated() {
@@ -125,7 +125,7 @@ final class FileTransfers: @unchecked Sendable {
         queue.addOperation { [self] in
             begin(changesPhone: false)
             let existing = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-            var taken = Set(existing.map { $0.lowercased() })
+            var taken = Set(existing.map(Self.diskName))
             var saved: [URL] = []
 
             for (index, item) in items.enumerated() {
@@ -166,9 +166,22 @@ final class FileTransfers: @unchecked Sendable {
         let result = adb.pullBlocking(item.path, to: destination, serial: serial,
                                       timeout: Self.timeout(forBytes: item.isFolder ? nil : item.size),
                                       onStart: track)
-        if result.succeeded { return nil }
+        if result.succeeded {
+            markAsFromPhone(destination, isFolder: item.isFolder)
+            return nil
+        }
         try? FileManager.default.removeItem(at: destination) // a half-copied file is of no use
         return failureText(for: result)
+    }
+
+    /// Marked like a download, and like a file that came with Quick Share: macOS looks at a program or a disk image
+    /// before it is opened for the first time.
+    private func markAsFromPhone(_ copy: URL, isFolder: Bool) {
+        guard isFolder else { return copy.markAsFromPhone() }
+        let inside = FileManager.default.enumerator(at: copy, includingPropertiesForKeys: [.isRegularFileKey])
+        while let file = inside?.nextObject() as? URL {
+            if (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { file.markAsFromPhone() }
+        }
     }
 
     // MARK: Cancel
@@ -268,22 +281,31 @@ final class FileTransfers: @unchecked Sendable {
     }
 
     /// "photo.jpg" → "photo (2).jpg" → "photo (3).jpg" … until the name is free.
-    /// `taken` holds lowercase names, because phone storage and Mac disks treat
-    /// "Photo.JPG" and "photo.jpg" as the same file.
+    /// `taken` holds names as `diskName` writes them.
     static func freeName(for name: String, taken: inout Set<String>) -> String {
         var base = name, ending = ""
-        if let dot = name.lastIndex(of: "."), dot != name.startIndex {
+        if let dot = name.lastIndex(of: "."), dot != name.startIndex, name[dot...].utf8.count <= 20 { // else it is no ending
             base = String(name[..<dot])
             ending = String(name[dot...])
         }
         var candidate = name
         var number = 2
-        while taken.contains(candidate.lowercased()) {
-            candidate = "\(base) (\(number))\(ending)"
+        while taken.contains(diskName(candidate)) {
+            let mark = " (\(number))\(ending)"
+            // No disk takes more than 255 bytes: a long name makes room for the number.
+            while base.utf8.count + mark.utf8.count > 255, !base.isEmpty { base.removeLast() }
+            candidate = base + mark
             number += 1
         }
-        taken.insert(candidate.lowercased())
+        taken.insert(diskName(candidate))
         return candidate
+    }
+
+    /// Two names with the same `diskName` are one file on phone storage and mostly on a Mac disk, too: "Photo.JPG"
+    /// and "photo.jpg", "Straße" and "STRASSE", and on Android also "❤️" with and without its invisible sign.
+    static func diskName(_ name: String) -> String {
+        let visible = name.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
+        return String(String.UnicodeScalarView(visible)).folding(options: .caseInsensitive, locale: nil)
     }
 
     private static func isEmptyFile(_ url: URL) -> Bool {

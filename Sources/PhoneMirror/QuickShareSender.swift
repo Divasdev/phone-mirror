@@ -312,7 +312,8 @@ final class QuickShareOutbound: @unchecked Sendable {
             // The receiving side only ever sends short messages.
             guard piece.kind == .bytes else { return end(strange) }
             var buffer = messages[piece.id] ?? Data()
-            guard piece.offset == Int64(buffer.count), buffer.count + piece.body.count <= QuickShareInbound.Limits.frame,
+            guard piece.offset == Int64(buffer.count),
+                  messages.values.reduce(piece.body.count, { $0 + $1.count }) <= QuickShareInbound.Limits.frame,
                   messages.count < 16 || messages[piece.id] != nil else { return end(strange) }
             buffer.append(piece.body)
             messages[piece.id] = piece.isLast ? nil : buffer

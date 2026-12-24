@@ -235,8 +235,9 @@ final class ApkIconReader {
                     .translatedBy(x: -pivot.x, y: -pivot.y)
                 parts.append(.group(place, await vectorParts(child, depth: depth + 1, length: &length)))
             case "clip-path", "path":
-                guard let data = await text("pathData"), let path = IconPath.path(data) else { continue }
+                guard let data = await text("pathData") else { continue }
                 length += data.utf8.count
+                guard let path = IconPath.path(data) else { continue }
                 if child.name == "clip-path" { parts.append(.clip(path)); continue }
                 var shape = IconVector.Shape(path: path)
                 if let value = child["fillColor"] { shape.fill = await paint(value) }
@@ -352,8 +353,9 @@ enum IconPainter {
         let whole = CGRect(x: 0, y: 0, width: size, height: size)
         var isAdaptive = false
         if case .adaptive = drawing { isAdaptive = true }
-        draw(drawing, in: whole, dp: whole.width / (isAdaptive ? 72 : 48), context)
-        guard let image = context.makeImage(), let data = context.data else { return nil }
+        let until = worked() + mostWork
+        draw(drawing, in: whole, dp: whole.width / (isAdaptive ? 72 : 48), until, context)
+        guard worked() < until, let image = context.makeImage(), let data = context.data else { return nil }
         // Nothing there, or nothing in the corners?
         let pixels = data.bindMemory(to: UInt8.self, capacity: size * size * 4)
         func alpha(_ x: Int, _ y: Int) -> UInt8 { pixels[(y * size + x) * 4 + 3] }
@@ -364,13 +366,19 @@ enum IconPainter {
         return .init(image: image, fillsSquare: isAdaptive || corners.allSatisfy { $0 > 250 })
     }
 
+    /// Seconds of work for one icon. The ones people have take a small part of one; a drawing made to be slow
+    /// would otherwise keep the Mac busy for minutes.
+    private static let mostWork = 2.0
+    /// Counts this thread's own work, so a busy Mac doesn't cost anybody an icon.
+    private static func worked() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+
     static func cgColor(_ argb: UInt32, alpha: Double = 1) -> CGColor {
         func part(_ shift: UInt32) -> CGFloat { CGFloat(argb >> shift & 0xFF) / 255 }
         return CGColor(colorSpace: space, components: [part(16), part(8), part(0), part(24) * alpha]) ?? CGColor(gray: 0, alpha: 0)
     }
 
-    private static func draw(_ drawing: IconDrawing, in rect: CGRect, dp: CGFloat, _ context: CGContext) {
-        guard rect.width > 0, rect.height > 0, rect.width < 1e5, rect.height < 1e5 else { return }
+    private static func draw(_ drawing: IconDrawing, in rect: CGRect, dp: CGFloat, _ until: Double, _ context: CGContext) {
+        guard rect.width > 0, rect.height > 0, rect.width < 1e5, rect.height < 1e5, worked() < until else { return }
         switch drawing {
         case .color(let color):
             context.setFillColor(cgColor(color))
@@ -388,16 +396,16 @@ enum IconPainter {
             context.draw(image, in: CGRect(origin: .zero, size: place.size))
             context.restoreGState()
         case .tinted(let inner, let color):
-            tinted(color, in: rect, context) { draw(inner, in: rect, dp: dp, context) }
+            tinted(color, in: rect, context) { draw(inner, in: rect, dp: dp, until, context) }
         case .inset(let inner, let edges):
-            draw(inner, in: inside(rect, edges, dp), dp: dp, context)
+            draw(inner, in: inside(rect, edges, dp), dp: dp, until, context)
         case .layers(let layers):
             for layer in layers {
                 var place = inside(rect, layer.edges, dp)
                 if let width = layer.width, let height = layer.height, width > 0, height > 0 {
                     place = CGRect(x: place.midX - width * dp / 2, y: place.midY - height * dp / 2, width: width * dp, height: height * dp)
                 }
-                draw(layer.drawing, in: place, dp: dp, context)
+                draw(layer.drawing, in: place, dp: dp, until, context)
             }
         case .shape(let paint, let oval, let radius):
             let round = min(max(CGFloat(radius) * dp, 0), min(rect.width, rect.height) / 2)
@@ -410,8 +418,8 @@ enum IconPainter {
             context.clip(to: rect)
             context.setFillColor(cgColor(0xFFFF_FFFF))
             context.fill(rect)
-            if let back { draw(back, in: layer, dp: layer.width / 108, context) }
-            if let front { draw(front, in: layer, dp: layer.width / 108, context) }
+            if let back { draw(back, in: layer, dp: layer.width / 108, until, context) }
+            if let front { draw(front, in: layer, dp: layer.width / 108, until, context) }
             context.restoreGState()
         case .vector(let vector):
             context.saveGState()
@@ -419,7 +427,7 @@ enum IconPainter {
             let content = {
                 context.translateBy(x: rect.minX, y: rect.minY)
                 context.scaleBy(x: rect.width / vector.size.width, y: rect.height / vector.size.height)
-                parts(vector.parts, box: CGRect(origin: .zero, size: vector.size), context)
+                parts(vector.parts, box: CGRect(origin: .zero, size: vector.size), until, context)
             }
             if vector.alpha < 1 { context.setAlpha(vector.alpha) }
             if let tint = vector.tint { tinted(tint, in: rect, context, content) }
@@ -450,9 +458,9 @@ enum IconPainter {
         context.endTransparencyLayer()
     }
 
-    private static func parts(_ parts: [IconVector.Part], box: CGRect, _ context: CGContext) {
+    private static func parts(_ parts: [IconVector.Part], box: CGRect, _ until: Double, _ context: CGContext) {
         context.saveGState()
-        for part in parts {
+        for part in parts where worked() < until {
             switch part {
             case .clip(let path):
                 context.addPath(path)
@@ -461,11 +469,11 @@ enum IconPainter {
                 guard abs(place.a * place.d - place.b * place.c) > 1e-9 else { continue } // squashed to nothing
                 context.saveGState()
                 context.concatenate(place)
-                self.parts(inner, box: box, context)
+                self.parts(inner, box: box, until, context)
                 context.restoreGState()
             case .shape(let shape):
                 if let paint = shape.fill { fill(shape.path, with: paint, alpha: shape.fillAlpha, evenOdd: shape.evenOdd, box: box, inVector: true, context) }
-                if let paint = shape.stroke, shape.strokeWidth > 0 {
+                if let paint = shape.stroke, shape.strokeWidth > 0, IconPath.work(shape.path) <= IconPath.mostWork / 3 {
                     context.setLineWidth(shape.strokeWidth)
                     context.setLineCap(shape.cap)
                     context.setLineJoin(shape.join)
@@ -526,7 +534,14 @@ enum IconPainter {
 
 /// Reads the outline of a drawing ("M12,2 L22,22 z"), the way SVG and Android write it.
 enum IconPath {
-    static let mostSteps = 60_000
+    static let mostSteps = 60_000, mostWork = 12_000
+
+    /// How much work a path is to draw: a curve counts as much as four lines.
+    static func work(_ path: CGPath) -> Int {
+        var work = 0
+        path.applyWithBlock { work += [.addCurveToPoint, .addQuadCurveToPoint].contains($0.pointee.type) ? 4 : 1 }
+        return work
+    }
 
     static func path(_ text: String) -> CGPath? {
         var numbers = Numbers(text)
@@ -601,7 +616,7 @@ enum IconPath {
     private static func finished(_ path: CGMutablePath) -> CGPath? {
         guard !path.isEmpty else { return nil }
         let box = path.boundingBox
-        return box.width.isFinite && box.height.isFinite && box.width + box.height > 0 ? path : nil
+        return box.width.isFinite && box.height.isFinite && box.width + box.height > 0 && work(path) <= mostWork ? path : nil
     }
 
     private static func mirrored(_ control: CGPoint?, at here: CGPoint) -> CGPoint {

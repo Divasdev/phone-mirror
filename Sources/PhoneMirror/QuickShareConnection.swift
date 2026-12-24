@@ -284,7 +284,8 @@ final class QuickShareInbound: @unchecked Sendable {
     /// Short messages arrive as one or more pieces; the last piece is marked.
     private func collect(_ piece: OfflineFrame.PayloadPiece) throws {
         var buffer = messages[piece.id] ?? Data()
-        guard piece.offset == Int64(buffer.count), buffer.count + piece.body.count <= Limits.frame,
+        // All unfinished messages together, not each: nobody has agreed to anything yet, and every device can do this.
+        guard piece.offset == Int64(buffer.count), messages.values.reduce(piece.body.count, { $0 + $1.count }) <= Limits.frame,
               messages.count < 16 || messages[piece.id] != nil else { throw Problem("a message arrived out of order") }
         buffer.append(piece.body)
         guard piece.isLast else {
@@ -365,11 +366,11 @@ final class QuickShareInbound: @unchecked Sendable {
         guard !offeredFiles.isEmpty else { return }
         let needed = share?.totalBytes ?? 0
         if let free = try? saveFolder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage, free < needed + 50_000_000 {
+            .volumeAvailableCapacityForImportantUsage, free - 50_000_000 < needed { // (needed + … could be too big for a number)
             throw Problem(Self.noSpace)
         }
         let existing = (try? FileManager.default.contentsOfDirectory(atPath: saveFolder.path)) ?? []
-        var taken = Set(existing.map { $0.lowercased() })
+        var taken = Set(existing.map(FileTransfers.diskName))
 
         do {
             for file in offeredFiles {
@@ -544,10 +545,7 @@ final class QuickShareInbound: @unchecked Sendable {
         // The slashes are looked for last, when nothing is removed any more that could have hidden one.
         var scalars = String.UnicodeScalarView()
         for scalar in raw.unicodeScalars {
-            let isControl = scalar.value < 0x20 || (0x7F...0x9F).contains(scalar.value)
-            let isHiddenFormatting = (0x200B...0x200F).contains(scalar.value) || (0x202A...0x202E).contains(scalar.value)
-                || (0x2066...0x2069).contains(scalar.value) || scalar.value == 0xFEFF
-            if isControl || isHiddenFormatting { continue }
+            if isInvisible(scalar) { continue }
             scalars.append(scalar == ":" ? "-" : scalar)
         }
         let lastPart = scalars.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last ?? Substring.UnicodeScalarView()
@@ -569,13 +567,17 @@ final class QuickShareInbound: @unchecked Sendable {
     /// A device name or a title, made safe to show: one line, no invisible characters, short.
     static func cleanLabel(_ raw: String, fallback: String, limit: Int = 60) -> String {
         var scalars = String.UnicodeScalarView()
-        for scalar in raw.unicodeScalars {
-            let isControl = scalar.value < 0x20 || (0x7F...0x9F).contains(scalar.value)
-            let isHiddenFormatting = (0x200B...0x200F).contains(scalar.value) || (0x202A...0x202E).contains(scalar.value)
-                || (0x2066...0x2069).contains(scalar.value) || scalar.value == 0xFEFF
-            scalars.append(isControl || isHiddenFormatting ? " " : scalar)
-        }
-        let text = String(String(scalars).trimmingCharacters(in: .whitespaces).prefix(limit))
+        for scalar in raw.unicodeScalars { scalars.append(isInvisible(scalar) ? " " : scalar) }
+        // Counted twice: to Swift a letter with a million accents is one character, and would stay millions of bytes long.
+        let text = String(String(scalars).trimmingCharacters(in: .whitespaces).prefix(limit).unicodeScalars.prefix(limit * 4))
         return text.isEmpty ? fallback : text
+    }
+
+    /// Control characters, line breaks of every kind, and signs that hide or turn the text around them.
+    private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case ..<0x20, 0x7F...0x9F, 0x61C, 0x200B...0x200F, 0x2028...0x202E, 0x2060...0x206F, 0xFEFF: true
+        default: false
+        }
     }
 }

@@ -89,9 +89,11 @@ extension ADB {
     static func parseListing(_ text: String) -> (files: [PhoneFile], folderSeen: Bool) {
         var files: [PhoneFile] = []
         var folderSeen = false
-        for line in text.split(separator: "\n") {
+        // The bytes are cut, not Swift's characters: to Swift a space before an accent, or a line break after "\r", is
+        // one other character, and a file would be missing here (and its name look free).
+        for line in text.utf8.split(separator: UInt8(ascii: "\n")) {
             // At most 3 cuts, so a name with spaces stays in one piece.
-            let fields = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: false)
+            let fields = line.split(separator: UInt8(ascii: " "), maxSplits: 3, omittingEmptySubsequences: false).map(Substring.init)
             guard fields.count == 4,
                   let mode = UInt32(fields[0], radix: 16),
                   let size = UInt64(fields[1], radix: 16),
@@ -111,8 +113,11 @@ extension ADB {
             default:       kind = .other // links and other special entries
             }
             files.append(PhoneFile(name: name, kind: kind,
-                                   size: Int64(clamping: size),
-                                   modified: Date(timeIntervalSince1970: TimeInterval(seconds))))
+                                   // A damaged entry can say anything. Kept to what can be added up and shown:
+                                   // 16 TB, and the years 1 to 9999. A date before 1970 is a negative number.
+                                   size: Int64(min(size, 1 << 44)),
+                                   modified: Date(timeIntervalSince1970: min(max(TimeInterval(Int64(bitPattern: seconds)),
+                                                                                 -62_135_596_800), 253_402_300_799))))
         }
         return (files, folderSeen)
     }
