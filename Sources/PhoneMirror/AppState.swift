@@ -731,7 +731,8 @@ final class AppState: ObservableObject {
         endPocketMode() // the phone locks itself
         if failed {
             // What was recorded so far is saved; the mirror that comes back doesn't record.
-            capture.endedEarly = recordingWanted
+            // Something else, like a full disk, is said below.
+            capture.endedEarly = recordingWanted && ScrcpyOutput.lostConnection(exitCode: exitCode, output: output)
             recordingWanted = false
             if let launched,
                reconnectIfPossible(to: launched.target, ranFor: Date().timeIntervalSince(launched.startedAt),

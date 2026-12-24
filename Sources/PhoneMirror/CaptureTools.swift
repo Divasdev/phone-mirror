@@ -211,20 +211,21 @@ final class CaptureTools: ToolArea {
         case .video(let file):
             finished(file, kind: .recording, note: early)
             check(file, kind: .recording)
-        case .parts(let files):
+        case .parts(let files, let turned):
             for file in files { store.add(file, kind: .recording) }
-            finishedParts(files, note: early)
+            finishedParts(files, turned: turned, note: early)
         }
     }
     /// The mirror broke off while it was recording.
     var endedEarly = false
 
-    private func finishedParts(_ files: [URL], note early: String?) {
+    private func finishedParts(_ files: [URL], turned: Bool, note early: String?) {
         list.refreshIfVisible()
         let note = files.compactMap { notes.removeValue(forKey: $0) }.first
         state?.lastCapture = files.first
         guard let first = files.first, !isQuitting else { return }
-        let words = "Saved as \(files.count) videos: the phone was turned or its picture changed in between, so they don’t fit into one."
+        let words = turned ? "Saved as \(files.count) videos: the phone was turned or its picture changed in between, so they don’t fit into one."
+            : "Saved as \(files.count) videos, because they couldn’t be put together to one. One of them may not play."
         card.show(.file(first, .recording), note: [early, note, words].compactMap { $0 }.joined(separator: " "))
     }
 
@@ -310,7 +311,7 @@ final class CaptureTools: ToolArea {
         }
         let failure = await adb.screenshot(serial: serial, into: file.handle)
         let data = file.contents()
-        if failure == nil, data.starts(with: ADB.pngSignature) { return .picture(data) }
+        if failure == nil, let picture = ADB.picture(in: data) { return .picture(picture) }
         return .problem(AppState.noPicture(failure: failure, start: data.prefix(300)))
     }
 }

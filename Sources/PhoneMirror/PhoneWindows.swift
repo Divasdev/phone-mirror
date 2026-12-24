@@ -415,6 +415,12 @@ extension FriendlyError {
                 return FriendlyError(title: "Your phone can’t share its camera.",
                                      advice: "This needs Android 12 or newer.", details: output)
             }
+            // The phone took the camera away. For scrcpy that is the same as a phone that has gone (code 2).
+            if ["Camera disconnected", "Camera configuration error", "Camera error"].contains(where: output.contains) {
+                return FriendlyError(title: "The phone’s camera stopped.",
+                                     advice: "A call or another app on the phone is using it. Close that, unlock the phone, then open the camera again.",
+                                     details: output)
+            }
             if !lost {
                 return FriendlyError(title: "Couldn’t open the phone’s camera.",
                                      advice: "Unlock the phone, close other apps that use the camera, then try again.",

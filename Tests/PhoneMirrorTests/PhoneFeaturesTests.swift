@@ -42,6 +42,28 @@ private let png = ADB.pngSignature + Data("pretend picture".utf8)
     #expect(try Data(contentsOf: file) == png)
 }
 
+/// A phone that folds has two screens, and Android writes a warning about it in front of the picture.
+@MainActor
+@Test func aPhoneWithTwoScreensGivesAPictureToo() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let warning = """
+    [Warning] Multiple displays were found, but no display id was specified! Defaulting to the first display found, however this default is not guaranteed to be consistent across captures. A display id should be specified.
+    A display ID can be specified with the [-d display-id] option.
+    See "dumpsys SurfaceFlinger --display-id" for valid display IDs.
+
+    """
+    try phone.set("screen.bin", data: Data(warning.utf8) + png)
+    let file = try phone.macFolder("Desktop").appendingPathComponent("shot.png")
+    #expect(await AppState.saveScreenshot(adb: phone.adb, serial: phone.serial, to: file) == nil)
+    #expect(try Data(contentsOf: file) == png)
+    guard case .picture(let still) = await CaptureTools.still(adb: phone.adb, serial: phone.serial) else {
+        Issue.record("no picture")
+        return
+    }
+    #expect(still == png)
+}
+
 @MainActor
 @Test func whenThePhoneSendsNoPictureNoFileIsLeft() async throws {
     let phone = try FakePhone()

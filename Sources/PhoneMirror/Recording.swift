@@ -6,7 +6,8 @@ import SwiftUI
 /// scrcpy records, and a recording ends when its program ends. The mirror is that same program, so
 /// everything that starts the mirror again (a pause, or a connection that was lost and found) begins a new part.
 /// When the recording is over, the parts are put together to one video (VideoJoiner.swift). If that
-/// isn't possible, all parts stay where they are, as videos of their own.
+/// isn't possible, all parts stay where they are, as videos of their own. A part in which the phone was turned
+/// becomes several first (VideoSplitter.swift).
 @MainActor
 final class PhoneRecording: ObservableObject {
     /// When the part that is being written now began. nil: nothing is being written at this moment.
@@ -19,7 +20,8 @@ final class PhoneRecording: ObservableObject {
     /// How a recording ended: the finished video, or its parts if they couldn't be joined.
     enum Outcome: Equatable {
         case video(URL)
-        case parts([URL])
+        /// - turned: because the pictures have different sizes. Otherwise something else went wrong.
+        case parts([URL], turned: Bool)
     }
     /// Called when a recording is over and its video is ready.
     var onDone: (Outcome) -> Void = { _ in }
@@ -40,7 +42,7 @@ final class PhoneRecording: ObservableObject {
         init(parts: [URL], whole: URL) {
             self.parts = parts
             self.whole = whole
-            stored = .parts(parts)
+            stored = parts.count == 1 ? .video(parts[0]) : .parts(parts, turned: false)
         }
         /// Waits for the end of the joining. If that takes too long it is called off, and the parts stay as they are.
         func wait(atMost seconds: TimeInterval) {
@@ -120,7 +122,11 @@ final class PhoneRecording: ObservableObject {
         self.work = nil
         isJoining = false
         work.wait(atMost: seconds)
-        try? FileManager.default.removeItem(at: work.whole) // only there if it wasn't finished
+        // Only there if something wasn't finished.
+        let folder = work.whole.deletingLastPathComponent(), hidden = work.whole.deletingPathExtension().lastPathComponent
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(hidden) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
         onDone(work.outcome)
     }
 
@@ -131,10 +137,6 @@ final class PhoneRecording: ObservableObject {
         let parts = self.parts
         self.parts = []
         guard let first = parts.first else { return nil }
-        guard parts.count > 1 else {
-            onDone(.video(first))
-            return nil
-        }
         // A hidden name in the same folder, so that the finished video only has to change its name.
         let whole = first.deletingLastPathComponent().appendingPathComponent(".phone-recording-\(UUID().uuidString).mp4")
         let work = Work(parts: parts, whole: whole)
@@ -148,7 +150,10 @@ final class PhoneRecording: ObservableObject {
     }
 
     /// One video in place of the parts, under the first one's name.
-    private nonisolated static func putTogether(_ parts: [URL], by whole: URL, _ join: ([URL], URL) async throws -> Void) async -> Outcome {
+    private nonisolated static func putTogether(_ recorded: [URL], by whole: URL, _ join: ([URL], URL) async throws -> Void) async -> Outcome {
+        var parts: [URL] = []
+        for part in recorded { parts += await VideoSplitter.separate(part, scratch: whole) }
+        guard parts.count > 1 else { return .video(parts[0]) }
         do {
             try await join(parts, whole)
             try Task.checkCancellation()
@@ -158,7 +163,7 @@ final class PhoneRecording: ObservableObject {
             return .video(parts[0])
         } catch {
             try? FileManager.default.removeItem(at: whole)
-            return .parts(parts)
+            return .parts(parts, turned: error as? VideoJoiner.Problem == .differentPictures)
         }
     }
 }
