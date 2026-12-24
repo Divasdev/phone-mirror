@@ -365,7 +365,7 @@ final class QuickShareInbound: @unchecked Sendable {
         guard !offeredFiles.isEmpty else { return }
         let needed = share?.totalBytes ?? 0
         if let free = try? saveFolder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage, free < needed + 50_000_000 {
+            .volumeAvailableCapacityForImportantUsage, free - 50_000_000 < needed { // (needed + … could be too big for a number)
             throw Problem(Self.noSpace)
         }
         let existing = (try? FileManager.default.contentsOfDirectory(atPath: saveFolder.path)) ?? []

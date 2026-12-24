@@ -647,6 +647,18 @@ func sampleData(_ count: Int) -> Data {
     #expect(mac.files == ["ok.txt"])
 }
 
+@MainActor
+@Test(.timeLimit(.minutes(1))) func anOfferOfAnImpossibleSizeIsRefused() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let port = mac.port
+    let answer = try await Task.detached {
+        try PretendPhone(port: port).offer(files: [("big.bin", Data())], announcing: [Int64.max])
+    }.value
+    #expect(answer == .notEnoughSpace)
+    #expect(mac.files.isEmpty)
+}
+
 extension PretendPhone {
     /// Opens a plain connection, lets `talk` send whatever it wants, and waits for the Mac
     /// to close it.
