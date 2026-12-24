@@ -66,3 +66,21 @@ import Testing
     }
 }
 
+/// What comes from the phone is marked like a download, so macOS looks at it before it is opened for the first time.
+@Test func filesFromThePhoneAreMarkedLikeDownloads() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.add("Download/tool.dmg")
+    try phone.add("Download/Things/inside.zip")
+    let mac = try phone.macFolder("mac"), transfers = FileTransfers()
+    transfers.save([PhoneItem(name: "tool.dmg", path: "/sdcard/Download/tool.dmg", isFolder: false, size: 1),
+                    PhoneItem(name: "Things", path: "/sdcard/Download/Things", isFolder: true, size: 0)],
+                   into: mac, using: phone.adb, serial: phone.serial) { _ in }
+    transfers.queue.waitUntilAllOperationsAreFinished()
+    #expect(transfers.writePromised(PhoneItem(name: "tool.dmg", path: "/sdcard/Download/tool.dmg", isFolder: false, size: 1),
+                                    to: mac.appendingPathComponent("dragged.dmg"), using: phone.adb, serial: phone.serial) == nil)
+    for name in ["tool.dmg", "Things/inside.zip", "dragged.dmg"] {
+        let mark = try mac.appendingPathComponent(name).resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties
+        #expect(mark?["LSQuarantineAgentName"] as? String == "Phone Mirror", "\(name)")
+    }
+}

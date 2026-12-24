@@ -166,9 +166,22 @@ final class FileTransfers: @unchecked Sendable {
         let result = adb.pullBlocking(item.path, to: destination, serial: serial,
                                       timeout: Self.timeout(forBytes: item.isFolder ? nil : item.size),
                                       onStart: track)
-        if result.succeeded { return nil }
+        if result.succeeded {
+            markAsFromPhone(destination, isFolder: item.isFolder)
+            return nil
+        }
         try? FileManager.default.removeItem(at: destination) // a half-copied file is of no use
         return failureText(for: result)
+    }
+
+    /// Marked like a download, and like a file that came with Quick Share: macOS looks at a program or a disk image
+    /// before it is opened for the first time.
+    private func markAsFromPhone(_ copy: URL, isFolder: Bool) {
+        guard isFolder else { return copy.markAsFromPhone() }
+        let inside = FileManager.default.enumerator(at: copy, includingPropertiesForKeys: [.isRegularFileKey])
+        while let file = inside?.nextObject() as? URL {
+            if (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { file.markAsFromPhone() }
+        }
     }
 
     // MARK: Cancel
