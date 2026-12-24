@@ -36,6 +36,23 @@ import Testing
     #expect(left.isEmpty, "\(left)")
 }
 
+@MainActor
+@Test func aFileWithADamagedDateDoesNotEndTheApp() {
+    // What adb prints for a picture dated before 1970, and one with a size and date that can't be.
+    let (files, _) = ADB.parseListing("000081b0 00001000 ffffffffffffffff old.jpg\n000081b0 ffffffffffffffff 7fffffffffffffff odd.jpg\n")
+    #expect(files.map(\.name) == ["old.jpg", "odd.jpg"])
+    let pictures = PhoneThumbnails()
+    for file in files { #expect(pictures.known(file, at: "/sdcard/DCIM/" + file.name) == nil) }
+    #expect(files.reduce(0) { $0 + $1.size } > 0)
+}
+
+@Test func everyNameInAFolderIsSeen() {
+    // The free name for a copy is chosen from this list: a name that is missing here could be replaced.
+    let (files, _) = ADB.parseListing("000081b0 00000001 66f6a1b2 \u{301}a.jpg\n000081b0 00000001 66f6a1b2 b\r\n000081b0 00000001 66f6a1b2 c.jpg\n")
+    #expect(files.map(\.name).contains("\u{301}a.jpg"))
+    #expect(files.map(\.name).contains("c.jpg"))
+}
+
 /// Phone storage and Mac disks see "straße" and "STRASSE" as one name; so must the check for a free name.
 @Test func aFileIsNotReplacedByOneWhoseNameTheDiskTakesForTheSame() throws {
     let phone = try FakePhone()
