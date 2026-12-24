@@ -280,6 +280,7 @@ a.support:hover svg { transform: scale(1.18); }
   .bento { grid-template-columns: 1fr; }
   .span2, .span3, .span4, .span6 { grid-column: auto; }
   .tile.side { flex-direction: column; align-items: stretch; }
+  .tile.side > div:first-child { flex: none; } /* here the 34% would be a height */
 }
 
 /* a copy of the app's real menu */
