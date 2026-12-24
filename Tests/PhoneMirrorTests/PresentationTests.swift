@@ -318,9 +318,10 @@ private final class PresentationBench {
     // It doesn't come back: the window says so, and offers to try again.
     bench.breakOff()
     #expect(await eventually { if case .lost = presentation.phase { true } else { false } })
-    #expect(presentation.isPresenting)
+    #expect(presentation.isPresenting && presentation.activity == nil) // the display may sleep now
     presentation.tryAgain()
     #expect(await eventually { presentation.phase == .live && bench.links.count == 3 })
+    #expect(presentation.activity != nil)
 
     // A phone that refuses is not asked over and over.
     try bench.phone.set("link-refuses", "")
@@ -329,7 +330,7 @@ private final class PresentationBench {
     #expect(await eventually(40) { if case .lost = presentation.phase { true } else { false } })
     #expect(bench.links.count <= 3 + SteadyLink.mostRetries)
     presentation.end()
-    #expect(bench.shown == [4242])
+    #expect(bench.shown == [4242] && presentation.activity == nil)
 }
 
 @MainActor
