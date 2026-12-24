@@ -255,6 +255,7 @@ final class AppState: ObservableObject {
     private var encoderCache: [String: String?] = [:]
     /// Phones whose encoder refused our extra encoder options this session.
     private var encoderTweaksRejected: Set<String> = []
+    private var toldControlIsBlocked: Set<String> = []
     /// The connection check that is running right now, if any (see AppState+Quality.swift).
     var qualitySerial: String?
     var qualityCheck: (serial: String, link: ConnectionQuality.Link, task: Task<ConnectionQuality, Never>)?
@@ -647,6 +648,9 @@ final class AppState: ObservableObject {
                                  if PhoneRecording.hasBegun(line) {
                                      DispatchQueue.main.async { MainActor.assumeIsolated { self?.capture.recording.began() } }
                                  }
+                                 if ScrcpyOutput.saysControlIsBlocked(line) {
+                                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.controlIsBlocked(on: target, line) } }
+                                 }
                                  guard let reading = ScrcpyOutput.fps(in: line) else { return }
                                  DispatchQueue.main.async {
                                      MainActor.assumeIsolated {
@@ -677,6 +681,13 @@ final class AppState: ObservableObject {
                                advice: "Click “Mirror Phone” again. If it keeps happening, download Phone Mirror again from phonemirror.in and replace the copy in your Applications folder.",
                                details: error.localizedDescription))
         }
+    }
+
+    /// Clicks do nothing in the mirror, and the person can't know why. Said once per phone: watching still works, and
+    /// not everybody can switch it on (Xiaomi wants a SIM card for it).
+    private func controlIsBlocked(on phone: Device, _ line: String) {
+        guard isMirroring, mirroredSerial == phone.serial, toldControlIsBlocked.insert(encoderKey(phone)).inserted else { return }
+        show(.controlBlocked(details: line))
     }
 
     /// Starts the mirror on a phone that has just come back, with the settings as they are now.
