@@ -156,3 +156,52 @@ private final class Tally: @unchecked Sendable {
     let restarted = try #require(calls.firstIndex(of: "start-server")), asked = try #require(calls.firstIndex { $0.hasPrefix("devices") })
     #expect(calls.first == "server-status" && restarted < asked, "\(calls.prefix(6))")
 }
+
+// MARK: - Joining the parts of a recording
+
+/// Every part is read while a thread waits for it. Those may not be the threads that all tasks share: as soon as
+/// as many joinings as the Mac has cores ran at once, none of them ever ended.
+@Test(.timeLimit(.minutes(1))) func manyJoiningsAtOnceAllEnd() async throws {
+    let folder = try FakePhone()
+    defer { folder.remove() }
+    let one = folder.root.appendingPathComponent("one.mp4"), two = folder.root.appendingPathComponent("two.mp4")
+    try await TestVideo.make(one, seconds: 1, sound: true)
+    try await TestVideo.make(two, seconds: 1, shade: 90, sound: true)
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for number in 0..<ProcessInfo.processInfo.activeProcessorCount * 2 {
+            let whole = folder.root.appendingPathComponent("whole \(number).mp4")
+            group.addTask { try await VideoJoiner.join([one, two], into: whole) }
+        }
+        try await group.waitForAll()
+    }
+}
+
+/// A disk that doesn't answer any more: the app says so after a while, and every part stays a video of its own,
+/// also when the joining comes to its end much later.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func aJoiningThatNeverEndsKeepsTheParts() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("phonemirror-tests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let parts = ["one.mp4", "two.mp4"].map(folder.appendingPathComponent)
+    for part in parts { try Data(part.lastPathComponent.utf8).write(to: part) }
+
+    let answers = folder.appendingPathComponent("the disk answers"), ended = folder.appendingPathComponent("ended")
+    let recording = PhoneRecording(join: { _, whole in
+        try Data("whole".utf8).write(to: whole)
+        while !FileManager.default.fileExists(atPath: answers.path) { usleep(20_000); await Task.yield() } // doesn't listen
+        try Data().write(to: ended)
+    }, timeLimit: { _ in 0.2 })
+    var outcome: PhoneRecording.Outcome?
+    recording.onDone = { outcome = $0 }
+    for part in parts { recording.partEnded(part) }
+    recording.finish()
+    #expect(recording.isJoining)
+    #expect(await waitFor { outcome != nil })
+    #expect(outcome == .parts(parts) && recording.isIdle)
+
+    try Data().write(to: answers)
+    let left = ["ended", "one.mp4", "the disk answers", "two.mp4"]
+    #expect(await waitFor { (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.sorted() == left })
+    #expect(try parts.map { String(decoding: try Data(contentsOf: $0), as: UTF8.self) } == ["one.mp4", "two.mp4"])
+}

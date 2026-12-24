@@ -28,16 +28,27 @@ final class PhoneRecording: ObservableObject {
     /// The joining that runs now. It works in the background, so that quitting can wait for it for a moment.
     private var work: Work?
     private let now: () -> Date
+    private let join: @Sendable ([URL], URL) async throws -> Void
+    private let timeLimit: @Sendable ([URL]) -> TimeInterval
 
     private final class Work: @unchecked Sendable {
-        let whole: URL
+        let parts: [URL], whole: URL
         let done = DispatchSemaphore(value: 0)
         var task: Task<Void, Never>?
         private let lock = NSLock()
         private var stored: Outcome
         init(parts: [URL], whole: URL) {
+            self.parts = parts
             self.whole = whole
             stored = .parts(parts)
+        }
+        /// Waits for the end of the joining. If that takes too long it is called off, and the parts stay as they are.
+        func wait(atMost seconds: TimeInterval) {
+            if done.wait(timeout: .now() + seconds) == .timedOut {
+                task?.cancel()
+                guard done.wait(timeout: .now() + 1) == .success else { return }
+            }
+            done.signal() // somebody else may be waiting as well: the app that quits
         }
         var outcome: Outcome {
             get { lock.withLock { stored } }
@@ -45,9 +56,20 @@ final class PhoneRecording: ObservableObject {
         }
     }
 
-    init(now: @escaping () -> Date = Date.init) {
+    init(now: @escaping () -> Date = Date.init,
+         join: @escaping @Sendable ([URL], URL) async throws -> Void = { try await VideoJoiner.join($0, into: $1) },
+         timeLimit: @escaping @Sendable ([URL]) -> TimeInterval = { PhoneRecording.timeLimit($0) }) {
         self.now = now
+        self.join = join
+        self.timeLimit = timeLimit
         clock = RecordingClock(now: now)
+    }
+
+    /// Far more than joining needs: it reads and writes everything a few times. But a disk that doesn't answer any
+    /// more must not keep the app at "Saving your video…" for ever.
+    nonisolated static func timeLimit(_ parts: [URL]) -> TimeInterval {
+        let sizes = parts.map { (try? FileManager.default.attributesOfItem(atPath: $0.path))?[.size] as? Int ?? 0 }
+        return 60 + Double(sizes.reduce(0, +)) / 5_000_000
     }
 
     var isIdle: Bool { startedAt == nil && !isPaused && !isJoining && parts.isEmpty }
@@ -77,8 +99,13 @@ final class PhoneRecording: ObservableObject {
     /// The recording is over: its video is ready, or its parts are put together first.
     func finish() {
         guard let work = begin() else { return }
-        Task {
-            await work.task?.value
+        Task { [timeLimit] in
+            await withCheckedContinuation { ended in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    work.wait(atMost: timeLimit(work.parts))
+                    ended.resume()
+                }
+            }
             guard self.work === work else { return } // the app is quitting, and took care of it already
             self.work = nil
             isJoining = false
@@ -92,10 +119,7 @@ final class PhoneRecording: ObservableObject {
         guard let work = begin() ?? work else { return }
         self.work = nil
         isJoining = false
-        if work.done.wait(timeout: .now() + seconds) == .timedOut {
-            work.task?.cancel()
-            _ = work.done.wait(timeout: .now() + 1)
-        }
+        work.wait(atMost: seconds)
         try? FileManager.default.removeItem(at: work.whole) // only there if it wasn't finished
         onDone(work.outcome)
     }
@@ -114,8 +138,8 @@ final class PhoneRecording: ObservableObject {
         // A hidden name in the same folder, so that the finished video only has to change its name.
         let whole = first.deletingLastPathComponent().appendingPathComponent(".phone-recording-\(UUID().uuidString).mp4")
         let work = Work(parts: parts, whole: whole)
-        work.task = Task.detached {
-            work.outcome = await Self.putTogether(parts, by: whole)
+        work.task = Task.detached { [join] in
+            work.outcome = await Self.putTogether(parts, by: whole, join)
             work.done.signal()
         }
         isJoining = true
@@ -124,9 +148,9 @@ final class PhoneRecording: ObservableObject {
     }
 
     /// One video in place of the parts, under the first one's name.
-    nonisolated static func putTogether(_ parts: [URL], by whole: URL) async -> Outcome {
+    private nonisolated static func putTogether(_ parts: [URL], by whole: URL, _ join: ([URL], URL) async throws -> Void) async -> Outcome {
         do {
-            try await VideoJoiner.join(parts, into: whole)
+            try await join(parts, whole)
             try Task.checkCancellation()
             // The joined video holds every picture of the parts (that was just checked), so it takes their place.
             _ = try FileManager.default.replaceItemAt(parts[0], withItemAt: whole)
