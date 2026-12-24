@@ -176,7 +176,7 @@ private struct PrivacyCard: View {
                 model.card = nil
             }.buttonStyle(QuietButtonStyle()).disabled(model.phase != .live).padding(.leading, 30)
             point("bell.slash", "No alerts from Phone Mirror", "The phone’s notifications aren’t repeated on this Mac until you have finished.")
-            point("moon", "Your Mac’s own notifications", "They do appear. Choose a Focus in Control Centre to stop them.")
+            point("moon", "Your Mac’s own notifications", "They do appear. Choose a Focus in Control Center to stop them.")
             point("lock", "Protected apps stay black", "Banking apps, for example. That is up to the app.")
         }
     }
