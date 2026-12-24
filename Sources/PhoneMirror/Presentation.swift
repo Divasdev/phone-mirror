@@ -61,13 +61,15 @@ final class Presentation: ObservableObject {
     private var line: SteadyLink?
     var link: PhoneLink? { line?.link }
     private(set) var stage: PresentationStage?
-    private var window: PresentationWindow?
-    private var cover: PresentationWindow?
+    private(set) var window: PresentationWindow?
+    /// How the window was before it filled a display.
+    private var windowed: (frame: NSRect, style: NSWindow.StyleMask)?
     private var hiding: Task<Void, Never>?
     private var hidden: pid_t?
     private var idle: Task<Void, Never>?
     private var lastMove = Date.distantPast
-    private var activity: NSObjectProtocol?
+    /// Keeps the display awake while there is something to see.
+    private(set) var activity: NSObjectProtocol?
     private var screens: NSObjectProtocol?
     /// An error of the rest of the app that came up meanwhile. It is shown at the end, not to the audience.
     private var held: FriendlyError?
@@ -122,7 +124,7 @@ final class Presentation: ObservableObject {
         line.onState = { [weak self] in self?.changed($0) }
         self.line = line
         phase = .connecting
-        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Presenting the phone’s screen")
+        keepAwake(true)
         screens = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }
@@ -146,18 +148,17 @@ final class Presentation: ObservableObject {
         idle = nil
         isTyping = false
         drawing.forget()
-        for window in [cover, window].compactMap({ $0 }) {
+        if let window {
             window.onEvent = { _ in false }
             window.delegate = nil
             window.contentView = NSView()
             window.close()
         }
-        cover = nil
         window = nil
+        windowed = nil
         stage = nil
         isFullScreen = false
-        if let activity { ProcessInfo.processInfo.endActivity(activity) }
-        activity = nil
+        keepAwake(false)
         if let screens { NotificationCenter.default.removeObserver(screens) }
         screens = nil
         unhideMirror()
@@ -165,6 +166,15 @@ final class Presentation: ObservableObject {
         if let held {
             self.held = nil
             showHeld(held)
+        }
+    }
+
+    private func keepAwake(_ on: Bool) {
+        if on, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Presenting the phone’s screen")
+        } else if !on, let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
         }
     }
 
@@ -185,9 +195,12 @@ final class Presentation: ObservableObject {
         showControls()
         switch state {
         case .live: Announcement.say("Presenting \(phoneName)")
-        case .lost: Announcement.say("The connection to the phone was lost")
+        case .lost:
+            keepAwake(false) // a window left like this would keep the display on for days
+            return Announcement.say("The connection to the phone was lost")
         default:    break
         }
+        keepAwake(true)
     }
 
     func tryAgain() { line?.tryAgain() }
@@ -264,32 +277,32 @@ final class Presentation: ObservableObject {
     }
     private(set) var displayID: UInt32?
 
-    /// Fills this display; nil goes back to the window.
+    /// Fills this display; nil goes back to the window. It is the same window all the time, only without its title bar:
+    /// Zoom, Meet and Teams share one window, and would go on showing the old one if a new one took its place.
     func fill(_ display: UInt32?) {
-        guard isPresenting, let stage else { return }
-        cover?.contentView = NSView()
-        if let old = cover { old.delegate = nil; old.close() }
-        cover = nil
-        guard let display, let screen = NSScreen.screens.first(where: { $0.displayID == display }) else {
+        guard isPresenting, let window else { return }
+        if let display, let screen = NSScreen.screens.first(where: { $0.displayID == display }) {
+            if windowed == nil { windowed = (window.frame, window.styleMask) }
+            displayID = display
+            isFullScreen = true
+            window.styleMask = .borderless
+            window.level = PresentationWindow.above
+            window.collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
+            window.setFrame(screen.frame, display: true)
+        } else {
             displayID = nil
             isFullScreen = false
-            window?.contentView = stage
-            if let window { order(window) }
-            return
+            if let windowed {
+                window.styleMask = windowed.style
+                window.level = .normal
+                window.collectionBehavior = .fullScreenNone
+                window.setFrame(windowed.frame, display: true)
+                // The display it was on may have gone meanwhile.
+                if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(windowed.frame) }) { window.center() }
+            }
+            windowed = nil
         }
-        let cover = PresentationWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        cover.title = "Presentation"
-        cover.level = PresentationWindow.above
-        cover.collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
-        prepare(cover)
-        window?.contentView = NSView()
-        window?.orderOut(nil)
-        cover.contentView = stage
-        cover.setFrame(screen.frame, display: false)
-        self.cover = cover
-        displayID = display
-        isFullScreen = true
-        order(cover)
+        order(window)
         showControls()
     }
 
@@ -303,8 +316,8 @@ final class Presentation: ObservableObject {
 
     /// A display was unplugged or changed its size.
     private func screensChanged() {
-        guard isFullScreen, let cover else { return objectWillChange.send() }
-        if let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) { cover.setFrame(screen.frame, display: true) } else { fill(nil) }
+        guard isFullScreen, let window else { return objectWillChange.send() }
+        if let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) { window.setFrame(screen.frame, display: true) } else { fill(nil) }
     }
 
     // MARK: Controls that get out of the way
@@ -418,8 +431,10 @@ final class Presentation: ObservableObject {
                 }
                 return true
             }
-            guard flags.isEmpty else { return false }
-            let letter = Self.letter(event)
+            // Many keyboards (a German one, for example) have [ \ ] only together with Option.
+            let withOption = flags == .option && !isTyping && ["[", "\\", "]"].contains(event.characters)
+            guard flags.isEmpty || withOption else { return false }
+            let letter = withOption ? event.characters! : Self.letter(event)
             if letter == "\u{1b}" {
                 run(.leave)
                 return true

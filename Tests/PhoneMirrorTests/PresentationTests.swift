@@ -139,6 +139,64 @@ private final class PresentationBench {
     #expect(pixel(100, 40)[3] == 0 && pixel(20, 300)[3] == 0)
 }
 
+/// The finished lines are kept as one picture. It must look like drawing them all, and spare the work.
+@MainActor
+@Test func manyLinesStayQuickToDraw() throws {
+    let drawing = Annotations(), view = AnnotationView(drawing)
+    drawing.pictureChanged(CGSize(width: 400, height: 800))
+    view.setFrameSize(NSSize(width: 200, height: 400))
+    func canvas() throws -> CGContext {
+        let context = try #require(CGContext(data: nil, width: Int(view.bounds.width) * 2, height: Int(view.bounds.height) * 2, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+        context.translateBy(x: 0, y: CGFloat(context.height))
+        context.scaleBy(x: 2, y: -2)
+        return context
+    }
+    /// Draws the view, compares it with all lines drawn one by one, and says how many lines had to be painted.
+    func look(_ what: String) throws -> Int {
+        let real = try canvas(), wanted = try canvas(), before = view.painted
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: real, flipped: true)
+        view.draw(view.bounds)
+        NSGraphicsContext.restoreGraphicsState()
+        Annotations.draw(drawing.strokes, in: view.bounds, wanted)
+        let count = real.bytesPerRow * real.height
+        let a = try #require(real.data).assumingMemoryBound(to: UInt8.self), b = try #require(wanted.data).assumingMemoryBound(to: UInt8.self)
+        #expect(!(0..<count).contains { abs(Int(a[$0]) - Int(b[$0])) > 3 }, "\(what)")
+        return view.painted - before
+    }
+    #expect(try look("nothing") == 0)
+    for index in 0..<200 {
+        drawing.tool = [.pen, .highlighter, .arrow][index % 3]
+        drawing.ink = Annotations.Ink.allCases[index % 6]
+        drawing.begin(at: CGPoint(x: 0.1, y: Double(index) / 200))
+        for step in 1...6 { drawing.extend(to: CGPoint(x: 0.1 + Double(step) / 8, y: Double((index + step * 7) % 200) / 200)) }
+        if index % 50 == 49 { #expect(try look("under the mouse \(index)") == (index == 49 ? 50 : 51)) } // 49 new ones, and the open one
+        drawing.end()
+    }
+    #expect(try look("all") == 1)
+    drawing.tool = .pen
+    drawing.begin(at: CGPoint(x: 0.2, y: 0.2))
+    for step in 1...20 {
+        drawing.extend(to: CGPoint(x: 0.2 + Double(step) / 40, y: 0.2))
+        #expect(try look("moving") == 1)
+    }
+    drawing.end()
+    #expect(try look("ended") == 1 && look("again") == 0)
+    drawing.undo()
+    #expect(try look("undone") == 200)
+    view.setFrameSize(NSSize(width: 300, height: 600))
+    #expect(try look("larger") == 200)
+    drawing.pictureChanged(CGSize(width: 800, height: 400))
+    view.setFrameSize(NSSize(width: 400, height: 200))
+    #expect(try look("turned") == 0)
+    drawing.begin(at: CGPoint(x: 0.5, y: 0.5))
+    drawing.end()
+    #expect(try look("sideways") == 1)
+    drawing.clear()
+    #expect(try look("cleared") == 0)
+}
+
 // MARK: Keys
 
 @MainActor

@@ -80,6 +80,8 @@ final class Annotations: ObservableObject {
 
     var page: Page { picture.width > picture.height ? .sideways : .upright }
     var strokes: [Stroke] { pages[page] ?? [] }
+    /// The line under the mouse, which still changes. All the others are finished.
+    var open: Stroke? { isDrawing && tool != .eraser ? strokes.last : nil }
 
     func pictureChanged(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != picture else { return }
@@ -201,7 +203,8 @@ final class Annotations: ObservableObject {
             if stroke.tool == .highlighter { context.setAlpha(0.42) }
             // A soft edge keeps white visible on white, and black on black.
             else { context.setShadow(offset: .zero, blur: width * 0.5, color: NSColor(white: stroke.ink == .black ? 1 : 0, alpha: 0.45).cgColor) }
-            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            // Only as large as the line: a layer of the whole picture for every line takes many milliseconds each.
+            context.beginTransparencyLayer(in: box(points, width), auxiliaryInfo: nil)
             if points.count == 1 {
                 let dot = CGPoint(x: frame.minX + first.x * frame.width, y: frame.minY + first.y * frame.height)
                 context.fillEllipse(in: CGRect(x: dot.x - width / 2, y: dot.y - width / 2, width: width, height: width))
@@ -214,6 +217,13 @@ final class Annotations: ObservableObject {
             context.endTransparencyLayer()
             context.restoreGState()
         }
+    }
+
+    /// Everything a line paints: with its width, an arrow's head and the soft edge.
+    private static func box(_ points: [CGPoint], _ width: CGFloat) -> CGRect {
+        var box = CGRect(origin: points[0], size: .zero)
+        for point in points.dropFirst() { box = box.union(CGRect(origin: point, size: .zero)) }
+        return box.insetBy(dx: -width * 3 - 2, dy: -width * 3 - 2)
     }
 
     /// The mouse only reports corners; curves through the middles between them look like a hand's.
@@ -264,9 +274,57 @@ final class AnnotationView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { drawing.tool == nil ? nil : super.hitTest(point) }
 
+    /// The finished lines as one picture. So a movement of the mouse only draws the line it belongs to, however many
+    /// there are already.
+    private var finished: (strokes: [Annotations.Stroke], context: CGContext, image: CGImage)?
+    /// How many lines were painted so far, for the tests.
+    private(set) var painted = 0
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        Annotations.draw(drawing.strokes, in: bounds, context)
+        let open = drawing.open.map { [$0] } ?? [], done = Array(drawing.strokes.dropLast(open.count))
+        if let picture = picture(of: done, scale: abs(context.userSpaceToDeviceSpaceTransform.a)) {
+            context.saveGState()
+            context.translateBy(x: 0, y: bounds.height) // a picture stands on its head in a view that counts from the top
+            context.scaleBy(x: 1, y: -1)
+            context.draw(picture, in: bounds)
+            context.restoreGState()
+            paint(open, context)
+        } else {
+            paint(done + open, context)
+        }
+    }
+
+    private func paint(_ strokes: [Annotations.Stroke], _ context: CGContext) {
+        painted += strokes.count
+        Annotations.draw(strokes, in: bounds, context)
+    }
+
+    /// Kept until a line is taken away, or the size or the display changes. A new line is only added to it.
+    private func picture(of strokes: [Annotations.Stroke], scale: CGFloat) -> CGImage? {
+        let width = Int((bounds.width * scale).rounded()), height = Int((bounds.height * scale).rounded())
+        guard !strokes.isEmpty, width > 0, height > 0 else {
+            finished = nil
+            return nil
+        }
+        let space = window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        var new = strokes[...], context: CGContext
+        if let finished, finished.context.width == width, finished.context.height == height, finished.context.colorSpace == space,
+           strokes.starts(with: finished.strokes) {
+            if strokes.count == finished.strokes.count { return finished.image }
+            new = strokes[finished.strokes.count...]
+            context = finished.context
+        } else {
+            guard let made = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                       bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+            context = made
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: CGFloat(width) / bounds.width, y: -CGFloat(height) / bounds.height)
+        }
+        paint(Array(new), context)
+        guard let image = context.makeImage() else { return nil }
+        finished = (strokes, context, image)
+        return image
     }
 
     override func resetCursorRects() {

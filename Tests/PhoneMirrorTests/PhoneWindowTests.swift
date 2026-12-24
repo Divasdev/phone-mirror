@@ -90,6 +90,12 @@ import Testing
     let window = PhoneWindow(content: .camera(CameraShot(facing: .back, recordTo: file)), serial: "A")
     #expect(window.recording == file && window.title == "Back Camera")
     #expect(FriendlyError.fromPhoneWindow(window, exitCode: 1, output: "Camera mirroring is not supported").advice.contains("Android 12"))
+    // A call takes the camera away: scrcpy ends as if the phone had gone, but the cable isn't to blame.
+    for line in ["[server] WARN: Camera disconnected\nWARN: Device disconnected", "[server] ERROR: Camera configuration error", "[server] ERROR: Camera error"] {
+        let problem = FriendlyError.fromPhoneWindow(window, exitCode: 2, output: line)
+        #expect(problem.title.contains("camera stopped") && !problem.advice.contains("cable"))
+    }
+    #expect(FriendlyError.fromPhoneWindow(window, exitCode: 2, output: "WARN: Device disconnected").advice.contains("cable"))
 }
 
 @Test func aGameControllerIsPassedOnOnlyWhenAskedFor() {
