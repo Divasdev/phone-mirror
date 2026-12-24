@@ -192,6 +192,13 @@ final class GridView: NSCollectionView {
     weak var coordinator: PhoneGrid.Coordinator?
     private weak var target: GridCell?
 
+    /// A new width means new picture sizes. The layout only moves the pictures by itself and keeps their old size.
+    override func setFrameSize(_ size: NSSize) {
+        let isNewWidth = size.width != frame.width
+        super.setFrameSize(size)
+        if isNewWidth { collectionViewLayout?.invalidateLayout() }
+    }
+
     private var actions: PhoneGrid.Actions? { coordinator?.parent.actions }
 
     override func keyDown(with event: NSEvent) {
