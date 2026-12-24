@@ -126,8 +126,10 @@ struct MirrorOptions: Equatable {
     }
 
     /// The same, without a window title: for the extra windows, which have their own.
+    ///  - `--shortcut-mod=lsuper,rsuper` leaves scrcpy's own shortcuts to the ⌘ keys. Without it the left ⌥ is one
+    ///    of them too, and scrcpy drops every character typed with it: @ [ ] { } | on a German or French keyboard.
     static func connection(serial: String) -> [String] {
-        ["-s", serial, "--no-terminal-title", "--force-adb-forward", "--no-clipboard-autosync"]
+        ["-s", serial, "--no-terminal-title", "--force-adb-forward", "--no-clipboard-autosync", "--shortcut-mod=lsuper,rsuper"]
     }
 
     var stayAwake = true
