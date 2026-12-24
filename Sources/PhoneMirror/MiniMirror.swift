@@ -229,6 +229,9 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         self.link = nil
         guard !isAsleep, phase != .startingMirror else { return }
         if withMirror, !state.isMirroring { return mirrorHasGone() }
+        // A phone that can't make a second video hangs up before the first picture. That isn't a bad cable.
+        var problem = problem
+        if !wasLive, case .lost(let text) = problem { problem = .noPicture(text) }
         // It worked for a while: start counting again. Not when it breaks right away every time.
         if let liveSince, Date().timeIntervalSince(liveSince) > 5 { tries = 0 }
         liveSince = nil

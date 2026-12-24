@@ -216,6 +216,10 @@ struct FakePhone {
             connections.append(connection)
         door.close()
         if with_video:
+            if flag("link-no-picture"):
+                # No encoder left: the real one names its codec, and then the connection ends.
+                connections[0].sendall(b"h264")
+                os._exit(1)
             connections[0].sendall(open(os.path.join(here, "link-video.bin"), "rb").read())
         dark = False
         if with_control and options.get("power_on") != "false" and text("wakefulness.txt") == "Asleep":

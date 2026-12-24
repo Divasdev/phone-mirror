@@ -401,6 +401,19 @@ private final class MiniTest {
     #expect(!test.mini.isOpen)
 }
 
+/// A phone that can't make a second video hangs up before the first picture.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aPhoneThatRefusesASecondVideoIsNotABrokenConnection() async throws {
+    let test = try MiniTest()
+    defer { test.end() }
+    try test.phone.set("link-no-picture", "")
+    #expect(await test.startMirror())
+    test.state.use(.miniMirror)
+    #expect(await waitFor { if case .lost = test.mini.phase { true } else { false } })
+    #expect(test.mini.phase == .lost("Your phone didn’t send a picture. Some phones can’t send two at once."))
+    #expect(test.state.isMirroring && test.hidden.isEmpty) // the big mirror stays where it is
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(2))) func theKeyboardMovesAndSizesIt() async throws {
     let test = try MiniTest()
