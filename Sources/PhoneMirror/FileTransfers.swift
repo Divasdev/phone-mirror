@@ -86,7 +86,9 @@ final class FileTransfers: @unchecked Sendable {
                     note(unsent: Array(urls[index...]))
                     break
                 }
-                let original = url.lastPathComponent
+                // A file URL takes letters like "é" or "한" apart. The phone gets the name as people type it, or
+                // searching for it there finds nothing.
+                let original = url.lastPathComponent.precomposedStringWithCanonicalMapping
                 guard Validation.isSafeFileName(original) else {
                     note(unsent: [url])
                     record(original, failure: "its name has characters the phone can’t use")

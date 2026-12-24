@@ -124,6 +124,23 @@ import UniformTypeIdentifiers
     }
 }
 
+/// There and back: the same letters, byte for byte.
+@Test func namesWithAccentsKeepTheirSpelling() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let names = ["caf\u{e9}.txt", "\u{439}\u{43e}\u{433}\u{430}.txt", "\u{d55c}\u{ae00}.txt"]
+    let transfers = FileTransfers(), files = try names.map { try phone.macFolder("mac").appendingPathComponent($0) }
+    for file in files { try Data("hello".utf8).write(to: file) }
+    transfers.send(files, into: .downloads, using: phone.adb, serial: phone.serial)
+    transfers.queue.waitUntilAllOperationsAreFinished()
+    #expect(transfers.lastSummary?.failures.isEmpty == true)
+    guard case .files(let there, _) = phone.adb.listBlocking(.downloads, serial: phone.serial) else {
+        Issue.record("no list")
+        return
+    }
+    #expect(Set(there.map { Array($0.name.utf8) }).isSuperset(of: names.map { Array($0.utf8) }))
+}
+
 @Test func sendingToThePhoneNeverReplacesAFile() throws {
     let phone = try FakePhone()
     defer { phone.remove() }
