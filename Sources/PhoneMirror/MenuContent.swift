@@ -393,7 +393,7 @@ struct MenuContent: View {
             Button { open(state.showSetup) } label: {
                 Image(systemName: "questionmark.circle").font(.system(size: 15)).frame(width: 28, height: 28)
             }.accessibilityLabel("Getting Started").help("Getting Started")
-            Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button { NSApp.terminate(nil) } label: { Text("Quit").frame(height: 28) }.keyboardShortcut("q")
         }
         .font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 6)
     }

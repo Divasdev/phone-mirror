@@ -155,6 +155,8 @@ private final class Setting {
             try await Task.sleep(for: .milliseconds(40))
         }
     }
+    try await Pointer.take() // no other test clicks meanwhile
+    defer { Pointer.giveBack() }
     let middle = panel.frame.width / 2
     try await click(middle, 70) // Remind Me Later
     #expect(closed == 1 && setting.opened.isEmpty)

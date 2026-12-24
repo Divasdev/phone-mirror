@@ -208,3 +208,39 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     #expect(heard.contains { $0.name.contains("Pixel 8") } && heard.contains { $0.name.contains("SM S921B") })
     for one in heard where (one.name + one.value + one.help).contains("_") { Issue.record("\(one.line)") }
 }
+
+/// Two tests that click at the same moment confuse each other: SwiftUI follows one pointer.
+@MainActor enum Pointer {
+    private static var isTaken = false
+    static func take() async throws {
+        while isTaken { try await Task.sleep(for: .milliseconds(20)) }
+        isTaken = true
+    }
+    static func giveBack() { isTaken = false }
+}
+
+/// A button is as big as its frame, not as its few black pixels: clicks beside the letters count.
+@MainActor @Test func theWholeButtonCanBeClicked() async throws {
+    _ = NSApplication.shared
+    var clicks = 0
+    let view = Button { clicks += 1 } label: { Image(systemName: "questionmark.circle").font(.system(size: 15)).frame(width: 28, height: 28) }
+        .buttonStyle(ControlPress())
+    let host = NSHostingView(rootView: view)
+    let window = NSWindow(contentRect: .init(x: -9000, y: -9000, width: 28, height: 28), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    try await Pointer.take()
+    defer { Pointer.giveBack() }
+    try await Task.sleep(for: .milliseconds(150))
+    for spot in [NSPoint(x: 14, y: 14), NSPoint(x: 2, y: 14), NSPoint(x: 26, y: 26)] {
+        let before = clicks
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        #expect(clicks == before + 1, "at \(spot)")
+    }
+}

@@ -338,8 +338,10 @@ struct SendView: View {
             Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(url.lastPathComponent)
             Spacer(minLength: 4)
             Text(ShareCard.size(sending.size(of: url))).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-            Button { sending.remove(url) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                .buttonStyle(.plain).accessibilityLabel("Remove \(url.lastPathComponent)")
+            Button { sending.remove(url) } label: {
+                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 25, height: 34).contentShape(Rectangle())
+            }
+                .buttonStyle(.plain).padding(.trailing, -6).accessibilityLabel("Remove \(url.lastPathComponent)")
         }.padding(.horizontal, 12).frame(height: 34)
     }
 

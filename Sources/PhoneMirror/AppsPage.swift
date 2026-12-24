@@ -208,7 +208,7 @@ struct AppsPage: View {
                 if state.isLoadingApps {
                     ProgressView().controlSize(.small)
                 } else if state.appsForCurrentPhone != nil {
-                    Button { state.loadApps() } label: { Image(systemName: "arrow.clockwise") }
+                    Button { state.loadApps() } label: { Image(systemName: "arrow.clockwise").frame(width: 26, height: 26) }
                         .help("Read the list again").accessibilityLabel("Refresh Apps")
                 }
             }.frame(height: 26)
