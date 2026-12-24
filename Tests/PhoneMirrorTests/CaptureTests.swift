@@ -432,6 +432,12 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
         os._exit(0)
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGUSR1, lambda *_: (shutil.copy(os.path.join(here, "part0.mp4"), target), os._exit(2)))
+    def full(*_):
+        with open(target, "wb") as cut:
+            cut.write(b"\0" * 5000)
+        print("ERROR: Recording failed to " + target, flush=True)
+        os._exit(1)
+    signal.signal(signal.SIGUSR2, full)
     if target:
         open(target, "x").close()
         print("INFO: Recording started to mp4 file: " + target)
@@ -495,6 +501,42 @@ private func pretendScrcpy(in phone: FakePhone) throws -> URL {
     state.stopRecording()
     #expect(await eventually { !state.recordingActive })
     #expect(state.scrcpy.processID == paused && bench.files(bench.movies).count == 2)
+}
+
+/// scrcpy ends with 1 when the disk is full and with 2 when the phone is gone (scrcpy.c, main.c).
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aFullDiskIsNotCalledALostConnection() async throws {
+    let bench = try CaptureBench(), phone = try FakePhone()
+    defer { bench.remove(); phone.remove() }
+    let state = AppState(defaults: bench.defaults, tools: (phone.adb, try pretendScrcpy(in: phone)))
+    state.presentError = { _ in } // no alert on anybody's screen
+    state.capture.world = bench.world
+    defer { state.scrcpy.stopAndWait() }
+    state.startRecording()
+    #expect(await eventually { state.recordingStartedAt != nil })
+    kill(try #require(state.scrcpy.processID), SIGUSR2)
+    #expect(await eventually { !state.recordingActive && !state.isMirroring && state.capture.card.note != nil })
+    #expect(state.lastError?.title == "The recording stopped, and the mirror with it.")
+    #expect(state.capture.card.note == "This recording wasn’t finished properly and may not play.")
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func aLostPhoneLeavesAVideoThatPlays() async throws {
+    let bench = try CaptureBench(), phone = try FakePhone()
+    defer { bench.remove(); phone.remove() }
+    try await TestVideo.make(phone.root.appendingPathComponent("part0.mp4"), seconds: 1)
+    let state = AppState(defaults: bench.defaults, tools: (phone.adb, try pretendScrcpy(in: phone)))
+    state.presentError = { _ in } // no alert on anybody's screen
+    state.autoReconnect = false
+    state.capture.world = bench.world
+    defer { state.scrcpy.stopAndWait() }
+    state.startRecording()
+    #expect(await eventually { state.recordingStartedAt != nil })
+    kill(try #require(state.scrcpy.processID), SIGUSR1)
+    #expect(await eventually { !state.recordingActive && !state.isMirroring && state.capture.card.note != nil })
+    #expect(state.lastError?.title == "The connection to your phone was lost.")
+    #expect(state.capture.card.note == "The connection to the phone ended, and the recording with it.")
+    #expect(try await TestVideo.watch(try #require(state.lastCapture)).count == 30)
 }
 
 @MainActor
