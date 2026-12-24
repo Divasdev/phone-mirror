@@ -170,6 +170,30 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     #expect(thanks == 1) // once
 }
 
+/// An error message is a window of macOS's own, not one of the app's. “Phone Mirror 2.1 is ready” after an update is
+/// one too, and the thank-you note is due two seconds later.
+@MainActor @Test func nothingOpensByItselfBesideAMessage() throws {
+    let suite = "message-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    var opened = 0
+    state.showUpdate = { _, _ in opened += 1 }
+    state.showThankYou = { opened += 1 }
+    state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
+
+    let message = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: .borderless, backing: .buffered, defer: false)
+    message.isReleasedWhenClosed = false
+    message.alphaValue = 0
+    let session = NSApplication.shared.beginModalSession(for: message) // what an open NSAlert is, without anything to see
+    state.presentUpdateIfDue()
+    state.thankIfDue(.launch, isFirstLaunch: false)
+    NSApplication.shared.endModalSession(session)
+    message.close()
+    #expect(opened == 0)
+    #expect(!defaults.bool(forKey: ThankYouNote.shownKey)) // it comes another time
+}
+
 /// The panel lies above every window: a click that opens one has to put it away.
 @MainActor @Test func thePanelDoesNotCoverTheWindowItOpened() throws {
     let suite = "panel-tests-\(UUID())"

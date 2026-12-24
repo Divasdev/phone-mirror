@@ -223,10 +223,11 @@ final class AppState: ObservableObject {
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
     var showUpdate: (_ version: NewVersion, _ byItself: Bool) -> Void = { UpdateWindowController.shared.show($0, installed: appVersion, byItself: $1) }
     var showThankYou: () -> Void = { ThankYouWindowController.shared.show() }
-    /// One of the app's windows that wants an answer is open.
+    /// One of the app's windows that wants an answer is open, or a message is.
     var isAsking: () -> Bool = {
         ThankYouWindowController.shared.isVisible || UpdateWindowController.shared.isVisible || SupportCard.shared.isVisible
             || SetupWindowController.shared.isVisible || PairingWindowController.shared.isVisible
+            || NSApplication.shared.modalWindow != nil
     }
     var presentError: (FriendlyError) -> Void = { $0.present() }
     let shortcuts: Shortcuts
