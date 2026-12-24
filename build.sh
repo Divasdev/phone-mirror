@@ -58,6 +58,7 @@ if [ "$ENGINE" = "bundled" ]; then
     fi
     cp Vendor/engine/VERSION "$APP/Contents/Resources/Engine/VERSION" # which scrcpy and adb, exactly
     cp Resources/THIRD-PARTY-NOTICES.txt "$APP/Contents/Resources/"
+    ditto Resources/Licences "$APP/Contents/Resources/Licences" # of the libraries inside scrcpy
 fi
 
 echo "==> 3/5 Generating the app icon…"

@@ -1,19 +1,30 @@
 Phone Mirror — third-party software
 
 The copy of Phone Mirror you downloaded carries two programs made by other people.
-Phone Mirror starts them for you; it does not change them.
+Phone Mirror starts them for you; it does not change what they do. (scrcpy is signed again
+together with the app, so that macOS can tell when something in the app was changed.)
 
 1. scrcpy
    What it does: shows and controls the Android phone's screen.
    Made by: Genymobile and Romain Vimont. https://github.com/Genymobile/scrcpy
    Licence: Apache License 2.0 (full text: Engine/LICENSE-scrcpy.txt, next to this file).
-   This is the unmodified official release for Apple Silicon Macs. That build contains
-   these libraries, each under its own licence, with source code at its project page:
-     - FFmpeg   (LGPL 2.1 or later)   https://ffmpeg.org
-     - SDL      (zlib licence)        https://libsdl.org
-     - libusb   (LGPL 2.1)            https://libusb.info
-     - dav1d    (BSD 2-Clause)        https://code.videolan.org/videolan/dav1d
-   The scripts that produce the build are in the scrcpy repository (folder "release").
+   This is the official release for Apple Silicon Macs, version 5.0.1; only its signature is
+   new. That build contains these libraries, unchanged, each under its own licence. The
+   licence texts are in the folder "Licences" next to this file, and this is their source code:
+     - FFmpeg 9.0.2   LGPL 2.1 or later   Licences/LGPL-2.1.txt
+       https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+     - libusb 1.0.30  LGPL 2.1 or later   Licences/LGPL-2.1.txt
+       https://github.com/libusb/libusb/archive/refs/tags/v1.0.30.tar.gz
+     - SDL 3.4.18     zlib licence        Licences/SDL.txt
+       https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.18.tar.gz
+     - dav1d 1.5.4    BSD 2-Clause        Licences/dav1d.txt
+       https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz
+   The same source archives are attached to Phone Mirror's release on GitHub:
+   https://github.com/Divasdev/phone-mirror/releases
+   scrcpy's own source code, with the scripts that build it and these libraries (folders
+   "release" and "app/deps"), is at https://github.com/Genymobile/scrcpy/tree/v5.0.1
+   You may change these libraries, build scrcpy with them and use it in place of the one in
+   the app. FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
 
 2. adb (Android Debug Bridge)
    What it does: carries data between the Mac and the phone.
