@@ -20,7 +20,7 @@ at phonemirror.in for a newer version. That version is downloaded only when you 
 
 ## New in 2.0
 
-Not released yet: the download on the website is still 1.6.3. (1.7 was prepared and never published; all of it is in 2.0.)
+(1.7 was prepared and never published on its own; all of it is in 2.0.)
 
 - **[Mini Mirror](#mini-mirror)**: the phone in a small window that stays in a corner, above your other windows.
 - **[Phone apps on the Mac](#phone-apps-on-the-mac)**: in their own windows, in the Dock with their real icons, pinned to the

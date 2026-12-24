@@ -1,10 +1,10 @@
 # Phone Mirror agent guide
 
-## 2.0 · build 21 (prepared, not released)
+## 2.0 · build 21
 
-Everything that was prepared as 1.7, improved, and ten larger additions: Mini Mirror, phone apps in the Dock with their real icons, workspaces, Recent Photos with previews, sending from Finder, copy and paste, Copy Text, Present, recording controls, and a panel and toolbar whose tools can be chosen. Pocket mode no longer touches the mirror. 1.7 itself is never released. Release 2.0 only when the owner says so.
+Everything that was prepared as 1.7, improved, and ten larger additions: Mini Mirror, phone apps in the Dock with their real icons, workspaces, Recent Photos with previews, sending from Finder, copy and paste, Copy Text, Present, recording controls, and a panel and toolbar whose tools can be chosen. Pocket mode no longer touches the mirror. 1.7 was never released on its own.
 
-Everything was checked on the Mac with pretend phones. Try these on a real phone before the release, the first five in any case:
+Everything was checked on the Mac with pretend phones. On a real phone, only Pocket mode (switching it on and off) and sending a file with Quick Share have been tried so far. Still to try there, the first five before anything else:
 
 1. **Pocket mode**: mirror, switch Pocket on, then off. The mirror stays in the same window, the phone lights up unlocked in the same app. Then stop the mirror while Pocket is on: the phone locks. Pull the cable (or switch the phone's Wi-Fi off) while Pocket is on: it locks as well. Press its power button in Pocket mode: within a few seconds the mirror shows the lock screen and the phone stays dark. Use Phone and Make It Dark.
 2. **Picture**: Auto on Wi-Fi, Sharp on a 5 GHz Wi-Fi or hotspot, Best on the cable. Sharp enough, and does it still feel quick?
