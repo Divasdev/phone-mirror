@@ -652,9 +652,9 @@ func sampleData(_ count: Int) -> Data {
     let mac = try await TestMac()
     defer { mac.close() }
     let port = mac.port
-    let answer = try await Task.detached {
+    let answer = try await onItsOwnThread {
         try PretendPhone(port: port).offer(files: [("big.bin", Data())], announcing: [Int64.max])
-    }.value
+    }
     #expect(answer == .notEnoughSpace)
     #expect(mac.files.isEmpty)
 }
@@ -665,7 +665,7 @@ func sampleData(_ count: Int) -> Data {
     let mac = try await TestMac()
     defer { mac.close() }
     let port = mac.port
-    let wasDropped = try await Task.detached {
+    let wasDropped = try await onItsOwnThread {
         let phone = try PretendPhone(port: port)
         for id in 1...3 {
             try? phone.send(.payload(.init(id: Int64(id), kind: .bytes, totalSize: 4_000_000, offset: 0, isLast: false,
@@ -677,7 +677,7 @@ func sampleData(_ count: Int) -> Data {
             if case .disconnection = frame { return true }
         }
         return false
-    }.value
+    }
     #expect(wasDropped)
     #expect(mac.asked.isEmpty)
 }
@@ -687,14 +687,14 @@ func sampleData(_ count: Int) -> Data {
     let mac = try await TestMac()
     defer { mac.close() }
     let port = mac.port, names = (1...QuickShareInbound.Limits.files).map { "photo \($0).jpg" }
-    let answer = try await Task.detached {
+    let answer = try await onItsOwnThread {
         let phone = try PretendPhone(port: port)
         let answer = try phone.offer(files: names.map { ($0, Data($0.utf8)) })
         guard answer == .accept else { return answer }
         try phone.sendFiles()
         try phone.waitForGoodbye()
         return answer
-    }.value
+    }
     #expect(answer == .accept)
     try await waitUntil { !mac.results.isEmpty }
     guard case .saved(let urls)? = mac.results.first else {
@@ -713,12 +713,12 @@ func sampleData(_ count: Int) -> Data {
     defer { try? files.removeItem(at: outside) }
     try files.createSymbolicLink(at: mac.folder.appendingPathComponent("photo.jpg"), withDestinationURL: outside)
     let port = mac.port
-    try await Task.detached {
+    try await onItsOwnThread {
         let phone = try PretendPhone(port: port)
         #expect(try phone.offer(files: [("photo.jpg", Data("picture".utf8)), ("empty.txt", Data())]) == .accept)
         try phone.sendFiles()
         try phone.waitForGoodbye()
-    }.value
+    }
     try await waitUntil { !mac.results.isEmpty }
     #expect(!files.fileExists(atPath: outside.path))
     #expect(mac.data("photo (2).jpg") == Data("picture".utf8) && mac.data("empty.txt") == Data())
@@ -730,10 +730,10 @@ func sampleData(_ count: Int) -> Data {
     defer { mac.close() }
     let port = mac.port, folder = mac.folder
     try FileManager.default.removeItem(at: folder)
-    try await Task.detached {
+    try await onItsOwnThread {
         let phone = try PretendPhone(port: port)
         _ = try? phone.offer(files: [("photo.jpg", Data("picture".utf8))])
-    }.value
+    }
     try await waitUntil { !mac.results.isEmpty }
     guard case .failed? = mac.results.first else { Issue.record("\(mac.results)"); return }
     #expect(!FileManager.default.fileExists(atPath: folder.path))

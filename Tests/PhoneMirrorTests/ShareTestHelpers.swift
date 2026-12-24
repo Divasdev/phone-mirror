@@ -103,3 +103,10 @@ func pictureWindow<V: View>(_ view: V, title: String, size: NSSize? = nil, style
     window.orderBack(nil)
     return window
 }
+
+/// For tests that calculate or wait for a while: not on one of the few threads that all tests share.
+func onItsOwnThread<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { done in
+        DispatchQueue.global(qos: .utility).async { done.resume(with: Result { try work() }) }
+    }
+}
