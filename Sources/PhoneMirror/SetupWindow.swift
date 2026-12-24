@@ -157,7 +157,7 @@ struct SetupView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(26)
-        .frame(width: 514, height: 472, alignment: .topLeading)
+        .frame(width: 514, height: 490, alignment: .topLeading)
         .mirrorBackground()
     }
 
@@ -234,7 +234,7 @@ struct SetupView: View {
                 HStack(spacing: 16) {
                     PhonePortrait(height: 64)
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Phone connected", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green)
+                        Label { Text("Phone connected") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }.font(.headline)
                         Text("Use your Mac’s keyboard and pointer to control the phone. To switch to Wi-Fi, click the phone name in the menu bar panel and choose Go Wireless before unplugging.")
                     }
                 }.padding(18).mirrorGroup()
@@ -256,12 +256,12 @@ struct SetupView: View {
                 Text("No question on the phone? Unplug the cable and plug it in again.").font(.callout).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
-                    GuideStep(1, "Open Settings → About phone and tap Build number seven times to reveal Developer options.")
-                    GuideStep(2, "Open System → Developer options and turn on USB debugging.")
+                    GuideStep(1, "Open Settings → About phone and tap Build number seven times. On a Samsung it is under Software information; on Xiaomi, POCO or Redmi, tap OS version instead.")
+                    GuideStep(2, "Open Developer options and turn on USB debugging. They are at the end of Settings, or under System or Additional settings.")
                     GuideStep(3, "Use a USB data cable to connect your phone to this Mac. Unlock the phone.")
                 }.padding(16).mirrorGroup()
-                Text("On Xiaomi, POCO or Redmi, tap OS version instead. Open Developer options under Additional settings and enable USB debugging (Security settings) for clicks and typing.")
-                    .font(.callout).foregroundStyle(.secondary)
+                Text("On Xiaomi, POCO or Redmi, also turn on USB debugging (Security settings) for clicks and typing. Can’t find something? Search for it in the phone’s Settings.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     ProgressView().controlSize(.small)
                     Text("Waiting for your phone…").font(.headline)

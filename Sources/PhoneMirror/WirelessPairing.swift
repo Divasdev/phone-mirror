@@ -368,7 +368,7 @@ struct PairingView: View {
                             }
                         }
                     }
-                    Text("To reveal Developer options, tap Build number seven times in About phone. On Xiaomi, POCO or Redmi, tap OS version and look under Additional settings.")
+                    Text("No Developer options? Tap Build number seven times in About phone (Samsung: under Software information; Xiaomi, POCO and Redmi: tap OS version). Then search for them in the phone’s Settings.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 status.frame(maxWidth: .infinity, alignment: .leading).padding(14).mirrorGroup()
