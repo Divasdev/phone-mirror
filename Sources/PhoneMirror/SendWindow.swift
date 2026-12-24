@@ -465,7 +465,7 @@ struct SendView: View {
             }
             if sending.isLookingBlocked {
                 Label("macOS isn’t letting Phone Mirror look for phones. Check System Settings → Privacy & Security → Local Network.",
-                      systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+                      systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Color.caution)
                     .fixedSize(horizontal: false, vertical: true)
             } else if sending.devices.isEmpty {
                 if sending.phones.isEmpty {

@@ -36,9 +36,10 @@ enum Announcement {
 private struct FloatingSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
+    let radius: CGFloat
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .background(opaque ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial), in: shape)
             .overlay(shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.5 : 0.12), lineWidth: 0.8).allowsHitTesting(false))
@@ -48,7 +49,7 @@ private struct FloatingSurface: ViewModifier {
 
 extension View {
     /// The see-through ground of the floating panels.
-    func floatingSurface() -> some View { modifier(FloatingSurface()) }
+    func floatingSurface(radius: CGFloat = 16) -> some View { modifier(FloatingSurface(radius: radius)) }
 }
 
 /// A plain small button. Drawn by hand, because macOS greys out its own in a window without the keyboard.
