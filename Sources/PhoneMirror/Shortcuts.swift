@@ -351,7 +351,11 @@ struct ShortcutField: View {
     @MainActor
     final class Recorder: ObservableObject {
         @Published var listening = false
-        private var monitor: Any?
+            // Whoever goes to another app has forgotten about it, and the shortcuts have to work there.
+            leaving = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop(shortcuts) }
+            }
+        private var monitor: Any?, leaving: NSObjectProtocol?
 
         func listen(for action: ShortcutAction, in shortcuts: Shortcuts) {
             guard !listening else { return stop(shortcuts) }
@@ -368,6 +372,8 @@ struct ShortcutField: View {
                 if plain, Int(event.keyCode) == kVK_Delete { shortcuts.set(nil, for: action); self.stop(shortcuts); return nil }
                 if shortcuts.set(KeyCombo(event: event), for: action) { self.stop(shortcuts) } else { NSSound.beep() }
                 return nil
+            if let leaving { NotificationCenter.default.removeObserver(leaving) }
+            leaving = nil
             }
         }
 

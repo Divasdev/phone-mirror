@@ -1,3 +1,4 @@
+import AppKit
 import Carbon.HIToolbox
 import Foundation
 import Testing
@@ -41,6 +42,22 @@ import Testing
     #expect(again.combos[.mirror] == new && again.combos[.screenshot] == nil && again.combos[.record] == ShortcutAction.record.standard)
     again.reset()
     #expect(Shortcuts(defaults: defaults).combos[.screenshot] == ShortcutAction.screenshot.standard)
+}
+
+/// Going to another app in the middle of choosing keys: the shortcuts work there again.
+@MainActor
+@Test func leavingTheAppEndsTheChoiceOfKeys() throws {
+    let suite = "shortcut-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let shortcuts = Shortcuts(defaults: defaults), field = ShortcutField.Recorder() // never started: nothing is registered with macOS
+    let before = shortcuts.combos
+    for _ in 1...2 {
+        field.listen(for: .record, in: shortcuts)
+        #expect(field.listening)
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
+        #expect(!field.listening && shortcuts.combos == before)
+    }
 }
 
 /// Somebody who updates keeps their own keys, also when a new action would like to have the same ones.
