@@ -210,9 +210,9 @@ final class FileBrowser: ObservableObject {
             linkLine = ""
             phoneName = ""
             if devices.contains(where: { $0.state == "unauthorized" }) {
-                return showNotice("Unlock your phone and tap “Allow”,\nthen click ↻")
+                return showNotice("Allow this Mac on your phone\nUnlock the phone, tap “Allow”, then click Refresh.")
             }
-            return showNotice("Phone not found.\nPlug in the USB cable (or connect wirelessly from the menu bar icon), then click ↻")
+            return showNotice("No phone connected\nPlug in the USB cable, or connect over Wi-Fi from the menu bar icon. Then click Refresh.")
         }
         phoneName = phone.shownName
         linkLine = phone.connection == .usb ? "USB cable"

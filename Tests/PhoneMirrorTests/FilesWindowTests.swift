@@ -68,7 +68,7 @@ private func waitUntil(_ condition: () -> Bool) async throws {
     let unplugged = browser(for: phone, connected: false)
     unplugged.reload()
     try await waitUntil { !unplugged.isLoading }
-    #expect(unplugged.notice?.hasPrefix("Phone not found.") == true)
+    #expect(unplugged.notice?.hasPrefix("No phone connected") == true)
     #expect(!unplugged.isConnected)
     unplugged.send([URL(fileURLWithPath: "/etc/hosts")])
     #expect(unplugged.resultLine == "Connect your phone first, then drop the files again.")
