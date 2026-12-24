@@ -377,13 +377,16 @@ final class FileTransfers: @unchecked Sendable {
         let blocked = text.contains("permission denied") || text.contains("not permitted")
 
         if text.contains("no space left") { return "there isn’t enough free space" }
+        if text.contains("remote symlink failed") { return "the folder contains a link to another place, which the phone can’t take" }
         if blocked && text.contains("remote") { return "the phone doesn’t allow using that folder" }
         if text.contains("operation not permitted") {
             return "macOS blocked that folder (allow Phone Mirror in System Settings → Privacy & Security → Files and Folders)"
         }
         if blocked { return "that folder can’t be used" }
         if text.contains("device offline") || text.contains("no devices") || text.contains("connection reset")
-            || (text.contains("device") && text.contains("not found")) || text.hasSuffix("closed") {
+            || (text.contains("device") && text.contains("not found")) || text.hasSuffix("closed")
+            // When the link breaks off in the middle, a copy to the phone says one of these, and one from the phone nothing.
+            || text.contains(": no response: ") || text.contains("-byte write failed") || text.contains("failed to read copy response") || text.isEmpty {
             return "the phone was disconnected"
         }
         if text.contains("does not exist") || text.contains("no such file") { return "it is no longer there" }

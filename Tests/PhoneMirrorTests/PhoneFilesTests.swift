@@ -88,6 +88,12 @@ import UniformTypeIdentifiers
     #expect(reason("adb: error: failed to copy: remote couldn't create file: Permission denied").contains("phone doesn’t allow"))
     #expect(reason("adb: error: cannot create 'x': Operation not permitted").contains("macOS blocked"))
     #expect(reason("adb: device 'FAKE123' not found") == "the phone was disconnected")
+    // The cable is pulled in the middle of a copy (file_sync_client.cpp).
+    for broken in ["adb: error: failed to copy 'a' to '/sdcard/a': no response: Connection reset by peer", "adb: error: failed to copy 'a' to '/sdcard/a': no response: Undefined error: 0",
+                   "adb: error: 65544-byte write failed: Broken pipe", "adb: error: failed to read copy response: EOF", ""] {
+        #expect(reason(broken) == "the phone was disconnected")
+    }
+    #expect(reason("adb: error: failed to copy 'a/l' to '/sdcard/a/l': remote symlink failed: Operation not permitted").contains("contains a link"))
     #expect(reason("adb: error: something new") == "something new")
     #expect(reason("", timedOut: true).contains("too long"))
 }
