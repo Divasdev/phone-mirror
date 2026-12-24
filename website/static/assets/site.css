@@ -425,7 +425,7 @@ a.support:hover svg { transform: scale(1.18); }
 
 /* ---------- Notes, tables, questions ---------- */
 .note { padding: 20px 24px; border-radius: 18px; font-size: .97rem; margin-top: 18px; background: rgba(255, 244, 214, .72); border: 1px solid rgba(214, 158, 46, .32); }
-.note b { display: block; margin-bottom: 4px; }
+.note > b:first-child { display: block; margin-bottom: 4px; } /* its heading; other bold words stay in their sentence */
 .note.calm { background: var(--glass); border-color: var(--edge); }
 .whatsnew ul { margin: 8px 0 0 20px; }
 .whatsnew li { margin-top: 4px; }
