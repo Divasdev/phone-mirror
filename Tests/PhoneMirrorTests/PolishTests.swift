@@ -98,6 +98,7 @@ struct Spoken {
     }
     let lost = FriendlyError.phoneNotFound().advice
     #expect(lost.contains("Wireless debugging") && lost.contains("same Wi-Fi") && !lost.contains("Local Network"))
+    #expect(lost.contains("carries data") && lost.contains("Auto Blocker")) // the two reasons nobody thinks of
     #expect(FriendlyError.phoneNotFound(details: "failed to connect to '192.168.0.10:5555': No route to host").advice.contains("Local Network"))
 }
 
@@ -167,6 +168,30 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     state.thankIfDue(.launch, isFirstLaunch: false)
     state.thankIfDue(.itJustWorked, isFirstLaunch: false)
     #expect(thanks == 1) // once
+}
+
+/// An error message is a window of macOS's own, not one of the app's. “Phone Mirror 2.1 is ready” after an update is
+/// one too, and the thank-you note is due two seconds later.
+@MainActor @Test func nothingOpensByItselfBesideAMessage() throws {
+    let suite = "message-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let state = AppState(defaults: defaults, shareOptions: { nil })
+    var opened = 0
+    state.showUpdate = { _, _ in opened += 1 }
+    state.showThankYou = { opened += 1 }
+    state.availableUpdate = NewVersion(version: "9.0", build: 900, important: false, headline: "New", news: ["One"])
+
+    let message = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: .borderless, backing: .buffered, defer: false)
+    message.isReleasedWhenClosed = false
+    message.alphaValue = 0
+    let session = NSApplication.shared.beginModalSession(for: message) // what an open NSAlert is, without anything to see
+    state.presentUpdateIfDue()
+    state.thankIfDue(.launch, isFirstLaunch: false)
+    NSApplication.shared.endModalSession(session)
+    message.close()
+    #expect(opened == 0)
+    #expect(!defaults.bool(forKey: ThankYouNote.shownKey)) // it comes another time
 }
 
 /// The panel lies above every window: a click that opens one has to put it away.
@@ -339,4 +364,29 @@ func visibleTexts() throws -> [(file: String, text: String)] {
     try await Task.sleep(for: .milliseconds(400))
     try await MacPictures.save(FilesView().environmentObject(browser), state, as: "rare-files-allow.png", size: NSSize(width: 800, height: 420))
     #expect(FileManager.default.fileExists(atPath: folder + "/rare-files-allow.png"))
+}
+
+/// A Xiaomi, POCO or Redmi phone without “USB debugging (Security settings)” shows its picture and ignores every click.
+/// scrcpy says so and carries on: nothing ends, so the message can't wait for an end.
+@MainActor
+@Test(.timeLimit(.minutes(2)), arguments: [true, false]) func aPhoneThatIgnoresClicksIsExplainedWhileItIsMirrored(inOwnWindow: Bool) async throws {
+    let phone = try AppsPhone(apps: ["com.example.a"])
+    let (state, clean) = try phone.app()
+    defer { clean(); state.scrcpy.stopAndWait() }
+    var said: [FriendlyError] = []
+    state.presentError = { said.append($0) }
+    if inOwnWindow {
+        state.openInWindow(PhoneApp(name: "A", package: "com.example.a", builtIn: false))
+        #expect(await waitFor { state.phoneWindows.count == 1 && !state.isBusy })
+    } else {
+        await state.launchAgain(on: phone.device)
+        #expect(state.isMirroring)
+    }
+    #expect(said.isEmpty)
+
+    try phone.set("refuses-clicks")
+    #expect(await waitFor { !said.isEmpty })
+    try await Task.sleep(for: .milliseconds(400)) // it is said again with every click
+    #expect(said.count == 1 && said[0].advice.contains("USB debugging (Security settings)") && said[0].advice.contains("restart the phone"))
+    #expect(state.isMirroring == !inOwnWindow && state.phoneWindows.count == (inOwnWindow ? 1 : 0)) // the picture stays
 }

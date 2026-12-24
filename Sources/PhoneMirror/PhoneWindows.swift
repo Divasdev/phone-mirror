@@ -155,6 +155,7 @@ extension AppState {
 
         let window = PhoneWindow(content: content, serial: phone.serial, shape: shape)
         let runner = ScrcpyRunner()
+        var refusalTold = false // once for each window
         do {
             try runner.start(executable: scrcpyURL, arguments: arguments,
                              environment: adb.environment.merging(icon?.environment ?? [:]) { _, new in new },
@@ -163,6 +164,10 @@ extension AppState {
                                      DispatchQueue.main.async { MainActor.assumeIsolated { self?.capture.cameraClock.run() } }
                                  }
                                  guard window.app != nil else { return }
+                                 if !refusalTold, FriendlyError.saysControlIsRefused(line) {
+                                     refusalTold = true
+                                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(.controlRefused(details: line)) } }
+                                 }
                                  DispatchQueue.main.async { MainActor.assumeIsolated { self?.phoneWindow(window, said: line) } }
                              },
                              onExit: { [self] code, output, byUser in

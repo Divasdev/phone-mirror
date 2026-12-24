@@ -157,7 +157,7 @@ struct SetupView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(26)
-        .frame(width: 514, height: 490, alignment: .topLeading)
+        .frame(width: 514, height: 540, alignment: .topLeading)
         .mirrorBackground()
         .onChange(of: guide.phone) { _, phone in
             if phone.isReady { Announcement.say("Phone connected") }
@@ -264,8 +264,11 @@ struct SetupView: View {
                     GuideStep(2, "Open Developer options and turn on USB debugging. They are at the end of Settings, or under System or Additional settings.")
                     GuideStep(3, "Use a USB data cable to connect your phone to this Mac. Unlock the phone.")
                 }.padding(16).mirrorGroup()
-                Text("On Xiaomi, POCO or Redmi, also turn on USB debugging (Security settings) for clicks and typing. Can’t find something? Search for it in the phone’s Settings.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    // Auto Blocker is on by default on a Samsung with One UI 6.1.1 or later.
+                    Text("On a Samsung, is USB debugging greyed out? Switch off Settings → Security and privacy → Auto Blocker first.")
+                    Text("On Xiaomi, POCO or Redmi, also turn on USB debugging (Security settings) for clicks and typing. Can’t find something? Search for it in the phone’s Settings.")
+                }.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     ProgressView().controlSize(.small)
                     Text("Waiting for your phone…").font(.headline)

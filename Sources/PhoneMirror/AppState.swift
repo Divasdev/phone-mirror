@@ -223,10 +223,11 @@ final class AppState: ObservableObject {
     var showSupportCard: (SupportAsk) -> Void = { SupportCard.shared.show($0) }
     var showUpdate: (_ version: NewVersion, _ byItself: Bool) -> Void = { UpdateWindowController.shared.show($0, installed: appVersion, byItself: $1) }
     var showThankYou: () -> Void = { ThankYouWindowController.shared.show() }
-    /// One of the app's windows that wants an answer is open.
+    /// One of the app's windows that wants an answer is open, or a message is.
     var isAsking: () -> Bool = {
         ThankYouWindowController.shared.isVisible || UpdateWindowController.shared.isVisible || SupportCard.shared.isVisible
             || SetupWindowController.shared.isVisible || PairingWindowController.shared.isVisible
+            || NSApplication.shared.modalWindow != nil
     }
     var presentError: (FriendlyError) -> Void = { $0.present() }
     let shortcuts: Shortcuts
@@ -636,12 +637,17 @@ final class AppState: ObservableObject {
                                     alwaysOnTop: alwaysOnTop, recordTo: recording?.path, startApp: startApp)
         arguments += options.arguments
 
+        var refusalTold = false // once for each mirror
         do {
             frameRate.reading = nil
             try scrcpy.start(executable: scrcpyURL, arguments: arguments, environment: adb.environment,
                              onLine: { [weak self] line in
                                  if PhoneRecording.hasBegun(line) {
                                      DispatchQueue.main.async { MainActor.assumeIsolated { self?.capture.recording.began() } }
+                                 }
+                                 if !refusalTold, FriendlyError.saysControlIsRefused(line) {
+                                     refusalTold = true
+                                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(.controlRefused(details: line)) } }
                                  }
                                  guard let reading = ScrcpyOutput.fps(in: line) else { return }
                                  DispatchQueue.main.async {

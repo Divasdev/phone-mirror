@@ -131,6 +131,8 @@ struct AppsPhone {
             say("WARN: Device disconnected")
             time.sleep(0.2)
             sys.exit(2)
+        if os.path.exists(os.path.join(here, "refuses-clicks")): # as scrcpy 5.0.1 says it, and it carries on
+            say("[server] ERROR: Injecting input events requires the caller to have the INJECT_EVENTS permission.")
         time.sleep(0.05)
     """#
 }

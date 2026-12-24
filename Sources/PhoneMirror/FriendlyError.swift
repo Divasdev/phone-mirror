@@ -15,7 +15,9 @@ struct FriendlyError {
         FriendlyError(
             title: "Phone not found.",
             advice: """
-            With the cable: plug it in, unlock the phone, and check that USB debugging is on in Developer options.
+            With the cable: use one that carries data, not only power. Unlock the phone, and check that USB debugging is \
+            on in Developer options. On a Samsung, is it greyed out? Switch off Settings → Security and privacy → Auto \
+            Blocker first.
             Without it: the phone and this Mac need the same Wi-Fi, and Wireless debugging has to be on in \
             Developer options. Restarting the phone usually switches it off. If you used “Go Wireless”, plug in the \
             cable once and click it again.
@@ -57,6 +59,17 @@ struct FriendlyError {
         advice: "Download Phone Mirror again from phonemirror.in and replace the copy in your Applications folder. Your settings stay.",
         details: "No scrcpy, no adb: the copies inside the app are missing or were changed, and there are none in /opt/homebrew.")
 
+    static func controlRefused(details: String) -> FriendlyError {
+        FriendlyError(
+            title: "The phone blocked mouse/keyboard control.",
+            advice: "On a Xiaomi, POCO or Redmi phone, turn on “USB debugging (Security settings)” in Developer options (it needs a SIM and a Mi account sign-in). Then restart the phone and mirror again.",
+            details: details)
+    }
+
+    /// scrcpy's line for a click or key that Android refused. It shows the picture and carries on, so waiting for its
+    /// end would leave the person with a mirror that ignores every click.
+    static func saysControlIsRefused(_ line: String) -> Bool { line.contains("INJECT_EVENTS permission") }
+
     /// Turn scrcpy's output into a helpful message.
     static func fromScrcpy(exitCode: Int32, output: String) -> FriendlyError {
         let text = output.lowercased()
@@ -65,10 +78,7 @@ struct FriendlyError {
             return .unauthorized(details: output)
         }
         if text.contains("injecting input") || text.contains("inject_events") || text.contains("securityexception") {
-            return FriendlyError(
-                title: "The phone blocked mouse/keyboard control.",
-                advice: "On Xiaomi/POCO phones, turn ON “USB debugging (Security settings)” in Developer options (it needs a SIM and a Mi account sign-in), then restart mirroring.",
-                details: output)
+            return .controlRefused(details: output)
         }
         if text.contains("recording failed to") {
             return FriendlyError(

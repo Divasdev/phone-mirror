@@ -229,4 +229,14 @@ private func openWorkshop() async throws -> (shop: Workshop, image: URL, version
         let stranger = try shop.announce(image, signer: Curve25519.Signing.PrivateKey())
         #expect(!UpdateWindowModel(version: stranger, updater: shop.updater(serving: image)).canUpdateItself)
     }
+
+    /// Cancel right after Update Now: macOS can report the end of the download before the app waits for it. The window
+    /// then said “Downloading…” until the app was quit. (The request is never sent.)
+    @Test(.timeLimit(.minutes(1))) func aDownloadThatEndsBeforeAnybodyWaitsStillAnswers() async throws {
+        let package = try #require(UpdatePackage(["size": 5, "sha256": String(repeating: "a", count: 64), "signature": Data(count: 64).base64EncodedString()]))
+        let download = UpdateDownload(package, handle: .nullDevice, progress: { _ in })
+        let task = URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:9/")!)
+        download.urlSession(.shared, task: task, didCompleteWithError: URLError(.cancelled))
+        await #expect(throws: CancellationError.self) { try await withCheckedThrowingContinuation { download.wait($0) } }
+    }
 }
