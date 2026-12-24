@@ -143,8 +143,28 @@ import UniformTypeIdentifiers
     #expect(phone.read("Download/photo.jpg") == "already on the phone") // untouched
     #expect(phone.read("Download/photo (2).jpg") == "from the Mac")
     #expect(phone.read("Download/Album/one.txt") == "inside")            // folders go across whole
+    #expect(phone.gallery == ["/sdcard/Download/photo (2).jpg", "/sdcard/Download/Album"])
     #expect(transfers.lastSummary == FileTransfers.Summary(copied: 2, failures: [], cancelled: false, changedPhone: true,
                                                                   sent: [photo, album]))
+}
+
+@Test func whatArrivedOnThePhoneIsShownInItsGallery() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let mac = try phone.macFolder("mac")
+    let odd = "it's $(reboot); “Müller” & 100% \u{2764}\u{FE0F}.jpg"
+    let names = [odd] + (1...44).map { "IMG_\($0).jpg" }
+    for name in names { try "x".write(to: mac.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+    let missing = mac.appendingPathComponent("not there.jpg")
+
+    let transfers = FileTransfers()
+    transfers.send([missing] + names.map(mac.appendingPathComponent), into: PhoneFolder(names: ["Pictures", "My trip"]), using: phone.adb, serial: phone.serial)
+    transfers.queue.waitUntilAllOperationsAreFinished()
+    #expect(transfers.lastSummary?.copied == 45 && transfers.lastSummary?.failures.count == 1)
+    #expect(phone.gallery == names.map { "/sdcard/Pictures/My trip/" + $0 })
+    // A few at a time, so that a lost connection leaves little out.
+    #expect(phone.calls.filter { $0.hasPrefix("shell am broadcast") }.count < 9)
+    #expect(ADB.percentEncoded("/sdcard/a'b $é.jpg") == "/sdcard/a%27b%20%24%C3%A9.jpg")
 }
 
 @Test func savingToTheMacNeverReplacesAFile() async throws {

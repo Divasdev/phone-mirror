@@ -80,6 +80,16 @@ final class FileTransfers: @unchecked Sendable {
             }
             var taken = Set(existing.map { Self.diskName($0.name) })
             var arrived: Int64 = 0
+            var newOnPhone: [String] = []
+            // Also after "Stop": what has arrived should be seen.
+            func showInGallery() {
+                adb.showInGalleryBlocking(newOnPhone, serial: serial) { [self] process in
+                    lock.lock(); defer { lock.unlock() }
+                    running = process
+                }
+                newOnPhone = []
+            }
+            defer { showInGallery() }
 
             for (index, url) in urls.enumerated() {
                 if isCancelled {
@@ -112,6 +122,8 @@ final class FileTransfers: @unchecked Sendable {
                 report(arrived)
                 if result.succeeded { note(sent: url) } else { note(unsent: [url]) }
                 record(name, failure: result.succeeded ? nil : failureText(for: result))
+                if result.succeeded { newOnPhone.append(folder.path(of: name)) }
+                if newOnPhone.count == 20 { showInGallery() }
             }
         }
     }

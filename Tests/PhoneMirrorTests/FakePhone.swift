@@ -84,6 +84,12 @@ struct FakePhone {
             .split(separator: "\n").map(String.init)
     }
 
+    /// What its gallery was told about, in order: as on a real phone, a file that was only pushed isn't there.
+    var gallery: [String] {
+        ((try? String(contentsOf: root.appendingPathComponent("gallery.txt"), encoding: .utf8)) ?? "")
+            .split(separator: "\n").map(String.init)
+    }
+
     /// Every `adb shell …` command the pretend phone received, one per line.
     var shellLog: String {
         (try? String(contentsOf: root.appendingPathComponent("shell-log.txt"), encoding: .utf8)) ?? ""
@@ -308,6 +314,19 @@ struct FakePhone {
             print(text("camera.txt") or "No activity found")
         elif rest[:3] == ["am", "start", "-a"]:
             print("Starting: Intent { act=%s }" % rest[3])
+        elif line.startswith("am broadcast "):
+            import re, urllib.parse
+            for one in line.split("; "):
+                asked = re.fullmatch(r"am broadcast --user 0 -f 0x01000000 -a android\.intent\.action\.MEDIA_SCANNER_SCAN_FILE"
+                                     r" -d file://(/[A-Za-z0-9/._%-]+)", one)
+                if not asked or len(line) > 3000:
+                    fail("unknown broadcast")
+                path = urllib.parse.unquote(asked[1])
+                if os.path.exists(local(path)):
+                    with open(os.path.join(here, "gallery.txt"), "a") as f:
+                        f.write(path + "\n")
+                print("Broadcasting: Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x1000000 }")
+                print("Broadcast completed: result=0")
         elif line == "dumpsys power | grep -m 1 mWakefulness=":
             print("  mWakefulness=" + (text("wakefulness.txt") or "Awake"))
         elif rest[:3] == ["stat", "-c", "%s"] and len(rest) == 4 and rest[3][0] == rest[3][-1] == "'" and "'" not in rest[3][1:-1]:
