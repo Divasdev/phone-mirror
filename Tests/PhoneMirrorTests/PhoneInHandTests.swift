@@ -9,14 +9,20 @@ import Testing
     defer { phone.remove() }
     let good = "https://example.com/a?b=c&d=$(e);f#g"
     #expect(await phone.adb.openLink(good, serial: phone.serial))
-    #expect(phone.shellLog == "am start -a android.intent.action.VIEW -d '\(good)'\n")
+    let look = "dumpsys power | grep -m 1 mWakefulness=", open = "am start -a android.intent.action.VIEW -d '\(good)'"
+    #expect(phone.shellLog == look + "\n" + open + "\n")
     for bad in ["https://example.com/'; reboot; '", "https://example.com/a b", "https://example.com/\n", "file:///sdcard/x",
                 "intent://x#Intent;end", "https://example.com/ü", "https://example.com/\\", "tel:123", "",
                 "https://example.com/" + String(repeating: "a", count: 2000)] {
         #expect(!Validation.isSafeLink(bad), "\(bad)")
         #expect(await !phone.adb.openLink(bad, serial: phone.serial))
     }
-    #expect(phone.shellLog.split(separator: "\n").count == 1)
+    #expect(phone.shellLog.split(separator: "\n").count == 2)
+
+    // On a sleeping phone the page would open in the dark.
+    try phone.set("wakefulness.txt", "Asleep")
+    #expect(await phone.adb.openLink(good, serial: phone.serial))
+    #expect(phone.shellLog.hasSuffix([look, "input keyevent KEYCODE_WAKEUP", open].joined(separator: "\n") + "\n"))
 }
 
 @Test func theCameraOpensAndASleepingPhoneIsWokenFirst() async throws {

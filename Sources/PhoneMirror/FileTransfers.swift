@@ -68,7 +68,11 @@ final class FileTransfers: @unchecked Sendable {
     /// Copies Mac files or folders into a folder on the phone.
     func send(_ urls: [URL], into folder: PhoneFolder, using adb: ADB, serial: String) {
         queue.addOperation { [self] in
-            defer { jobEnded() }
+            Self.names.begin()
+            defer {
+                Self.names.end()
+                jobEnded()
+            }
             begin(changesPhone: true)
 
             // Look at what is already in the folder, so nothing gets replaced.
@@ -80,6 +84,16 @@ final class FileTransfers: @unchecked Sendable {
             }
             var taken = Set(existing.map { Self.diskName($0.name) })
             var arrived: Int64 = 0
+            var newOnPhone: [String] = []
+            // Also after "Stop": what has arrived should be seen.
+            func showInGallery() {
+                adb.showInGalleryBlocking(newOnPhone, serial: serial) { [self] process in
+                    lock.lock(); defer { lock.unlock() }
+                    running = process
+                }
+                newOnPhone = []
+            }
+            defer { showInGallery() }
 
             for (index, url) in urls.enumerated() {
                 if isCancelled {
@@ -97,7 +111,7 @@ final class FileTransfers: @unchecked Sendable {
                     record(original, failure: "it can’t be read on this Mac")
                     continue
                 }
-                let name = Self.freeName(for: original, taken: &taken)
+                let name = Self.names.free(for: original, in: adb.executable.path + ":" + folder.path, taken: &taken)
                 announce("Copying to your phone: \(original)" + Self.counter(index, of: urls.count))
 
                 let bytes = values.isDirectory == true ? nil : values.fileSize.map(Int64.init)
@@ -112,6 +126,8 @@ final class FileTransfers: @unchecked Sendable {
                 report(arrived)
                 if result.succeeded { note(sent: url) } else { note(unsent: [url]) }
                 record(name, failure: result.succeeded ? nil : failureText(for: result))
+                if result.succeeded { newOnPhone.append(folder.path(of: name)) }
+                if newOnPhone.count == 20 { showInGallery() }
             }
         }
     }
@@ -123,6 +139,7 @@ final class FileTransfers: @unchecked Sendable {
     func save(_ items: [PhoneItem], into directory: URL, using adb: ADB, serial: String,
               whenDone: @escaping ([URL]) -> Void) {
         queue.addOperation { [self] in
+            Self.names.begin()
             begin(changesPhone: false)
             let existing = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
             var taken = Set(existing.map(Self.diskName))
@@ -130,7 +147,7 @@ final class FileTransfers: @unchecked Sendable {
 
             for (index, item) in items.enumerated() {
                 if isCancelled { break }
-                let destination = directory.appendingPathComponent(Self.freeName(for: item.name, taken: &taken))
+                let destination = directory.appendingPathComponent(Self.names.free(for: item.name, in: "Mac:" + directory.path, taken: &taken))
                 announce("Copying to your Mac: \(item.name)" + Self.counter(index, of: items.count))
                 let failure = pull(item, to: destination, using: adb, serial: serial)
                 record(item.name, failure: failure)
@@ -138,6 +155,7 @@ final class FileTransfers: @unchecked Sendable {
             }
 
             let result = saved
+            Self.names.end()
             jobEnded()
             DispatchQueue.main.async { whenDone(result) }
         }
@@ -280,9 +298,41 @@ final class FileTransfers: @unchecked Sendable {
         total > 1 ? " (\(index + 1) of \(total))" : ""
     }
 
+    /// The names chosen by all copies that are under way. Files, Recent Photos and Send to Phone each have their own queue,
+    /// and a file that another one is about to copy isn't in the folder yet when this one looks. (Whose phone it is
+    /// doesn't matter here: the same phone has two names while it is connected twice.)
+    private static let names = ChosenNames()
+
+    private final class ChosenNames: @unchecked Sendable {
+        private let lock = NSLock()
+        private var underWay = 0
+        private var chosen: [String: Set<String>] = [:]
+
+        /// Before the folder is looked at.
+        func begin() {
+            lock.lock(); defer { lock.unlock() }
+            underWay += 1
+        }
+
+        /// Whoever looks into a folder from now on sees what was copied.
+        func end() {
+            lock.lock(); defer { lock.unlock() }
+            underWay -= 1
+            if underWay == 0 { chosen = [:] }
+        }
+
+        func free(for name: String, in folder: String, taken: inout Set<String>) -> String {
+            lock.lock(); defer { lock.unlock() }
+            let folder = FileTransfers.diskName(folder)
+            let free = FileTransfers.freeName(for: name, taken: &taken, chosen: chosen[folder] ?? [])
+            chosen[folder, default: []].insert(FileTransfers.diskName(free))
+            return free
+        }
+    }
+
     /// "photo.jpg" → "photo (2).jpg" → "photo (3).jpg" … until the name is free.
-    /// `taken` holds names as `diskName` writes them.
-    static func freeName(for name: String, taken: inout Set<String>) -> String {
+    /// `taken` and `chosen` hold names as `diskName` writes them.
+    static func freeName(for name: String, taken: inout Set<String>, chosen: Set<String> = []) -> String {
         var base = name, ending = ""
         if let dot = name.lastIndex(of: "."), dot != name.startIndex, name[dot...].utf8.count <= 20 { // else it is no ending
             base = String(name[..<dot])
@@ -290,7 +340,7 @@ final class FileTransfers: @unchecked Sendable {
         }
         var candidate = name
         var number = 2
-        while taken.contains(diskName(candidate)) {
+        while taken.contains(diskName(candidate)) || chosen.contains(diskName(candidate)) {
             let mark = " (\(number))\(ending)"
             // No disk takes more than 255 bytes: a long name makes room for the number.
             while base.utf8.count + mark.utf8.count > 255, !base.isEmpty { base.removeLast() }
@@ -327,13 +377,16 @@ final class FileTransfers: @unchecked Sendable {
         let blocked = text.contains("permission denied") || text.contains("not permitted")
 
         if text.contains("no space left") { return "there isn’t enough free space" }
+        if text.contains("remote symlink failed") { return "the folder contains a link to another place, which the phone can’t take" }
         if blocked && text.contains("remote") { return "the phone doesn’t allow using that folder" }
         if text.contains("operation not permitted") {
             return "macOS blocked that folder (allow Phone Mirror in System Settings → Privacy & Security → Files and Folders)"
         }
         if blocked { return "that folder can’t be used" }
         if text.contains("device offline") || text.contains("no devices") || text.contains("connection reset")
-            || (text.contains("device") && text.contains("not found")) || text.hasSuffix("closed") {
+            || (text.contains("device") && text.contains("not found")) || text.hasSuffix("closed")
+            // When the link breaks off in the middle, a copy to the phone says one of these, and one from the phone nothing.
+            || text.contains(": no response: ") || text.contains("-byte write failed") || text.contains("failed to read copy response") || text.isEmpty {
             return "the phone was disconnected"
         }
         if text.contains("does not exist") || text.contains("no such file") { return "it is no longer there" }

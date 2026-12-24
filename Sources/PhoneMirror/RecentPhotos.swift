@@ -19,7 +19,7 @@ enum PhotoFilter: String, CaseIterable, Identifiable {
     var nothing: (symbol: String, title: String, detail: String) {
         switch self {
         case .all:         return ("photo.on.rectangle.angled", "No photos yet", "Photos, screenshots and downloaded pictures from your phone show up here.")
-        case .camera:      return ("camera", "No camera photos", "Take a photo with your phone, then click Refresh.")
+        case .camera:      return ("camera", "No camera photos", "Take a photo with your phone, then click Refresh. Photos saved to a memory card aren’t shown.")
         case .screenshots: return ("camera.viewfinder", "No screenshots", "Take a screenshot on your phone, then click Refresh.")
         case .downloads:   return ("arrow.down.circle", "No pictures in Downloads", "Pictures you download on your phone show up here.")
         }
@@ -506,7 +506,7 @@ struct RecentPhotosView: View {
                 } else if !photos.selected.isEmpty {
                     Text("\(photos.selected.count) selected · \(ShareCard.size(photos.selected.reduce(0) { $0 + $1.file.size }))")
                 } else if photos.notice == nil, !photos.sections.isEmpty {
-                    Text("Drag pictures into Finder or any app. Space shows one in full size.").lineLimit(1)
+                    Text("Drag pictures into Finder and most apps (save them first for a web browser). Space shows one in full size.").lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if let source = photos.source {

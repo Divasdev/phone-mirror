@@ -88,6 +88,12 @@ import UniformTypeIdentifiers
     #expect(reason("adb: error: failed to copy: remote couldn't create file: Permission denied").contains("phone doesn’t allow"))
     #expect(reason("adb: error: cannot create 'x': Operation not permitted").contains("macOS blocked"))
     #expect(reason("adb: device 'FAKE123' not found") == "the phone was disconnected")
+    // The cable is pulled in the middle of a copy (file_sync_client.cpp).
+    for broken in ["adb: error: failed to copy 'a' to '/sdcard/a': no response: Connection reset by peer", "adb: error: failed to copy 'a' to '/sdcard/a': no response: Undefined error: 0",
+                   "adb: error: 65544-byte write failed: Broken pipe", "adb: error: failed to read copy response: EOF", ""] {
+        #expect(reason(broken) == "the phone was disconnected")
+    }
+    #expect(reason("adb: error: failed to copy 'a/l' to '/sdcard/a/l': remote symlink failed: Operation not permitted").contains("contains a link"))
     #expect(reason("adb: error: something new") == "something new")
     #expect(reason("", timedOut: true).contains("too long"))
 }
@@ -143,8 +149,50 @@ import UniformTypeIdentifiers
     #expect(phone.read("Download/photo.jpg") == "already on the phone") // untouched
     #expect(phone.read("Download/photo (2).jpg") == "from the Mac")
     #expect(phone.read("Download/Album/one.txt") == "inside")            // folders go across whole
+    #expect(phone.gallery == ["/sdcard/Download/photo (2).jpg", "/sdcard/Download/Album"])
     #expect(transfers.lastSummary == FileTransfers.Summary(copied: 2, failures: [], cancelled: false, changedPhone: true,
                                                                   sent: [photo, album]))
+}
+
+@Test func twoWindowsSendingTheSameNameDontReplaceEachOther() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    var photos: [URL] = []
+    for name in ["one", "two"] {
+        photos.append(try phone.macFolder(name).appendingPathComponent("photo.jpg"))
+        try name.write(to: photos[photos.count - 1], atomically: true, encoding: .utf8)
+    }
+    // Both look into the folder before either file has arrived there.
+    try phone.set("hold", "")
+    let files = FileTransfers(), sending = FileTransfers()
+    files.send([photos[0]], into: .downloads, using: phone.adb, serial: phone.serial)
+    sending.send([photos[1]], into: .downloads, using: phone.adb, serial: phone.serial)
+    let started = Date()
+    while phone.calls.filter({ $0.hasPrefix("push") }).count < 2, Date().timeIntervalSince(started) < 30 { usleep(20_000) }
+    try FileManager.default.removeItem(at: phone.root.appendingPathComponent("hold"))
+    for transfers in [files, sending] { transfers.queue.waitUntilAllOperationsAreFinished() }
+
+    #expect(phone.names(in: "Download") == ["photo (2).jpg", "photo.jpg"])
+    #expect(Set(phone.names(in: "Download").compactMap { phone.read("Download/" + $0) }) == ["one", "two"])
+}
+
+@Test func whatArrivedOnThePhoneIsShownInItsGallery() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let mac = try phone.macFolder("mac")
+    let odd = "it's $(reboot); “Müller” & 100% \u{2764}\u{FE0F}.jpg"
+    let names = [odd] + (1...44).map { "IMG_\($0).jpg" }
+    for name in names { try "x".write(to: mac.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+    let missing = mac.appendingPathComponent("not there.jpg")
+
+    let transfers = FileTransfers()
+    transfers.send([missing] + names.map(mac.appendingPathComponent), into: PhoneFolder(names: ["Pictures", "My trip"]), using: phone.adb, serial: phone.serial)
+    transfers.queue.waitUntilAllOperationsAreFinished()
+    #expect(transfers.lastSummary?.copied == 45 && transfers.lastSummary?.failures.count == 1)
+    #expect(phone.gallery == names.map { "/sdcard/Pictures/My trip/" + $0 })
+    // A few at a time, so that a lost connection leaves little out.
+    #expect(phone.calls.filter { $0.hasPrefix("shell am broadcast") }.count < 9)
+    #expect(ADB.percentEncoded("/sdcard/a'b $é.jpg") == "/sdcard/a%27b%20%24%C3%A9.jpg")
 }
 
 @Test func savingToTheMacNeverReplacesAFile() async throws {

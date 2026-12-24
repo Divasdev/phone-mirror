@@ -28,6 +28,10 @@ final class PhoneThumbnails {
     private let cache = NSCache<NSString, NSImage>()
     /// Files that have no usable small picture; asking again would only repeat the work.
     private var withoutPicture: Set<String> = []
+    /// Files that couldn't be read just now (the cable moved, the phone was busy), and how often. That says nothing about
+    /// the picture, so they are asked for again.
+    private var unread: [String: Int] = [:]
+    var pauseBeforeNextTry: Duration = .seconds(2)
     private var waiting: [(key: String, file: PhoneFile, path: String)] = []
     private var running: [String: Job] = [:]
     private var receivers: [String: (NSImage?) -> Void] = [:]
@@ -77,6 +81,7 @@ final class PhoneThumbnails {
         running.values.forEach { $0.cancel() }
         running = [:]
         withoutPicture = []
+        unread = [:]
         cache.removeAllObjects()
         folder.remove()
     }
@@ -89,30 +94,49 @@ final class PhoneThumbnails {
             let job = Job(adb: source.adb, serial: source.serial, file: file, path: path, folder: folder)
             running[key] = job
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let picture = job.run()
+                let (picture, wasRead) = job.run()
                 let isFinal = !job.isCancelled
                 DispatchQueue.main.async {
-                    MainActor.assumeIsolated { self?.finished(key, job, picture, isFinal: isFinal) }
+                    MainActor.assumeIsolated { self?.finished(key, job, picture, wasRead: wasRead, isFinal: isFinal) }
                 }
             }
         }
     }
 
-    private func finished(_ key: String, _ job: Job, _ picture: CGImage?, isFinal: Bool) {
+    private func finished(_ key: String, _ job: Job, _ picture: CGImage?, wasRead: Bool, isFinal: Bool) {
         guard running[key] === job else { return } // from before a `stop`
         running[key] = nil
+        if picture != nil || wasRead { unread[key] = nil }
         if let picture {
             let image = NSImage(cgImage: picture, size: NSSize(width: picture.width, height: picture.height))
             cache.setObject(image, forKey: key as NSString, cost: picture.bytesPerRow * picture.height)
             receivers.removeValue(forKey: key)?(image)
-        } else if isFinal {
+        } else if isFinal, wasRead {
             withoutPicture.insert(key)
             receivers.removeValue(forKey: key)?(nil)
+        } else if isFinal {
+            tryLater(key, job)
         } else if receivers[key] != nil {
             // It scrolled away, was stopped, and is on screen again.
             waiting.append((key, job.file, job.path))
         }
         next()
+    }
+
+    /// Twice more while the file is on screen. After that there is no picture for now; scrolling back asks again.
+    private func tryLater(_ key: String, _ job: Job) {
+        guard receivers[key] != nil, unread[key, default: 0] < 2 else {
+            unread[key] = nil
+            receivers.removeValue(forKey: key)?(nil)
+            return
+        }
+        unread[key, default: 0] += 1
+        Task { [weak self, pauseBeforeNextTry] in
+            try? await Task.sleep(for: pauseBeforeNextTry)
+            guard let self, self.receivers[key] != nil, self.running[key] == nil, !self.waiting.contains(where: { $0.key == key }) else { return }
+            self.waiting.append((key, job.file, job.path))
+            self.next()
+        }
     }
 
     /// Reads one small picture. Runs on a background thread.
@@ -161,17 +185,21 @@ final class PhoneThumbnails {
             if stopNow { process.terminate() }
         }
 
-        func run() -> CGImage? {
+        /// The picture, and whether the file could be read: only then "no picture" is the last word.
+        func run() -> (picture: CGImage?, wasRead: Bool) {
             // First only the beginning, where that can be enough.
-            if let bytes = PhoneThumbnail.bytesToTryFirst(for: file), file.size > bytes, !isCancelled,
-               let start = read(firstBytes: bytes), let picture = PhoneThumbnail.embedded(in: start, isJPEG: file.isJPEG) {
-                return picture
+            var wasRead = true
+            if let bytes = PhoneThumbnail.bytesToTryFirst(for: file), file.size > bytes, !isCancelled {
+                let start = read(firstBytes: bytes)
+                if let start, let picture = PhoneThumbnail.embedded(in: start, isJPEG: file.isJPEG) { return (picture, true) }
+                wasRead = start?.count == Int(bytes) // adb doesn't say when the link broke off in the middle
             }
-            guard file.size <= PhoneThumbnail.largestCompleteFile, !isCancelled else { return nil }
+            guard file.size <= PhoneThumbnail.largestCompleteFile, !isCancelled else { return (nil, wasRead) }
             lock.lock()
             isLong = file.size > 500_000
             lock.unlock()
-            return read(firstBytes: nil).flatMap(PhoneThumbnail.make(from:))
+            guard let whole = read(firstBytes: nil) else { return (nil, false) }
+            return (PhoneThumbnail.make(from: whole), true)
         }
 
         private func read(firstBytes: Int64?) -> Data? {

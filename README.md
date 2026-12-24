@@ -181,6 +181,8 @@ Camera, Screenshots, …). It works over the cable or Wi-Fi, with or without mir
 ## Recent Photos and previews
 Panel → **More → Recent Photos** shows the phone's newest photos and screenshots, newest first. Drag them into Finder or
 another app, copy them, or click **Save to Downloads**: you always get the original file. Several at once work too.
+Web browsers and apps built like one (Chrome, Slack, Discord) don't take a picture dragged straight from the phone: save or copy
+it first. Photos on a memory card aren't shown.
 
 - **Space** (or a double-click) opens the Mac's own Quick Look, here and in **Files**: photos, videos, sound, PDFs, documents.
   Quick Look needs the file on this Mac, so a temporary copy is fetched first, into a folder only you can open. It is

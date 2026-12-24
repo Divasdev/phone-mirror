@@ -12,17 +12,31 @@ struct PhoneAlert: Equatable {
     let package: String
     let title: String
     let text: String
-    /// Changes each time the phone itself would have made a sound for it again.
+    /// What it says, and for a chat how many messages it holds: a second "ok" is news. (Android's own times are no help:
+    /// they are new each time an app shows the same notification again.)
     let stamp: String
+    /// The phone shows it without a sound: Do Not Disturb, Bedtime.
+    var isSilenced = false
+    /// Its app asked for a sound only the first time. What changes later (a timer, a progress) is no news.
+    var alertsOnce = false
 
-    /// One fixed command, nothing from outside goes into it. The first part lists the names of the
-    /// notifications that really are on the phone; the second prints them, and `grep` keeps only the
-    /// lines that are read below (the full report is long, and nobody needs the rest of it).
-    static let command = "cmd notification list; echo '--- records'; dumpsys notification --noredact | grep -E "
-        + "'^ *(NotificationRecord\\(0x|key=|flags=|publicNotification=|android\\.title=|android\\.text=|mIntercept=|mInterruptionTimeMs=)'"
+    /// One fixed command, nothing from outside goes into it. The first part says which phone this is, the second lists the
+    /// names of the notifications that really are on it; the third prints them, and `grep` keeps only the
+    /// lines that are read below (the full report is long, and nobody needs the rest of it). The last line shows that
+    /// nothing is missing.
+    static let command = "getprop ro.serialno; echo '--- names'; cmd notification list 2>&1; echo '--- records'; "
+        + "dumpsys notification --noredact | grep -E "
+        + "'^ *(NotificationRecord\\(0x|key=|flags=|publicNotification=|android\\.title=|android\\.text=|android\\.messages=|mIntercept=)'; "
+        + "echo '--- end'"
+
+    /// Which phone answered: the same with a cable and over Wi-Fi, where adb has two names for it.
+    static func phone(in output: String) -> String? {
+        let first = output.split(whereSeparator: \.isNewline).first.map(String.init) ?? "---"
+        return first.hasPrefix("---") ? nil : first
+    }
 
     enum Answer: Equatable {
-        case nothing        // the phone didn't answer (it just left, or it is busy)
+        case nothing        // the phone didn't answer, or not completely (it just left, or it is busy)
         case notSupported   // Android 10 or older: it doesn't list its notifications by name
         case alerts([PhoneAlert])
     }
@@ -34,10 +48,16 @@ struct PhoneAlert: Equatable {
     /// belongs to the app it claims to come from.
     static func parse(_ output: String) -> Answer {
         var lines = output.split(whereSeparator: \.isNewline)[...]
-        guard let marker = lines.firstIndex(of: "--- records") else { return .nothing }
-        let names = Set(lines[..<marker].map(String.init).filter { $0.contains("|") })
-        lines = lines[(marker + 1)...]
-        if names.isEmpty { return lines.isEmpty ? .alerts([]) : .notSupported }
+        guard lines.last == "--- end", let start = lines.firstIndex(of: "--- names"),
+              let marker = lines[start...].firstIndex(of: "--- records") else { return .nothing }
+        let list = lines[(start + 1)..<marker]
+        let names = Set(list.map(String.init).filter { $0.contains("|") })
+        lines = lines[(marker + 1)...].dropLast()
+        if names.isEmpty {
+            // What older phones say to the question. (No names and a record: it came between the two questions.)
+            let unknown = ["Unknown command", "not found", "No shell command implementation"]
+            return list.contains { line in unknown.contains { line.contains($0) } } ? .notSupported : .alerts([])
+        }
 
         var result: [PhoneAlert] = []
         var taken = Set<String>()
@@ -67,7 +87,7 @@ struct PhoneAlert: Equatable {
         var flags: String?
         var title: String?
         var text: String?
-        var stamp: String?
+        var messages: String?
         var silenced = false
         var isPublicPart = false
 
@@ -85,32 +105,35 @@ struct PhoneAlert: Equatable {
             else if !isPublicPart, title == nil, let value = value("android.title=") { title = Record.words(value) }
             else if !isPublicPart, text == nil, let value = value("android.text=") { text = Record.words(value) }
             else if value("mIntercept=") == "true" { silenced = true } // the phone's Do Not Disturb
-            else if stamp == nil, let value = value("mInterruptionTimeMs=") { stamp = value }
+            else if !isPublicPart, messages == nil, let value = value("android.messages=") { messages = value } // "Parcelable[] (3)"
         }
 
-        /// "String (Dinner at 8?)" → "Dinner at 8?". A text with several lines comes without its end.
+        /// "String (Dinner at 8?)" → "Dinner at 8?". Of a text with several lines only the first one is here.
         static func words(_ value: String) -> String {
             guard let start = value.range(of: " (") else { return "" }
             let text = value[start.upperBound...]
-            return String(text.hasSuffix(")") ? text.dropLast() : text)
+            return text.hasSuffix(")") ? String(text.dropLast()) : text + "…"
         }
 
         var alert: PhoneAlert? {
-            guard let key, Validation.isSafePackageName(package), importance >= 3, !silenced else { return nil }
+            guard let key, Validation.isSafePackageName(package), importance >= 3 else { return nil }
             let parts = key.split(separator: "|", omittingEmptySubsequences: false)
             guard parts.count >= 4, parts[1] == package else { return nil }
             // Not worth a banner: music players and downloads (ongoing), background services, and the
             // summary of a group whose messages come one by one anyway.
             guard let flags else { return nil }
+            var once = flags.contains("ONLY_ALERT_ONCE")
             if flags.hasPrefix("0x") {
                 guard let bits = Int(flags.dropFirst(2), radix: 16), bits & (0x2 | 0x40 | 0x200) == 0 else { return nil }
+                once = bits & 0x8 != 0
             } else if ["ONGOING_EVENT", "FOREGROUND_SERVICE", "GROUP_SUMMARY"].contains(where: flags.contains) {
                 return nil
             }
             let title = QuickShareInbound.cleanLabel(title ?? "", fallback: "", limit: 80)
             let text = QuickShareInbound.cleanLabel(text ?? "", fallback: "", limit: 300)
             guard !title.isEmpty || !text.isEmpty else { return nil }
-            return PhoneAlert(key: key, package: package, title: title, text: text, stamp: stamp ?? title + "\n" + text)
+            return PhoneAlert(key: key, package: package, title: title, text: text, stamp: [title, text, messages ?? ""].joined(separator: "\n"),
+                              isSilenced: silenced, alertsOnce: once)
         }
     }
 
@@ -145,12 +168,12 @@ private extension Substring {
 }
 
 extension ADB {
-    /// What the phone is showing right now. Read-only.
-    func notifications(serial: String) async -> PhoneAlert.Answer {
-        guard Validation.isSafeSerial(serial) else { return .nothing }
+    /// What the phone is showing right now, and which phone it is. Read-only.
+    func notifications(serial: String) async -> (answer: PhoneAlert.Answer, phone: String?) {
+        guard Validation.isSafeSerial(serial) else { return (.nothing, nil) }
         let result = await ProcessRunner.run(executable, ["-s", serial, "shell", PhoneAlert.command],
                                              environment: environment, timeout: 10, outputLimit: 1024 * 1024)
-        return PhoneAlert.parse(result.stdout)
+        return (PhoneAlert.parse(result.stdout), PhoneAlert.phone(in: result.stdout))
     }
 }
 
@@ -208,12 +231,15 @@ final class PhoneAlerts {
     func start() {
         guard loop == nil else { return }
         loop = Task { [weak self] in
-            guard let allowed = await self?.poster.prepare(), !Task.isCancelled else { return }
-            self?.problem = allowed ? nil : .notAllowed
-            guard allowed else { self?.loop = nil; return }
+            var allowed = false
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.look()
+                if !allowed { // maybe it was allowed in System Settings meanwhile
+                    allowed = await self.poster.prepare()
+                    guard !Task.isCancelled else { return }
+                    self.problem = allowed ? nil : .notAllowed
+                }
+                if allowed { await self.look() }
                 try? await Task.sleep(for: self.interval)
             }
         }
@@ -232,7 +258,7 @@ final class PhoneAlerts {
     func look() async {
         guard !isHeld() else { return }
         guard let (adb, serial) = await source() else { return }
-        let answer = await adb.notifications(serial: serial)
+        let (answer, phone) = await adb.notifications(serial: serial)
         guard !Task.isCancelled, !isHeld() else { return }
         switch answer {
         case .nothing:
@@ -241,11 +267,11 @@ final class PhoneAlerts {
             problem = .oldAndroid
         case .alerts(let now):
             problem = nil
-            take(now, from: serial)
+            take(now, from: phone ?? serial)
         }
     }
 
-    /// Compares with the last look and shows the difference.
+    /// Compares with the last look at this phone and shows the difference.
     func take(_ now: [PhoneAlert], from serial: String) {
         let before = seen[serial]
         seen[serial] = Dictionary(now.map { ($0.key, $0.stamp) }, uniquingKeysWith: { first, _ in first })
@@ -256,7 +282,10 @@ final class PhoneAlerts {
         if !gone.isEmpty { poster.remove(gone) }
 
         let settings = settings()
-        let fresh = now.filter { before[$0.key] != $0.stamp && !settings.muted.contains($0.package) }
+        // What the phone is silent about is only remembered: no sound here either, and none when Do Not Disturb ends.
+        let fresh = now.filter {
+            before[$0.key] != $0.stamp && !$0.isSilenced && !($0.alertsOnce && before[$0.key] != nil) && !settings.muted.contains($0.package)
+        }
         for alert in fresh.prefix(Self.atOnce) {
             let id = shown[serial + alert.key] ?? UUID().uuidString
             shown[serial + alert.key] = id
@@ -380,7 +409,7 @@ extension AppState {
         alert.messageText = "Show your phone’s notifications on this Mac?"
         alert.informativeText = """
             While this is on and your phone is connected, Phone Mirror asks the phone every 5 seconds what is new and shows it here: \
-            messages, calls, and also codes from your bank. Anyone who can see this Mac’s screen can read them.
+            messages, missed calls, and also codes from your bank. Anyone who can see this Mac’s screen can read them.
 
             Nothing is sent anywhere, and Phone Mirror saves none of it. macOS lists them in Notification Center until you clear \
             them, or read them on the phone.

@@ -36,9 +36,12 @@ extension ADB {
     }
 
     /// Opens a web address in the phone's browser. The phone's shell reads this command, so only
-    /// addresses made of harmless characters get through, inside single quotes.
+    /// addresses made of harmless characters get through, inside single quotes. A sleeping phone is woken first.
     func openLink(_ link: String, serial: String) async -> Bool {
         guard Validation.isSafeSerial(serial), Validation.isSafeLink(link) else { return false }
+        if await isAwake(serial: serial) == false {
+            _ = await run(["-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout: 6)
+        }
         let result = await run(["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "'\(link)'"], timeout: 8)
         return result.succeeded && !result.combinedOutput.contains("Error")
     }

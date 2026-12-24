@@ -134,6 +134,38 @@ extension ADB {
                                          environment: environment, timeout: timeout, onStart: onStart)
     }
 
+    /// Tells the phone's gallery about files that were just sent. Android keeps a file that came over adb hidden from gallery
+    /// apps until it looks through its storage by itself, often only after a restart. This asks it to look at these files now,
+    /// the way apps do. The phone's shell reads the command: every byte of a path that isn't a plain letter, digit, "/", "."
+    /// "_" or "-" is written as "%" and two digits. Without an answer nothing is lost but time.
+    func showInGalleryBlocking(_ phonePaths: [String], serial: String, onStart: ((Process) -> Void)? = nil) {
+        guard Validation.isSafeSerial(serial) else { return }
+        let longest = 3000 // old phones take 4 KB at once
+        var line = ""
+        func ask() {
+            if !line.isEmpty { _ = ProcessRunner.runBlocking(executable, ["-s", serial, "shell", line], environment: environment, timeout: 20, onStart: onStart) }
+            line = ""
+        }
+        for path in phonePaths where Validation.isSafePhonePath(path) {
+            // (The number lets the message through to a part of Android that isn't running at the moment.)
+            let command = "am broadcast --user 0 -f 0x01000000 -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://" + ADB.percentEncoded(path)
+            guard command.utf8.count <= longest else { continue }
+            if line.utf8.count + command.utf8.count + 2 > longest { ask() }
+            line += (line.isEmpty ? "" : "; ") + command
+        }
+        ask()
+    }
+
+    static func percentEncoded(_ path: String) -> String {
+        path.utf8.map { byte in
+            switch byte {
+            case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "0")...UInt8(ascii: "9"),
+                 UInt8(ascii: "/"), UInt8(ascii: "."), UInt8(ascii: "_"), UInt8(ascii: "-"): return String(UnicodeScalar(byte))
+            default: return String(format: "%%%02X", byte)
+            }
+        }.joined()
+    }
+
     /// How big a file on the phone is right now, or nil. The phone's shell reads this command, so the path is
     /// checked and quoted; a path with a quote in it isn't asked about.
     func sizeBlocking(of phonePath: String, serial: String) -> Int64? {

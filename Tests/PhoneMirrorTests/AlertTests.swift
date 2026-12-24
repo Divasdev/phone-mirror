@@ -12,7 +12,10 @@ struct PhoneNote {
     var title = "String (Mom)"
     var text = "String (Dinner at 8?)"
     var importance = 4
-    var flags = "0x18"
+    var flags = "0x10"
+    /// How many messages the chat holds, as Android's MessagingStyle counts them.
+    var messages: Int?
+    /// New each time an app shows the same notification again, also when nothing changed (NotificationRecord's constructor).
     var interrupted = 1000
     var silenced = false
 
@@ -25,6 +28,7 @@ struct PhoneNote {
               key=\(key)
                       android.title=\(title)
                       android.text=\(text)
+        \(messages.map { "              android.messages=Parcelable[] (\($0))\n                [0] Bundle[mParcelledData.dataSize=212]" } ?? "")
               publicNotification=
                       android.title=String (WhatsApp)
                       android.text=String (Contents hidden)
@@ -34,8 +38,9 @@ struct PhoneNote {
         """
     }
 
-    static func output(_ notes: [PhoneNote], extra: String = "") -> String {
-        notes.map(\.key).joined(separator: "\n") + "\n--- records\n" + notes.map(\.record).joined() + extra
+    /// The whole answer to the app's question.
+    static func output(_ notes: [PhoneNote], extra: String = "", phone: String = "R58N1234", list: String? = nil) -> String {
+        "\(phone)\n--- names\n" + (list ?? notes.map(\.key).joined(separator: "\n")) + "\n--- records\n" + notes.map(\.record).joined() + extra + "--- end\n"
     }
 }
 
@@ -47,21 +52,31 @@ private func alerts(_ notes: [PhoneNote], extra: String = "") -> [PhoneAlert] {
 @Test func notificationsAreReadTheWayAndroidPrintsThem() {
     let plain = alerts([PhoneNote()])
     #expect(plain == [PhoneAlert(key: "0|com.whatsapp|1|chat|10123", package: "com.whatsapp", title: "Mom",
-                                 text: "Dinner at 8?", stamp: "1000")])
+                                 text: "Dinner at 8?", stamp: "Mom\nDinner at 8?\n")])
     let odd = alerts([PhoneNote(title: "SpannableString (Mom (home))", text: "null", flags: "SHOW_LIGHTS|AUTO_CANCEL")])
     #expect(odd.first?.title == "Mom (home)" && odd.first?.text == "")
+    #expect(alerts([PhoneNote(text: "String (Two lines:\nthe second)")]).first?.text == "Two lines:…")
+    #expect(alerts([PhoneNote(messages: 3)]).first?.stamp == "Mom\nDinner at 8?\nParcelable[] (3)")
 
     // Not worth a banner.
     for note in [PhoneNote(flags: "0x2"), PhoneNote(flags: "0x40"), PhoneNote(flags: "0x218"),
                  PhoneNote(flags: "ONGOING_EVENT|NO_CLEAR"), PhoneNote(flags: "GROUP_SUMMARY"),
-                 PhoneNote(importance: 2), PhoneNote(silenced: true), PhoneNote(title: "null", text: "null")] {
+                 PhoneNote(importance: 2), PhoneNote(title: "null", text: "null")] {
         #expect(alerts([note]).isEmpty)
     }
 
     #expect(PhoneAlert.parse("") == .nothing)
     #expect(PhoneAlert.parse("error: device offline\n") == .nothing)
-    #expect(PhoneAlert.parse("--- records\n") == .alerts([]))
-    #expect(PhoneAlert.parse("Unknown command: list\n--- records\n" + PhoneNote().record) == .notSupported)
+    #expect(PhoneAlert.parse(PhoneNote.output([])) == .alerts([]))
+    for old in ["Unknown command: list", "/system/bin/sh: cmd: not found", "No shell command implementation."] {
+        #expect(PhoneAlert.parse(PhoneNote.output([PhoneNote()], list: old)) == .notSupported)
+    }
+    // It came between the two questions: the next look shows it.
+    #expect(PhoneAlert.parse(PhoneNote.output([PhoneNote()], list: "")) == .alerts([]))
+    // The link broke off in the middle, wherever that was: no answer, not an empty one.
+    let whole = PhoneNote.output([PhoneNote(), PhoneNote(tag: "b")])
+    for length in stride(from: 0, to: whole.count - 2, by: 7) { #expect(PhoneAlert.parse(String(whole.prefix(length))) == .nothing) }
+    #expect(PhoneAlert.phone(in: whole) == "R58N1234" && PhoneAlert.phone(in: "--- names\n") == nil)
 }
 
 @Test func aMessageCantPoseAsAnotherApp() {
@@ -83,8 +98,8 @@ private func alerts(_ notes: [PhoneNote], extra: String = "") -> [PhoneAlert] {
 
 @Test func theCommandIsFixedAndReadOnly() {
     let command = PhoneAlert.command
-    #expect(command.hasPrefix("cmd notification list; echo '--- records'; dumpsys notification --noredact | grep -E '"))
-    #expect(!command.contains("$") && !command.contains("`") && command.filter { $0 == "'" }.count == 4)
+    #expect(command.hasPrefix("getprop ro.serialno; echo '--- names'; cmd notification list 2>&1; echo '--- records'; dumpsys notification --noredact | grep -E '"))
+    #expect(!command.contains("$") && !command.contains("`") && command.filter { $0 == "'" }.count == 8)
 }
 
 @MainActor
@@ -119,7 +134,7 @@ final class FakePoster: AlertPoster {
     watcher.take(alerts([PhoneNote(), mail]), from: "A")
     #expect(poster.posted.map(\.title) == ["Gmail"] && poster.posted[0].subtitle == "Invoice" && poster.posted[0].body == "See attachment")
     var again = mail
-    again.interrupted = 2000
+    again.text = "String (Second reminder)"
     watcher.take(alerts([PhoneNote(), again]), from: "A")
     #expect(poster.posted.count == 2 && poster.posted[0].id == poster.posted[1].id)
 
@@ -132,7 +147,7 @@ final class FakePoster: AlertPoster {
     watcher.take(alerts([PhoneNote(), mail]), from: "A")
     #expect(poster.posted.last?.subtitle == "" && poster.posted.last?.body == "New notification on your phone")
     muted = ["com.google.android.gm"]
-    again.interrupted = 3000
+    again.text = "String (Third reminder)"
     watcher.take(alerts([PhoneNote(), again]), from: "A")
     #expect(poster.posted.count == 3)
 
@@ -146,6 +161,73 @@ final class FakePoster: AlertPoster {
     #expect(poster.posted.count == 3 + PhoneAlerts.atOnce + 1)
     watcher.stop()
     #expect(poster.cleared == 1)
+}
+
+@MainActor
+@Test func theSameMessageAlertsOnceAndDoNotDisturbStaysQuiet() {
+    let poster = FakePoster()
+    let watcher = PhoneAlerts(poster: poster, source: { nil }, settings: { (true, [], []) })
+    func look(_ notes: [PhoneNote]) { watcher.take(alerts(notes), from: "A") }
+    look([])
+    var chat = PhoneNote(text: "String (ok)", messages: 1)
+    look([chat])
+    #expect(poster.posted.count == 1)
+    // The app shows the same notification again: every time is new, nothing else is.
+    chat.interrupted = 9000
+    look([chat])
+    #expect(poster.posted.count == 1)
+    // Another "ok" is another message.
+    chat.messages = 2
+    look([chat])
+    #expect(poster.posted.count == 2)
+
+    // Do Not Disturb starts: the banner stays, and what comes now is quiet, also when it ends.
+    chat.silenced = true
+    var night = PhoneNote(tag: "night", silenced: true)
+    look([chat, night])
+    #expect(poster.posted.count == 2 && poster.removed.isEmpty)
+    chat.silenced = false
+    night.silenced = false
+    look([chat, night])
+    #expect(poster.posted.count == 2 && poster.removed.isEmpty)
+    night.text = "String (Good morning)"
+    look([chat, night])
+    #expect(poster.posted.count == 3)
+
+    // "Only alert once": a timer that counts down comes once.
+    for (minute, flags) in [(5, "0x8"), (4, "0x8"), (3, "AUTO_CANCEL|ONLY_ALERT_ONCE")] {
+        look([chat, night, PhoneNote(package: "com.timer.app", text: "String (\(minute) minutes left)", flags: flags)])
+    }
+    #expect(poster.posted.count == 4 && poster.posted.last?.body == "5 minutes left")
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(1))) func theCableAndTheWiFiAreTheSamePhone() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    let poster = FakePoster()
+    var serial = phone.serial
+    let watcher = PhoneAlerts(poster: poster, source: { (phone.adb, serial) }, settings: { (true, [], []) })
+    try phone.set("notifications.txt", PhoneNote.output([]))
+    await watcher.look()
+    try phone.set("notifications.txt", PhoneNote.output([PhoneNote()]))
+    await watcher.look()
+    #expect(poster.posted.count == 1)
+    // The cable is pulled, and it carries on over Wi-Fi: nothing twice, and what is read there leaves the Mac.
+    serial = "192.168.1.23:5555"
+    await watcher.look()
+    #expect(poster.posted.count == 1)
+    // An answer that breaks off changes nothing.
+    try phone.set("notifications.txt", String(PhoneNote.output([PhoneNote()]).prefix(60)))
+    await watcher.look()
+    #expect(poster.removed.isEmpty)
+    try phone.set("notifications.txt", PhoneNote.output([]))
+    await watcher.look()
+    #expect(poster.removed == [poster.posted[0].id])
+    // Another phone at the same address starts with its own first look.
+    try phone.set("notifications.txt", PhoneNote.output([PhoneNote()], phone: "OTHER"))
+    await watcher.look()
+    #expect(poster.posted.count == 1)
 }
 
 @MainActor
@@ -177,7 +259,7 @@ final class FakePoster: AlertPoster {
     try await wait { !poster.posted.isEmpty }
     #expect(poster.posted.first?.title == "WhatsApp" && poster.posted.first?.body == "Where are you?")
 
-    try phone.set("notifications.txt", "--- records\n" + PhoneNote().record)
+    try phone.set("notifications.txt", PhoneNote.output([PhoneNote()], list: "Unknown command: list"))
     try await wait { state.alertsProblem != nil }
     #expect(state.alertsProblem == .oldAndroid)
     #expect(state.panelNotices(connected: true).contains { $0.id == "alerts" })
@@ -193,6 +275,9 @@ final class FakePoster: AlertPoster {
     state.phoneAlertsOn = true
     try await wait { state.alertsProblem != nil }
     #expect(state.alertsProblem == .notAllowed)
+    poster.allowed = true // in System Settings, with the switch still on
+    try await wait { state.alertsProblem != .notAllowed }
+    #expect(state.alertsProblem != .notAllowed)
     state.phoneAlertsOn = false
 }
 

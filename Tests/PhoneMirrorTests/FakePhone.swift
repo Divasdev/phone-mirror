@@ -59,6 +59,11 @@ struct FakePhone {
         try contents.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
 
+    /// While this is on, nothing that is copied from the phone arrives completely.
+    func setCableLoose(_ loose: Bool) throws {
+        if loose { try set("cable-loose", "") } else { try FileManager.default.removeItem(at: root.appendingPathComponent("cable-loose")) }
+    }
+
     func set(_ name: String, data: Data) throws {
         try data.write(to: root.appendingPathComponent(name))
     }
@@ -76,6 +81,12 @@ struct FakePhone {
     /// What happened to its screen, in order: armed, dark, lit, asleep, woken, kept, locked.
     var events: [String] {
         ((try? String(contentsOf: root.appendingPathComponent("events.txt"), encoding: .utf8)) ?? "")
+            .split(separator: "\n").map(String.init)
+    }
+
+    /// What its gallery was told about, in order: as on a real phone, a file that was only pushed isn't there.
+    var gallery: [String] {
+        ((try? String(contentsOf: root.appendingPathComponent("gallery.txt"), encoding: .utf8)) ?? "")
             .split(separator: "\n").map(String.init)
     }
 
@@ -180,7 +191,8 @@ struct FakePhone {
         if len(rest) != 1 or not asked:
             fail("unknown dd")
         if os.path.exists(local(asked[1])):
-            sys.stdout.buffer.write(open(local(asked[1]), "rb").read(int(asked[2]) * int(asked[3])))
+            # adb says nothing when the link breaks off in the middle: there is only less of the file.
+            sys.stdout.buffer.write(open(local(asked[1]), "rb").read(700 if flag("cable-loose") else int(asked[2]) * int(asked[3])))
     elif command == "forward":
         if rest[0] == "--remove":
             touch("forward-removed")
@@ -293,7 +305,7 @@ struct FakePhone {
         elif line == "dumpsys battery":
             print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n"
                   "  level: 76\n  scale: 100\n  temperature: 312")
-        elif line.startswith("cmd notification list; echo"):
+        elif line.startswith("getprop ro.serialno; echo '--- names'; cmd notification list"):
             sys.stdout.write(text("notifications.txt") or "")
         elif rest[:2] == ["monkey", "-p"]:
             if rest[2] == "com.example.notes":
@@ -306,6 +318,19 @@ struct FakePhone {
             print(text("camera.txt") or "No activity found")
         elif rest[:3] == ["am", "start", "-a"]:
             print("Starting: Intent { act=%s }" % rest[3])
+        elif line.startswith("am broadcast "):
+            import re, urllib.parse
+            for one in line.split("; "):
+                asked = re.fullmatch(r"am broadcast --user 0 -f 0x01000000 -a android\.intent\.action\.MEDIA_SCANNER_SCAN_FILE"
+                                     r" -d file://(/[A-Za-z0-9/._%-]+)", one)
+                if not asked or len(line) > 3000:
+                    fail("unknown broadcast")
+                path = urllib.parse.unquote(asked[1])
+                if os.path.exists(local(path)):
+                    with open(os.path.join(here, "gallery.txt"), "a") as f:
+                        f.write(path + "\n")
+                print("Broadcasting: Intent { act=android.intent.action.MEDIA_SCANNER_SCAN_FILE dat=file:///... flg=0x1000000 }")
+                print("Broadcast completed: result=0")
         elif line == "dumpsys power | grep -m 1 mWakefulness=":
             print("  mWakefulness=" + (text("wakefulness.txt") or "Awake"))
         elif rest[:3] == ["stat", "-c", "%s"] and len(rest) == 4 and rest[3][0] == rest[3][-1] == "'" and "'" not in rest[3][1:-1]:
@@ -328,6 +353,10 @@ struct FakePhone {
             print("1 file pushed, 0 skipped.")
             sys.exit(0)
         source, target = rest[0], local(rest[1])
+        waited = 0
+        while flag("hold") and waited < 40:
+            time.sleep(0.02)
+            waited += 0.02
         if os.path.isdir(target):
             target = os.path.join(target, os.path.basename(source))
         if slow:
@@ -341,6 +370,8 @@ struct FakePhone {
     elif command == "pull":
         rest = [a for a in rest if a != "-a"]
         source, target = local(rest[0]), rest[1]
+        if flag("cable-loose"):
+            sys.exit(1) # and nothing here either
         if not os.path.exists(source):
             fail("failed to stat remote object '%s': No such file or directory" % rest[0])
         if os.path.isdir(target):
