@@ -289,7 +289,7 @@ struct FakePhone {
         elif line == "dumpsys battery":
             print("Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  status: 2\n"
                   "  level: 76\n  scale: 100\n  temperature: 312")
-        elif line.startswith("cmd notification list; echo"):
+        elif line.startswith("getprop ro.serialno; echo '--- names'; cmd notification list"):
             sys.stdout.write(text("notifications.txt") or "")
         elif rest[:2] == ["monkey", "-p"]:
             if rest[2] == "com.example.notes":
