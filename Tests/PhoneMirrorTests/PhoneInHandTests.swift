@@ -35,7 +35,7 @@ import Testing
     try phone.set("wakefulness.txt", "Awake")
     try phone.set("camera.txt", "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.example.notes/.AssistantCamera")
     #expect(await phone.adb.openCameraApp(serial: phone.serial))
-    #expect(phone.shellLog.hasSuffix("\(which)\nmonkey -p com.example.notes -c android.intent.category.LAUNCHER 1\n"))
+    #expect(phone.shellLog.hasSuffix(" -n 'com.example.notes/.Main$Start'\n") && !phone.shellLog.contains("monkey"))
 
     #expect(ADB.resolvedPackage("priority=0\ncom.android.camera/.AssistantCamera") == "com.android.camera")
     for none in ["", "No activity found", "android/com.android.internal.app.ResolverActivity", "x;reboot/.A"] {

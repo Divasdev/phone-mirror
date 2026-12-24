@@ -299,11 +299,17 @@ struct FakePhone {
                   "  level: 76\n  scale: 100\n  temperature: 312")
         elif line.startswith("cmd notification list; echo"):
             sys.stdout.write(text("notifications.txt") or "")
-        elif rest[:2] == ["monkey", "-p"]:
-            if rest[2] == "com.example.notes":
-                print("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms")
+        elif rest[:-1] == "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER".split():
+            screens = {"com.example.notes": "com.example.notes/.Main$Start", "com.example.shy": "com.example.shy/com.example.other.Main"}
+            if rest[-1] in screens:
+                print("1 activities found:\n  Activity #0:\n    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false\n    "
+                      + screens[rest[-1]])
             else:
-                print("** No activities found to run, monkey aborted.")
+                print("No activities found")
+        elif line.startswith("am start -a android.intent.action.MAIN ") and rest[-2] == "-n":
+            print("Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=%s }" % rest[-1].strip("'"))
+            if "com.example.shy" in rest[-1]:
+                fail("java.lang.SecurityException: Permission Denial: starting Intent")
         elif rest[:2] == ["input", "keyevent"] and len(rest) == 3 and (rest[2].isdigit() or rest[2] == "KEYCODE_WAKEUP"):
             pass
         elif rest[:4] == ["cmd", "package", "resolve-activity", "--brief"]:

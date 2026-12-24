@@ -225,16 +225,33 @@ struct ADB {
         guard Validation.isSafeSerial(serial), Validation.isSafePackageName(package) else {
             return "Refused: that app name doesn’t look right."
         }
-        // `monkey` with one event only starts the app's main screen: nothing is tapped.
-        let result = await run(["-s", serial, "shell", "monkey", "-p", package,
-                                "-c", "android.intent.category.LAUNCHER", "1"], timeout: 10)
-        return ADB.appOpened(result.combinedOutput) && result.succeeded ? nil : result.combinedOutput
+        // Not `monkey`, the short way to do this: it always switches the phone's auto-rotate on when it ends.
+        let icon = ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"]
+        let answer = await run(["-s", serial, "shell", "cmd", "package", "query-activities", "--brief"] + icon + [package], timeout: 8)
+        guard let screen = ADB.mainScreen(of: package, in: answer.stdout) else { return answer.combinedOutput }
+        // The flags a home screen uses: a new task, or the app as it was left.
+        let result = await run(["-s", serial, "shell", "am", "start"] + icon + ["-f", "0x10200000", "-n", "'\(screen)'"], timeout: 10)
+        return result.succeeded && ADB.wasStarted(result.combinedOutput) ? nil : result.combinedOutput
     }
 
-    /// monkey prints "Events injected: 1" when it started the app, and "No activities found to
-    /// run, monkey aborted" when the app has no main screen.
-    static func appOpened(_ output: String) -> Bool {
-        output.contains("Events injected: 1") && !output.contains("aborted")
+    /// The first screen of this app in the answer of `cmd package query-activities --brief`, e.g.
+    /// "com.whatsapp/.Main" or "com.example/.Outer$Inner". The phone's shell reads it next (inside single
+    /// quotes), so only plain letters, digits, "_", "." and "$" get through.
+    static func mainScreen(of package: String, in output: String) -> String? {
+        output.split(separator: "\n").lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { line in
+            let start = package + "/", name = line.utf8.dropFirst(start.utf8.count)
+            return line.utf8.starts(with: start.utf8) && !name.isEmpty && name.count <= 255 && name.allSatisfy {
+                (0x30...0x39).contains($0) || (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) || [0x5F, 0x2E, 0x24].contains($0)
+            }
+        }
+    }
+
+    /// `am start` prints "Starting: Intent { … }" first, whatever happens. A problem is on a line of its own; old
+    /// Android versions report it only there.
+    static func wasStarted(_ output: String) -> Bool {
+        let lines = output.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        return lines.contains { $0.hasPrefix("Starting: ") }
+            && !lines.contains { $0.hasPrefix("Error") || !$0.hasPrefix("Starting: ") && $0.contains("Exception") }
     }
 
     // MARK: Wireless debugging (Android 11+, no cable)

@@ -111,15 +111,42 @@ private let png = ADB.pngSignature + Data("pretend picture".utf8)
 @Test func openingAnAppAsksThePhoneForThatAppOnly() async throws {
     let phone = try FakePhone()
     defer { phone.remove() }
+    let asked = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
     #expect(await phone.adb.openApp("com.example.notes", serial: phone.serial) == nil)
-    #expect(await phone.adb.openApp("com.example.gone", serial: phone.serial)?.contains("aborted") == true)
+    #expect(await phone.adb.openApp("com.example.gone", serial: phone.serial)?.contains("No activities found") == true)
+    // The phone has the app, but doesn't let it be opened from here.
+    #expect(await phone.adb.openApp("com.example.shy", serial: phone.serial)?.contains("SecurityException") == true)
     // A name with anything odd in it never reaches the phone.
     #expect(await phone.adb.openApp("com.example.notes;reboot", serial: phone.serial)?.hasPrefix("Refused") == true)
     #expect(phone.shellLog == """
-    monkey -p com.example.notes -c android.intent.category.LAUNCHER 1
-    monkey -p com.example.gone -c android.intent.category.LAUNCHER 1
+    \(asked) com.example.notes
+    am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n 'com.example.notes/.Main$Start'
+    \(asked) com.example.gone
+    \(asked) com.example.shy
+    am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n 'com.example.shy/com.example.other.Main'
 
     """)
+}
+
+/// The phone's shell reads the name of the app's main screen, and it comes from the app.
+@Test func onlyAHarmlessMainScreenIsOpened() {
+    func screen(_ line: String) -> String? {
+        ADB.mainScreen(of: "com.a.b", in: "2 activities found:\n  Activity #0:\n    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false\n    \(line)\n  Activity #1:\n    com.a.b/.Second\n")
+    }
+    for good in ["com.a.b/.Main", "com.a.b/com.other.Main", "com.a.b/.Outer$Inner_2"] { #expect(screen(good) == good) }
+    // Anything else is passed over, and the next one is taken.
+    for bad in ["com.a.b/.Main';reboot;'", "com.a.b/.Main reboot", "com.a.b/", "com.a.b/.M\u{e4}in", "com.a.bc/.Main", "/.Main", "com.a.b/.Main/x", "com.a.b/.`id`"] {
+        #expect(screen(bad) == "com.a.b/.Second", "\(bad)")
+    }
+    for none in ["No activities found", "", "Unknown command: query-activities", "android/com.android.internal.app.ResolverActivity"] {
+        #expect(ADB.mainScreen(of: "com.a.b", in: none) == nil)
+    }
+    // Words in the app's own name are no error.
+    #expect(ADB.wasStarted("Starting: Intent { act=android.intent.action.MAIN cmp=com.error/.ErrorException }\nWarning: Activity not started, its current task has been brought to the front"))
+    for refused in ["Starting: Intent { cmp=a.b/.C }\nError type 3\nError: Activity class {a.b/a.b.C} does not exist.",
+                    "Starting: Intent { cmp=a.b/.C }\njava.lang.SecurityException: Permission Denial", "/system/bin/sh: am: not found", ""] {
+        #expect(!ADB.wasStarted(refused))
+    }
 }
 
 @Test func theNewMirrorOptionsBecomeScrcpyOptions() {
