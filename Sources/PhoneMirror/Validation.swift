@@ -55,12 +55,21 @@ enum Validation {
     /// Device serials come from `adb devices`. Even though we never use a
     /// shell, we still only accept plain characters, and never a leading "-"
     /// (which a program could mistake for an option).
+    ///
+    /// One name has a space in it: when a phone that was paired without a cable announces itself again
+    /// while its last announcement is still around, the new one gets a number, and adb uses it as it is:
+    /// "adb-R5CT123ABC-AbCdEf (2)._adb-tls-connect._tcp". Exactly that is accepted, nothing else.
     static func isSafeSerial(_ serial: String) -> Bool {
         guard !serial.isEmpty, serial.count <= 128, !serial.hasPrefix("-") else { return false }
         let allowed = CharacterSet(charactersIn:
             "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:-")
-        return serial.unicodeScalars.allSatisfy { allowed.contains($0) }
+        if serial.unicodeScalars.allSatisfy({ allowed.contains($0) }) { return true }
+        return serial.range(of: #"\A[A-Za-z0-9._-]+ \([0-9]{1,3}\)\._adb-tls-connect\._tcp\z"#,
+                            options: .regularExpression) != nil
     }
+
+    /// How the name of a phone that was paired without a cable ends (Android 11's "Wireless debugging").
+    static let pairedPhoneEnding = "._adb-tls-connect._tcp"
 
     /// The phone's shared storage (photos, downloads, …). The Files window never leaves it.
     static let phoneStorageRoot = "/sdcard"

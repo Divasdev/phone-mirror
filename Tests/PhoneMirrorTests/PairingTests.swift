@@ -242,6 +242,43 @@ import Testing
 }
 
 @MainActor
+@Test(.timeLimit(.minutes(1))) func aPairedPhoneThatAnnouncedItselfTwiceIsStillFound() async throws {
+    // Android can announce wireless debugging again before the last announcement is gone. The network then
+    // gives the new one a number, and adb lists the phone under it, with the space (adb's own source says so
+    // in KnownWifiHostsFile::IsKnownHost, and scrcpy reads such lines on purpose: its test_adb_parser.c).
+    let text = """
+    List of devices attached
+    0123456789abcdef       device usb:1-1 product:p model:Cable_Phone device:d transport_id:1
+    adb-0123456789AB-CDdefg (2)._adb-tls-connect._tcp device product:p model:Paired_Phone device:d transport_id:2
+    adb-0123456789AB-CDdefg._adb-tls-connect._tcp offline transport_id:3
+    192.168.1.23:5555\tunauthorized
+    """
+    #expect(ADB.parseDevices(text) == [
+        Device(serial: "0123456789abcdef", state: "device", model: "Cable_Phone", connection: .usb),
+        Device(serial: "adb-0123456789AB-CDdefg (2)._adb-tls-connect._tcp", state: "device", model: "Paired_Phone", connection: .wifi),
+        Device(serial: "adb-0123456789AB-CDdefg._adb-tls-connect._tcp", state: "offline", model: nil, connection: .wifi),
+        Device(serial: "192.168.1.23:5555", state: "unauthorized", model: nil, connection: .wifi),
+    ])
+    // Only that one form: no other name with a space, or with anything after it, is passed on to a program.
+    for bad in ["adb-1 (2)", "adb-1 (x)._adb-tls-connect._tcp", "adb-1 (2) ._adb-tls-connect._tcp", "adb 1 (2)._adb-tls-connect._tcp",
+                "-s (2)._adb-tls-connect._tcp", "adb-1 (2)._adb-tls-connect._tcp\n", "adb-1 (2)._adb-tls-connect._tcp -e", "a b"] {
+        #expect(!Validation.isSafeSerial(bad), "\(bad)")
+    }
+
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.set("no-usb", "")
+    try phone.set("connected", "")
+    try phone.set("paired-name.txt", "adb-FAKE123-AbCdEf (2)")
+    let found = try #require(AppState.readyDevice(in: await phone.adb.devices(), pinnedTo: nil))
+    #expect(found.serial == "adb-FAKE123-AbCdEf (2)._adb-tls-connect._tcp" && ADB.isPairedWireless(found.serial))
+    #expect(await phone.adb.battery(serial: found.serial) != nil) // and it is really asked
+    let pairing = WirelessPairing(adb: { phone.adb })
+    #expect(await pairing.lookOnce() == true)
+    #expect(pairing.step == .connected("Fake Phone"))
+}
+
+@MainActor
 @Test(.timeLimit(.minutes(1))) func anAdbServerThatFindsNothingIsRestartedOnceButNeverDuringAMirror() async throws {
     let phone = try FakePhone()
     defer { phone.remove() }

@@ -142,7 +142,8 @@ struct FakePhone {
         if not flag("no-usb"):
             print("FAKE123 device usb:1-1 product:fake model:Fake_Phone device:fake transport_id:1")
         if flag("connected"):
-            print("adb-FAKE123-AbCdEf._adb-tls-connect._tcp device product:fake model:Fake_Phone device:fake transport_id:2")
+            # paired-name.txt: the phone's name when it announced itself twice, "adb-FAKE123-AbCdEf (2)".
+            print((text("paired-name.txt") or "adb-FAKE123-AbCdEf") + "._adb-tls-connect._tcp device product:fake model:Fake_Phone device:fake transport_id:2")
     elif command == "start-server":
         touch("server-running")
     elif command == "kill-server":

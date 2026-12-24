@@ -138,15 +138,18 @@ struct ADB {
     static func parseDevices(_ text: String) -> [Device] {
         var result: [Device] = []
         for line in text.split(separator: "\n") {
-            let fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
             // Skip the header and adb's "* daemon started *" messages.
-            guard fields.count >= 2, !line.hasPrefix("List of"), !line.hasPrefix("*") else { continue }
-
-            let serial = fields[0]
-            guard Validation.isSafeSerial(serial) else { continue }
+            guard !line.hasPrefix("List of"), !line.hasPrefix("*") else { continue }
+            // The name ends at the first space. Only a phone paired without a cable can have one inside its name:
+            // "adb-R5CT123ABC-AbCdEf (2)._adb-tls-connect._tcp" (see Validation.isSafeSerial).
+            let nameEnd = line.range(of: Validation.pairedPhoneEnding)?.upperBound
+                ?? line.firstIndex(where: { $0 == " " || $0 == "\t" }) ?? line.endIndex
+            let serial = String(line[..<nameEnd])
+            let fields = line[nameEnd...].split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            guard let state = fields.first, Validation.isSafeSerial(serial) else { continue }
 
             let model = fields.first(where: { $0.hasPrefix("model:") }).map { String($0.dropFirst(6)) }
-            result.append(Device(serial: serial, state: fields[1], model: model,
+            result.append(Device(serial: serial, state: state, model: model,
                                  connection: connectionType(for: serial)))
         }
         return result
