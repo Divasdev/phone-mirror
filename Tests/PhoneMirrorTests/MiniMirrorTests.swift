@@ -405,6 +405,27 @@ private final class MiniTest {
     #expect(press("w", 13) && !test.mini.isOpen)
 }
 
+/// Every connection brings a new link with a decoder. The old one has to go away: a phone on weak Wi-Fi connects
+/// many times a day, and the window opens and closes just as often.
+@MainActor
+@Test(.timeLimit(.minutes(2))) func nothingIsLeftOfALinkThatEnded() async throws {
+    let test = try MiniTest()
+    defer { test.end() }
+    final class Weak { weak var link: PhoneLink?; init(_ link: PhoneLink?) { self.link = link } }
+    var links: [Weak] = []
+    for _ in 1...3 {
+        #expect(await test.openMini())
+        links.append(Weak(test.mini.link))
+        #expect(links.last?.link != nil)
+        test.mini.sleep()
+        test.mini.wake()
+        #expect(await waitFor { test.mini.phase == .live && test.mini.link != nil })
+        links.append(Weak(test.mini.link))
+        test.mini.close()
+    }
+    #expect(await waitFor { links.allSatisfy { $0.link == nil } }, "\(links.filter { $0.link != nil }.count) of \(links.count) are still there")
+}
+
 /// The small window in all its states, side by side on a made-up desktop.
 @MainActor
 @Test(.timeLimit(.minutes(2))) func pictureOfTheMacMiniMirror() async throws {

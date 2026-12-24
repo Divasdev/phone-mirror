@@ -196,11 +196,12 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
         self.link = link
         content.screen.show(link)
         let draw = link.onFrame, first = FirstOnly()
-        link.onFrame = { [weak self] frame in
+        // Weakly: a link that held itself would stay in memory for good, with its picture.
+        link.onFrame = { [weak self, weak link] frame in
             draw?(frame)
-            if first.take() { DispatchQueue.main.async { MainActor.assumeIsolated { self?.pictureArrived(link) } } }
+            if first.take() { DispatchQueue.main.async { MainActor.assumeIsolated { if let link { self?.pictureArrived(link) } } } }
         }
-        link.onEnd = { [weak self] problem in MainActor.assumeIsolated { self?.ended(link, problem) } }
+        link.onEnd = { [weak self, weak link] problem in MainActor.assumeIsolated { if let link { self?.ended(link, problem) } } }
         work = Task {
             do {
                 if dark, let problem = await state.enterPocketMode(serial) { state.show(problem) } // dark first, then the picture
