@@ -161,6 +161,44 @@ private func photo(_ name: String, _ size: Int64) -> PhoneFile {
 }
 
 @MainActor
+@Test(.timeLimit(.minutes(1))) func aLooseCableDoesntBlankAPictureForGood() async throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    try phone.add("DCIM/Camera/IMG_1.jpg", data: TestPicture.file(.jpeg, 2400, 1800) + Data(count: 900_000))
+    try phone.add("DCIM/Camera/small.jpg", data: TestPicture.file(.jpeg, 300, 200))
+    // Too big to be read completely, and its beginning holds no small copy.
+    try phone.add("DCIM/Camera/huge.jpg", data: Data(count: 13_000_000))
+    let files = try #require(listed(phone.adb.listBlocking(PhoneFolder(names: ["DCIM", "Camera"]), serial: phone.serial)))
+    try phone.setCableLoose(true)
+    let thumbnails = PhoneThumbnails()
+    thumbnails.source = .init(adb: phone.adb, serial: phone.serial)
+    var answers: [String: NSImage?] = [:]
+    func ask() { for file in files { thumbnails.want(file, at: "/sdcard/DCIM/Camera/" + file.name) { answers[file.name] = .some($0) } } }
+
+    // Three tries for each, then there is no picture for now.
+    thumbnails.pauseBeforeNextTry = .milliseconds(10)
+    ask()
+    try await soon { answers.count == 3 }
+    #expect(answers.values.allSatisfy { $0 == nil })
+    #expect(phone.calls.filter { $0.hasPrefix("exec-out") && $0.contains("huge.jpg") }.count == 3)
+
+    // Asked for again, and the cable is back before the next try.
+    answers = [:]
+    thumbnails.pauseBeforeNextTry = .seconds(1)
+    let before = phone.calls.count
+    ask()
+    try await soon { phone.calls.count >= before + 3 && thumbnails.isIdle }
+    #expect(answers.isEmpty)
+    try phone.setCableLoose(false)
+    try await soon { answers.count == 3 }
+    #expect(answers["IMG_1.jpg"].flatMap { $0 } != nil && answers["small.jpg"].flatMap { $0 } != nil)
+    // This one really has none, and that is remembered.
+    let asked = phone.calls.count
+    ask()
+    #expect(answers["huge.jpg"].map { $0 == nil } == true && phone.calls.count == asked)
+}
+
+@MainActor
 @Test(.timeLimit(.minutes(1))) func whatScrollsAwayIsNeverRead() async throws {
     let phone = try FakePhone()
     defer { phone.remove() }

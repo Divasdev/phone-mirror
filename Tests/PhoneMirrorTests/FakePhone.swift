@@ -59,6 +59,11 @@ struct FakePhone {
         try contents.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
 
+    /// While this is on, nothing that is copied from the phone arrives completely.
+    func setCableLoose(_ loose: Bool) throws {
+        if loose { try set("cable-loose", "") } else { try FileManager.default.removeItem(at: root.appendingPathComponent("cable-loose")) }
+    }
+
     func set(_ name: String, data: Data) throws {
         try data.write(to: root.appendingPathComponent(name))
     }
@@ -180,7 +185,8 @@ struct FakePhone {
         if len(rest) != 1 or not asked:
             fail("unknown dd")
         if os.path.exists(local(asked[1])):
-            sys.stdout.buffer.write(open(local(asked[1]), "rb").read(int(asked[2]) * int(asked[3])))
+            # adb says nothing when the link breaks off in the middle: there is only less of the file.
+            sys.stdout.buffer.write(open(local(asked[1]), "rb").read(700 if flag("cable-loose") else int(asked[2]) * int(asked[3])))
     elif command == "forward":
         if rest[0] == "--remove":
             touch("forward-removed")
@@ -337,6 +343,8 @@ struct FakePhone {
     elif command == "pull":
         rest = [a for a in rest if a != "-a"]
         source, target = local(rest[0]), rest[1]
+        if flag("cable-loose"):
+            sys.exit(1) # and nothing here either
         if not os.path.exists(source):
             fail("failed to stat remote object '%s': No such file or directory" % rest[0])
         if os.path.isdir(target):
