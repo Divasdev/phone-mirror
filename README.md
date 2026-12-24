@@ -20,7 +20,7 @@ at phonemirror.in for a newer version. That version is downloaded only when you 
 
 ## New in 2.0
 
-Not released yet: the download on the website is still 1.6.2. (1.7 was prepared and never published; all of it is in 2.0.)
+Not released yet: the download on the website is still 1.6.3. (1.7 was prepared and never published; all of it is in 2.0.)
 
 - **[Mini Mirror](#mini-mirror)**: the phone in a small window that stays in a corner, above your other windows.
 - **[Phone apps on the Mac](#phone-apps-on-the-mac)**: in their own windows, in the Dock with their real icons, pinned to the
@@ -123,6 +123,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Shortcuts in every app**: ⌃⌥⌘ with **M** (mirror), **S** (screenshot), **R** (record), **I** (Mini Mirror), **C** and **V** (copy from
   and paste to the phone), **T** (Copy Text) and **P** (Present). Change them, or give keys to more tools, in Settings → Shortcuts. They use macOS's hot key service, so no Accessibility permission is needed and the app
   can't see anything else you type.
+  While VoiceOver is on, these keys belong to it and ours pause; keys you chose yourself keep working.
 - **Reconnects by itself**: when Wi-Fi drops or the cable slips out, the app looks for the same phone for about a
   minute (eight tries, with a Cancel button) and starts the mirror again. Settings → Mirroring switches it off.
 - If a phone's encoder rejects the low-latency encoder options, mirroring automatically restarts without them.

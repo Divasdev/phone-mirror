@@ -171,6 +171,11 @@ final class Shortcuts: ObservableObject {
     @Published private(set) var combos: [ShortcutAction: KeyCombo] = [:]
     /// Keys that macOS wouldn't give us, because another app has them.
     @Published private(set) var taken: Set<ShortcutAction> = []
+    /// VoiceOver uses ⌃⌥⌘ and a letter to move around, and people who can't see the screen need those keys.
+    @Published var voiceOverIsOn = false {
+        didSet { if voiceOverIsOn != oldValue { register() } }
+    }
+    private var voiceOver: NSKeyValueObservation?
 
     var perform: (ShortcutAction) -> Void = { _ in }
     private let defaults: UserDefaults
@@ -196,7 +201,16 @@ final class Shortcuts: ObservableObject {
 
     func start() {
         started = true
+        voiceOver = NSWorkspace.shared.observe(\.isVoiceOverEnabled, options: [.initial]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.voiceOverIsOn = NSWorkspace.shared.isVoiceOverEnabled }
+        }
         register()
+    }
+
+    /// The keys to ask macOS for. While VoiceOver runs, the app's standard keys step aside; keys that somebody
+    /// chose themselves stay.
+    var active: [ShortcutAction: KeyCombo] {
+        voiceOverIsOn ? combos.filter { defaults.string(forKey: $0.key.defaultsKey) != nil } : combos
     }
 
     func setOn(_ on: Bool) {
@@ -239,7 +253,7 @@ final class Shortcuts: ObservableObject {
         taken = []
         guard started, isOn else { return }
         installHandler()
-        for (action, combo) in combos {
+        for (action, combo) in active {
             var key: EventHotKeyRef?
             let id = EventHotKeyID(signature: 0x504D4952, id: action.rawValue) // "PMIR"
             let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &key)
@@ -302,6 +316,10 @@ struct ShortcutsView: View {
         if !shortcuts.taken.isEmpty {
             Label("Another app already uses \(shortcuts.taken.compactMap { shortcuts.combos[$0]?.label }.sorted().joined(separator: ", ")). Choose different keys.",
                   systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Color.caution)
+        }
+        if shortcuts.voiceOverIsOn, shortcuts.isOn, shortcuts.active != shortcuts.combos {
+            Label("VoiceOver is on and needs the standard keys, so they are paused here. Keys you choose yourself work.",
+                  systemImage: "accessibility").font(.callout).fixedSize(horizontal: false, vertical: true)
         }
         HStack(alignment: .top) {
             Text("Click a shortcut, then press the new keys, with at least two of ⌘ ⌥ ⌃. Press Delete to remove it. Phone Mirror only notices these keys and can’t see what you type.")

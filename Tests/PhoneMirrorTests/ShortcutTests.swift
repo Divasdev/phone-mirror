@@ -55,3 +55,19 @@ import Testing
     #expect(shortcuts.combos[.record] == wanted && shortcuts.combos[.miniMirror] == nil)
     #expect(ShortcutAction.allCases.map(\.rawValue) == Array(1...UInt32(ShortcutAction.allCases.count))) // saved by number
 }
+
+/// ⌃⌥⌘ and a letter are VoiceOver's own keys: ours step aside while it runs, except those that somebody chose.
+@MainActor
+@Test func theStandardKeysStepAsideForVoiceOver() throws {
+    let suite = "shortcut-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let shortcuts = Shortcuts(defaults: defaults) // never started: nothing is registered with macOS
+    #expect(shortcuts.active == shortcuts.combos)
+    let own = KeyCombo(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey | controlKey))
+    #expect(shortcuts.set(own, for: .mirror))
+    shortcuts.voiceOverIsOn = true
+    #expect(shortcuts.active == [.mirror: own])
+    shortcuts.voiceOverIsOn = false
+    #expect(shortcuts.active == shortcuts.combos && shortcuts.combos.count > 1)
+}
