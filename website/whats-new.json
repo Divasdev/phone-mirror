@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "important": false,
+  "important": true,
   "headline": "Your phone feels at home on your Mac.",
   "news": [
     "Phone apps in their own Mac windows, in your Dock, or several at once as a workspace you open with one click (Android 10 or later).",
@@ -10,6 +10,6 @@
     "Recent Photos to drag out, previews with the space bar, and copy and paste between the Mac and the phone.",
     "Copy Text picks up the words on the phone’s screen. Present shows the phone cleanly, with a pen and a highlighter.",
     "Recordings with a timer, a countdown and a pause. The phone’s camera and its notifications on the Mac, if you want them.",
-    "Pocket mode comes and goes without a restart, a dropped connection comes back, and new versions install with one click."
+    "Safer and steadier: security fixes for Quick Share, Pocket mode without a restart, dropped connections come back, updates in one click."
   ]
 }

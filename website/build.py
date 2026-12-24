@@ -75,7 +75,7 @@ FEATURES = [
     "Live frame rate, connection quality and the phone's battery in the menu",
     "Built on scrcpy and adb, both included: nothing else to install",
     "No account. It only goes online for an anonymous usage count and a daily look for a new version; "
-    "both can be switched off",
+    "both can be switched off. A new version is downloaded only after a click on Update Now",
 ]
 # Other places that are about the same app and the same maker: they help search engines and AI
 # assistants see that these pages belong together. Only pages the owner controls or is listed on.

@@ -30,7 +30,7 @@ crumb: Privacy and security
           <tr><th>Left on your phone</th><td>Nothing. While you mirror, a small helper sits in the phone's temporary folder; it is removed when mirroring ends. No app is installed. If you pair without a cable, the phone remembers your Mac under Wireless debugging → Paired devices, where you can remove it.</td></tr>
           <tr><th>Your clipboard</th><td>A text goes from the phone to the Mac, or the other way, when you copy or paste it. Sharing it by itself while you mirror is a switch in Settings, and it is off until you switch it on. What password managers mark as secret stays on your Mac. Phone Mirror saves nothing of it.</td></tr>
           <tr><th>Your notifications</th><td>Read only while <b>Alerts</b> is on; it is off until you switch it on. The app asks the phone every few seconds what is new and hands it to macOS, which shows it and lists it in Notification Center. Phone Mirror itself saves nothing of it and sends it nowhere.</td></tr>
-          <tr><th>Your files</th><td>Copied only when you drag, save or send them, or when you click Accept on a Quick Share from your phone. To show you a preview, a temporary copy comes to a private folder on your Mac and is removed again when you close it. Phone Mirror never replaces or deletes a file of yours on either side.</td></tr>
+          <tr><th>Your files</th><td>Copied only when you drag, save or send them, or when you click Accept on a Quick Share from your phone. To show you a preview, a temporary copy comes to a private folder on your Mac and is removed again when you close it. Phone Mirror never replaces or deletes a file of yours on either side. One exception you choose yourself: a file dropped onto the mirror picture is copied by scrcpy into the phone's Download folder and replaces one of the same name there. The Files window doesn't do that.</td></tr>
           <tr><th>Listening on your network</th><td>Only while Quick Share visibility is on, and only for devices on the same Wi-Fi. It is off until you switch it on.</td></tr>
         </table>
       </div>
@@ -83,7 +83,7 @@ crumb: Privacy and security
         <ul>
           <li>While wireless mode is on, the phone listens for your Mac on the network it is connected to. Use it on your home Wi-Fi or your own hotspot, not on public Wi-Fi.</li>
           <li>Phone Mirror only connects to addresses on a private home or office network. It refuses anything else.</li>
-          <li>The menu shows a warning for as long as wireless mode is on. <b>Disconnect Wireless</b> under the phone name switches it off, and by default the app also switches it off when you quit.</li>
+          <li>While a phone is connected over Wi-Fi, the panel says so with a warning. <b>Disconnect Wireless</b> under the phone name switches it off, and by default the app also switches it off when you quit.</li>
           <li>Restarting the phone switches Go Wireless's mode off by itself.</li>
           <li><b>Pair Without Cable</b> (Android 11 or newer) uses Android's own Wireless debugging. The phone only lets in a computer it was paired with, through the QR code or the six-digit code it shows, and the connection is encrypted. Wireless debugging stays on until you click <b>Disconnect Wireless</b> under the phone name or switch it off on the phone; Android also switches it off when the phone moves to another Wi-Fi network.</li>
         </ul>
