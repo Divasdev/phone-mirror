@@ -24,19 +24,7 @@ enum TestVideo {
         }
         #expect(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
-        let frames = Int(seconds * 30)
-        for index in 0..<frames {
-            while !video.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
-            var made: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &made)
-            let buffer = try #require(made)
-            CVPixelBufferLockBaseAddress(buffer, [])
-            let bytes = CVPixelBufferGetDataSize(buffer), base = try #require(CVPixelBufferGetBaseAddress(buffer))
-            memset(base, Int32((shade + index * 5) % 256), bytes)
-            CVPixelBufferUnlockBaseAddress(buffer, [])
-            #expect(adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 30)))
-        }
-        video.markAsFinished()
+        // The sound first: a writer that waits for sound takes no more pictures, and this would wait for ever.
         if let audio {
             var description = AudioStreamBasicDescription(mSampleRate: 48_000, mFormatID: kAudioFormatLinearPCM,
                 mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, mBytesPerPacket: 2, mFramesPerPacket: 1,
@@ -57,6 +45,19 @@ enum TestVideo {
             #expect(audio.append(try #require(sample)))
             audio.markAsFinished()
         }
+        let frames = Int(seconds * 30)
+        for index in 0..<frames {
+            while !video.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
+            var made: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &made)
+            let buffer = try #require(made)
+            CVPixelBufferLockBaseAddress(buffer, [])
+            let bytes = CVPixelBufferGetDataSize(buffer), base = try #require(CVPixelBufferGetBaseAddress(buffer))
+            memset(base, Int32((shade + index * 5) % 256), bytes)
+            CVPixelBufferUnlockBaseAddress(buffer, [])
+            #expect(adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: 30)))
+        }
+        video.markAsFinished()
         await writer.finishWriting()
         #expect(writer.status == .completed)
     }
