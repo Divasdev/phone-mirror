@@ -284,14 +284,15 @@ import UniformTypeIdentifiers
     }
     // Wait until the pretend phone has written half a file, then press "Stop".
     let half = downloads.appendingPathComponent("movie.mp4")
-    while !FileManager.default.fileExists(atPath: half.path), Date().timeIntervalSince(started) < 10 {
+    while !FileManager.default.fileExists(atPath: half.path), Date().timeIntervalSince(started) < 30 {
         try await Task.sleep(for: .milliseconds(50))
     }
     #expect(FileManager.default.fileExists(atPath: half.path))
+    let stopped = Date() // not from the start: on a busy Mac the pretend phone needs its time to answer
     transfers.cancel()
 
     #expect(await saved.isEmpty)
-    #expect(Date().timeIntervalSince(started) < 10)            // it did not wait for the 30 s copy
+    #expect(Date().timeIntervalSince(stopped) < 10)            // it did not wait for the 30 s copy
     #expect(try FileManager.default.contentsOfDirectory(atPath: downloads.path).isEmpty)
     #expect(transfers.lastSummary == FileTransfers.Summary(copied: 0, failures: [], cancelled: true, changedPhone: false))
 
