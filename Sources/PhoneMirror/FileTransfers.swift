@@ -50,7 +50,7 @@ final class FileTransfers: @unchecked Sendable {
     var onProgress: ((Int64) -> Void)?
 
     private let lock = NSLock()
-    private var running: Process?
+    private var running: RunningProgram?
     private var cancelRequested = false
     private var summary = Summary()
     private var finished: Summary?
@@ -202,7 +202,7 @@ final class FileTransfers: @unchecked Sendable {
     }
 
     /// Remembers the running adb so `cancel()` can stop it.
-    private func track(_ process: Process) {
+    private func track(_ process: RunningProgram) {
         lock.lock()
         running = process
         let stopNow = cancelRequested

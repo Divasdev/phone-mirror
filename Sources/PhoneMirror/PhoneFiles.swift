@@ -124,7 +124,7 @@ extension ADB {
 
     /// `adb push`: copies a Mac file or folder to this exact path on the phone.
     func pushBlocking(_ local: URL, to phonePath: String, serial: String, timeout: TimeInterval,
-                      onStart: ((Process) -> Void)? = nil) -> ProcessResult {
+                      onStart: ((RunningProgram) -> Void)? = nil) -> ProcessResult {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath),
               phonePath != Validation.phoneStorageRoot else {
             return ADB.refused("that is not a place in the phone’s shared storage.")
@@ -146,7 +146,7 @@ extension ADB {
     /// `adb pull -a`: copies a phone file or folder to this exact path on the Mac,
     /// keeping its date.
     func pullBlocking(_ phonePath: String, to local: URL, serial: String, timeout: TimeInterval,
-                      onStart: ((Process) -> Void)? = nil) -> ProcessResult {
+                      onStart: ((RunningProgram) -> Void)? = nil) -> ProcessResult {
         guard Validation.isSafeSerial(serial), Validation.isSafePhonePath(phonePath),
               phonePath != Validation.phoneStorageRoot else {
             return ADB.refused("that is not a file in the phone’s shared storage.")

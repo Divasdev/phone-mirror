@@ -153,7 +153,7 @@ final class PhoneCopies: ObservableObject {
         var watch: Task<Void, Never>?
         private var then: ((Outcome) -> Void)?
         private let lock = NSLock()
-        private var process: Process?
+        private var process: RunningProgram?
         private var stopped = false
 
         init(place: URL, then: @escaping (Outcome) -> Void) {
@@ -172,7 +172,7 @@ final class PhoneCopies: ObservableObject {
             then?(outcome)
         }
 
-        func track(_ process: Process) {
+        func track(_ process: RunningProgram) {
             lock.lock()
             self.process = process
             let stopNow = stopped

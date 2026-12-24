@@ -379,9 +379,9 @@ extension ADB {
     /// Lets a cancelled task end its program, also when it is just being started.
     private final class RunningProcess: @unchecked Sendable {
         private let lock = NSLock()
-        private var process: Process?, stopped = false
+        private var process: RunningProgram?, stopped = false
         var isStopped: Bool { lock.withLock { stopped } }
-        func started(_ process: Process) {
+        func started(_ process: RunningProgram) {
             lock.withLock {
                 self.process = process
                 if stopped { process.terminate() }
