@@ -17,6 +17,12 @@ if [ "$(curl -fsS --max-time 20 "${SITE}/${KEY}.txt" 2>/dev/null)" != "$KEY" ]; 
     exit 1
 fi
 
+# A push that the host hasn't shown yet (it happened on 2026-12-05): don't send search engines to the old pages.
+if [ "$(curl -fsS --max-time 20 "${SITE}/version.json" 2>/dev/null)" != "$(cat public/version.json)" ]; then
+    echo "${SITE} still shows an older version than public/. Wait a minute, or look at the deployment on Vercel."
+    exit 1
+fi
+
 PAGES=$(sed -n 's/.*<loc>\([^<]*\)<\/loc>.*/\1/p' public/sitemap.xml)
 BODY=$(python3 -c 'import json, sys
 site, key = sys.argv[1], sys.argv[2]

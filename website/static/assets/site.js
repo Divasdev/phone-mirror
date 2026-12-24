@@ -4,6 +4,7 @@
 // no inline scripts). This file runs before /_vercel/insights/script.js because it comes first.
 window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 
+/* support */
 // Razorpay's "Support Phone Mirror" button in the hero. Their own script would only add this frame, but it
 // would run inside this page, next to the download button. So the page adds the same frame by itself, and
 // nothing from outside runs here. Added after everything else, so that it never slows the page down.
@@ -21,10 +22,12 @@ if (support) {
     // It may show its button and open the payment page in a new tab. It can't move this page elsewhere.
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
     frame.addEventListener("load", function () { support.classList.add("ready"); });
-    support.appendChild(frame);
+    // Asked first, because a frame that is blocked or can't be reached "loads" too: as a grey box over the link.
+    fetch(frame.src, { mode: "no-cors" }).then(function () { support.appendChild(frame); }, function () {});
   };
   if (document.readyState === "complete") { addSupport(); } else { window.addEventListener("load", addSupport); }
 }
+/* /support */
 
 // "Download" buttons start the download, then show the page that explains how to open it.
 document.querySelectorAll("a[data-then]").forEach(function (link) {

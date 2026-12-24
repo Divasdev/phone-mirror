@@ -111,7 +111,7 @@ Click the phone name at the top of the panel for network details, pairing, wirel
 - **Go Wireless (home Wi-Fi)**, **Hotspot Mode (direct link)**, **Disconnect Wireless**.
 - **Connection quality** in the menu (only measured while the menu is open): the Wi-Fi band of phone and Mac,
   ping and jitter to the phone, a Good / OK / Poor label, and a tip when 2.4 GHz or lag is detected.
-- **Show FPS**: the live frame rate (from scrcpy's `--print-fps`) next to the menu bar icon and in the menu.
+- **Show frame rate in the menu bar** (Settings): the live frame rate (from scrcpy's `--print-fps`) next to the menu bar icon and in the menu.
 - **Game controller**: Settings → Mirroring → *Use the Mac's game controller on the phone*. Connect the controller to the
   Mac (Bluetooth or cable) and Android sees it as its own, in the mirror and in app windows. Click the window first.
   Older Android versions may refuse it.
@@ -167,13 +167,13 @@ Camera, Screenshots, …). It works over the cable or Wi-Fi, with or without mir
 | Copy files or folders **to the Mac** | Drag rows out of the window to the Desktop, a Finder window or another app. Or select them and click **Save to Downloads** |
 | Look around | Double-click a folder, **↑** goes up one level, the sidebar jumps to common places, **↻** (⌘R) reads the folder again |
 
-- **Nothing is ever replaced or deleted.** If a name is already taken, the copy is called `photo (2).jpg`.
+- **This window never replaces or deletes a file.** If a name is already taken, the copy is called `photo (2).jpg`.
 - **Stop** ends the running copy and removes the half-copied file.
 - The first time you copy to or from the Desktop, Documents or Downloads, macOS may ask whether Phone Mirror
   may use that folder. Click **Allow**.
 - **Icons or list**, sorting, kinds, search in the folder, and **Info** for what is selected. **Space** looks at a file without saving it.
 - You can also drop files straight onto the **mirror window**: scrcpy copies them to the phone's Download
-  folder. Careful: an `.apk` file dropped there is *installed* on the phone. (Dropped on the Phone Files
+  folder. Careful: a file of the same name there is replaced, and an `.apk` file dropped there is *installed* on the phone. (Dropped on the Phone Files
   window, an `.apk` is only copied.)
 - Files can't be dragged out of the mirror picture itself: it is a live video of the screen, so the Mac
   doesn't know which file is under the pointer. Use the Phone Files window for that.
@@ -257,6 +257,9 @@ to 500 files.
 
 ## Copy and paste between Mac and phone
 - In the mirror window, **⌘C** and **⌘V** work as you know them.
+- The other ⌘ keys there are scrcpy's: ⌘B Back, ⌘F full screen, ⌘R turns the phone's screen, ⌘P is its power button. **⌘Z pauses
+  the picture** and ⇧⌘Z brings it back; to undo something on the phone press Control-Z. Letters that don't arrive (€, Hindi and others)
+  need **Real keyboard mode** (Settings → Mirroring).
 - **Copy from Phone** (⌃⌥⌘C) copies what is selected on the phone to this Mac. **Paste to Phone** (⌃⌥⌘V) puts the Mac's text on the phone
   and, while it is mirrored, in where the cursor is. Both only when you ask, and only texts.
 - **Share the clipboard while mirroring** (Settings → Tools) does it by itself, both ways. It is **off** until you switch it on:
@@ -290,7 +293,7 @@ point the camera at the Mac's screen. A few seconds later the phone is connected
   doesn't, type the "IP address & Port" the phone shows as well.
 - The pairing is remembered on both sides. Next time: turn on Wireless debugging on the phone and click
   **Mirror Phone**; the Mac finds the phone by itself.
-- **Disconnect Wireless** (and "Auto-disable wireless when I quit") switches the phone's Wireless debugging
+- **Disconnect Wireless** (and "Turn off wireless debugging on quit" in Settings) switches the phone's Wireless debugging
   off again.
 - How it works: the QR code holds a name and a password the app makes up each time the window opens. The
   phone announces itself on the Wi-Fi under that name; adb sees it (`adb mdns services`), the app runs `adb pair`
@@ -514,7 +517,7 @@ maker knows whether anyone uses it. At most once a day for each kind of event, o
 Each carries only the app version and build, the macOS version and the chip type, under a random number made
 on the Mac and hashed with SHA-256 before it is sent. Nothing about the person, phone, network, screen or files.
 A request that fails is tried again later (at the next launch, or within an hour), never in a loop.
-"Send anonymous usage count" in Settings switches it off and deletes the random number.
+"Send anonymous usage counts" in Settings switches it off and deletes the random number.
 
 - The app ID goes in `Resources/Info.plist` (`PMUsageCountAppID`). Empty: nothing is ever sent.
 - `./build.sh` marks the copy it installs on this Mac as test data (`PMUsageCountTestMode`), so the owner's own
@@ -680,6 +683,8 @@ defaults delete in.phonemirror.app
 | `Scripts/serve_site.sh` | Builds the website and serves it on localhost |
 | `Scripts/github_release.sh` | After a release: the download and its fingerprint on GitHub Releases too |
 | `Scripts/tell_search_engines.sh` | After a push: tells Bing and the other IndexNow search engines that the pages changed |
+| `Resources/Licences` | Licence texts of the libraries inside scrcpy, shipped inside the download |
+| `Scripts/fetch_library_sources.sh` | Gets the source code of those libraries for the GitHub release |
 | `Resources/THIRD-PARTY-NOTICES.txt` | Credits and licences for scrcpy and adb, shipped inside the download |
 | `Tests/PhoneMirrorTests/` | Checks that run on the Mac without a phone (`swift test`); `SecurityTests.swift` is the fuzzing |
 | `SECURITY.md` | How to report a security problem, and how the app is built to be safe |
@@ -709,7 +714,7 @@ defaults delete in.phonemirror.app
 - Click the phone name. "Poor" or a 5 GHz tip means the network is the problem.
 - Use the cable, or Hotspot Mode on 5 GHz, or a 5 GHz router network (see "Getting the lowest lag").
 - Choose the **Low latency** or **Data saver** preset. Turn Audio off.
-- Turn on **Show FPS** to compare settings: steady ~60 fps with few "skipped" frames is smooth.
+- Turn on **Show frame rate in the menu bar** in Settings to compare settings: steady ~60 fps with few "skipped" frames is smooth.
 
 **The Mac doesn't show up in the phone's Quick Share list**
 - Check that **Quick Share** visibility is still on and that the Mac’s name appears below it.
@@ -816,10 +821,11 @@ To report a security problem, see `SECURITY.md` (privately, by email or GitHub's
 - Pocket mode locks the phone with a fixed command that waits on the phone: if the connection ends without the word "keep", the phone locks itself.
 - Phone Files stays inside the phone's shared storage (`/sdcard`): every path is checked before adb gets it.
   It lists and copies through adb's file service, so no shell runs on the phone and a strange file name can't
-  act as a command. It never replaces or deletes a file, on either side.
+  act as a command. It never replaces or deletes a file, on either side. (Files dropped on the mirror window are
+  scrcpy's own feature: they replace a file of the same name in the phone's Download folder.)
 - **Wireless debugging lets anyone on the same network try to connect to your phone.** Use it only on your
-  home Wi-Fi or your own hotspot and click **Disconnect Wireless** when done (or keep "Auto-disable wireless when
-  I quit" on). If connecting fails, the app switches wireless debugging back off. (Android 11's paired Wireless
+  home Wi-Fi or your own hotspot and click **Disconnect Wireless** when done (or keep "Turn off wireless
+  debugging on quit" on). If connecting fails, the app switches wireless debugging back off. (Android 11's paired Wireless
   debugging is safer, because a computer needs the pairing first, but the same advice holds.)
 
 ## Licence

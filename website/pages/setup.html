@@ -10,7 +10,7 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
 <section class="pagehead">
   <div class="wrap mid">
     <h1>Set up your phone</h1>
-    <p class="lead">Choose <b>Connect with Wi-Fi</b>, <b>Connect with USB</b> or <a class="textlink" href="#quick-share">Receive files only</a> in Getting Started. For USB, follow the steps below.</p>
+    <p class="lead">Choose <b>Pair over Wi-Fi</b>, <b>Use a USB cable</b> or <a class="textlink" href="#quick-share">Receive with Quick Share</a> in Getting Started. For USB, follow the steps below.</p>
     <p class="fine">You need a Mac with Apple Silicon on macOS 14 or later, an Android phone on Android 5 or newer, and a USB cable for the first connection. On Android 11 or newer you can <a class="textlink" href="#no-cable">pair without a cable</a> instead.</p>
   </div>
 </section>
@@ -32,6 +32,7 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
               <li>Tap <b>Build number</b> seven times. Enter your PIN if asked.</li>
               <li>Go back to <b>Settings</b>. <b>Developer options</b> is now at the very bottom.</li>
               <li>Turn on <b>USB debugging</b> and tap OK.</li>
+              <li>Is <b>USB debugging</b> greyed out? Turn off <b>Settings</b> → <b>Security and privacy</b> → <b>Auto Blocker</b> first. Newer Samsung phones come with it on, and it blocks USB debugging.</li>
             </ol>
           </details>
           <details>
@@ -213,12 +214,14 @@ howto: How to mirror an Android phone's screen on a Mac with Phone Mirror
       <details><summary>My Android phone doesn't show up on my Mac</summary><p>A Mac doesn't show Android phones in Finder the way it shows an iPhone: Android's way of sharing files over the cable (MTP) isn't built into macOS. With Phone Mirror, turn on USB debugging once (step one above), plug the phone in, unlock it and tap Allow. The phone then appears in Phone Mirror's menu, and its files in the Phone Files window. Still nothing? Try another cable, because some cables only charge.</p></details>
       <details><summary>The panel says “No phone connected”</summary><p>Unlock the phone and look for the Allow question on it. Try another cable or another port: some cables only charge and carry no data. Check that USB debugging is still on in Developer options.</p></details>
       <details><summary>I can see the phone but clicks and typing do nothing</summary><p>On Xiaomi, POCO and Redmi phones, turn on “USB debugging (Security settings)” in Developer options, then stop and start mirroring. On other phones, look in Developer options for a switch that mentions input or permission monitoring.</p></details>
-      <details><summary>Wireless stopped working</summary><p>Android switches wireless mode off when the phone restarts or joins another network. If you paired without a cable (Android 11 or newer), turn on Wireless debugging on the phone again: the pairing is remembered. Otherwise plug the cable in once and click the phone name and choose Go Wireless again. Also check that both devices are on the same Wi-Fi and not on a guest network.</p></details>
+      <details><summary>Some letters don't arrive, like € or Hindi</summary><p>Switch on <b>Real keyboard mode</b> in Settings → Mirroring. The phone then sees the Mac's keyboard as one plugged into it, and uses the keyboard layout you choose on the phone.</p></details>
+      <details><summary>I pressed ⌘Z and the picture froze</summary><p>In the mirror window ⌘Z pauses the picture; ⇧⌘Z brings it back. To undo something in a phone app, press Control-Z. Other keys there: ⌘C and ⌘V copy and paste, ⌘B is Back, ⌘F fills the screen, ⌘R turns the phone's screen, and ⌘P is the phone's power button.</p></details>
+      <details><summary>Wireless stopped working</summary><p>Go Wireless ends when the phone restarts: plug the cable in once, click the phone name and choose Go Wireless again. If you paired without a cable (Android 11 or newer), turn on Wireless debugging on the phone again: Android also switches it off when the phone changes network, but the pairing is remembered. Also check that both devices are on the same Wi-Fi and not on a guest network.</p></details>
       <details><summary>It stutters over Wi-Fi</summary><p>Click the phone name for ping, jitter and Wi-Fi band details. A crowded 2.4 GHz network is the usual cause. Use a 5 GHz network, or Hotspot Mode, which links the Mac to the phone directly. The cable is always the smoothest.</p></details>
       <details><summary>My Mac doesn't show up in Quick Share</summary><p>Check that Quick Share visibility is still on, and that phone and Mac are on the same Wi-Fi. A guest network keeps devices apart, so it won't work there. The phone's own hotspot is not enough either: use a Wi-Fi network that both the phone and the Mac have joined. On the Mac, open System Settings → Privacy &amp; Security → Local Network and make sure Phone Mirror is switched on. If the Mac's firewall is on, allow incoming connections for Phone Mirror when macOS asks.</p></details>
       <details><summary>The mirror window went black</summary><p>The phone went to sleep, usually because its power button was pressed. In Pocket mode wait a few seconds: the app wakes it. Otherwise right-click in the mirror window to wake it, then unlock with your PIN from the Mac's keyboard.</p></details>
       <details><summary>There is no sound</summary><p>Sound needs Android 11 or newer. Turn on <b>Audio</b> in the panel. Click Apply Now to restart a running mirror. Changing quality keeps your audio choice.</p></details>
-      <details><summary>None of this helped</summary><p>Write to <a href="mailto:contactphonemirror@gmail.com">contactphonemirror@gmail.com</a> with your phone's model, its Android version, and what the first line of the menu says.</p></details>
+      <details><summary>None of this helped</summary><p>Write to <a href="mailto:contactphonemirror@gmail.com">contactphonemirror@gmail.com</a> with your phone's model, its Android version, and what the top of the panel says.</p></details>
       <details><summary>How do I undo all this?</summary><p>On the phone, open Developer options, tap “Revoke USB debugging authorisations”, and switch USB debugging off. On the Mac, quit Phone Mirror from its menu and drag it from Applications to the Bin.</p></details>
     </div>
 

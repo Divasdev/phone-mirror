@@ -438,6 +438,9 @@ def receive():
 
     offer = phone.read_sharing(sharing.V1Frame.INTRODUCTION).v1.introduction
     expected = {}
+    # Google's receiver finds the data of an attachment by the attachment's own number.
+    numbers = [meta.id for meta in list(offer.file_metadata) + list(offer.text_metadata)]
+    assert all(number > 0 for number in numbers) and len(set(numbers)) == len(numbers)
     for meta in offer.file_metadata:
         kind = sharing.FileMetadata.Type.Name(meta.type)
         print(f"FILE {kind} {meta.mime_type} {meta.size} {meta.name}", flush=True)

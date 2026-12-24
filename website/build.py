@@ -26,6 +26,13 @@ INFO = ROOT / "Resources" / "Info.plist"
 
 SITE_URL = "https://www.phonemirror.in"      # where the site lives (the address whose certificate works)
 
+# The website's own support buttons: the link in the top bar and in the footer, and Razorpay's button at the top of
+# the home page. Off, because the site is on Vercel's free plan, which is for personal or non-commercial use only, and
+# whether a support button is allowed there isn't settled: ask Vercel before setting this to True. This one word decides
+# about all of it, also about Razorpay's place in vercel.json. The Support button in the app has nothing to do with it.
+SUPPORT_ON_WEBSITE = False
+RAZORPAY = "https://cdn.razorpay.com"        # where Razorpay's button comes from: the only address it needs
+
 # The Apple logo shown on the "Download for Mac" buttons ({{apple}} in a page).
 APPLE = ('<svg class="apple" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415'
          '-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 '
@@ -68,7 +75,7 @@ FEATURES = [
     "Live frame rate, connection quality and the phone's battery in the menu",
     "Built on scrcpy and adb, both included: nothing else to install",
     "No account. It only goes online for an anonymous usage count and a daily look for a new version; "
-    "both can be switched off",
+    "both can be switched off. A new version is downloaded only after a click on Update Now",
 ]
 # Other places that are about the same app and the same maker: they help search engines and AI
 # assistants see that these pages belong together. Only pages the owner controls or is listed on.
@@ -86,6 +93,32 @@ def fill(text, values):
             sys.exit(f"Unknown placeholder {{{{{name}}}}}")
         return values[name]
     return re.sub(r"\{\{(\w+)\}\}", swap, text)
+
+
+def support_parts(text):
+    """Leaves out everything marked as belonging to the website's support buttons, or, with the buttons on, only
+    the marks. A page marks it with <!-- support --> … <!-- /support -->, the stylesheet and the script with
+    /* support */ … /* /support */."""
+    begin, end = r"(?:<!--|/\*) support (?:-->|\*/)", r"(?:<!--|/\*) /support (?:-->|\*/)"
+    if SUPPORT_ON_WEBSITE:
+        return re.sub(rf"[ \t]*(?:{begin}|{end})\n?", "", text)
+    return re.sub(rf"[ \t]*{begin}.*?{end}\n?", "", text, flags=re.S)
+
+
+def match_policy():
+    """vercel.json tells browsers which outside addresses the pages may use. Razorpay's is in it only while its
+    button is on the site, so this rewrites that one line when SUPPORT_ON_WEBSITE was changed."""
+    file = ROOT / "vercel.json"
+    without, with_button = "connect-src 'self';", f"connect-src 'self' {RAZORPAY}; frame-src {RAZORPAY};"
+    before = file.read_text()
+    after = before.replace(with_button, without)
+    if without not in after or RAZORPAY in after:
+        sys.exit("vercel.json: the Content-Security-Policy isn't the one build.py knows (match_policy).")
+    if SUPPORT_ON_WEBSITE:
+        after = after.replace(without, with_button)
+    if after != before:
+        file.write_text(after)
+        print("vercel.json now matches SUPPORT_ON_WEBSITE. Commit it together with public/.")
 
 
 def minify_css(css):
@@ -264,18 +297,21 @@ def main():
     facts["whatsnew"] = "".join(f"<li>{html.escape(line)}</li>"
                                 for line in json.loads(version_file(version, build_number))["news"])
 
+    match_policy()
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(SITE / "static", OUT)
+    script = OUT / "assets" / "site.js"
+    script.write_text(support_parts(script.read_text()))
 
     # The stylesheet travels inside every page: one request fewer before anything can be shown.
-    facts["css"] = minify_css((OUT / "assets" / "site.css").read_text())
+    facts["css"] = minify_css(support_parts((OUT / "assets" / "site.css").read_text()))
     (OUT / "assets" / "site.css").unlink()
 
-    layout = (SITE / "layout.html").read_text()
+    layout = support_parts((SITE / "layout.html").read_text())
     paths = []
     for page in sorted((SITE / "pages").glob("*.html")):
-        text = page.read_text()
+        text = support_parts(page.read_text())
         # The day this page last changed: its own words, the frame around them, or the download it describes.
         changed = time.strftime("%Y-%m-%d", time.localtime(max(
             file.stat().st_mtime for file in (page, SITE / "layout.html", DMG))))
@@ -291,6 +327,8 @@ def main():
         outside = re.findall(r'<script[^>]+src="(?!/)[^"]*"', finished)
         if outside:
             sys.exit(f"{page.name} loads a script from another site: {outside}")
+        if not SUPPORT_ON_WEBSITE and "razorpay.com" in finished + script.read_text():
+            sys.exit(f"{page.name} still leads to Razorpay although SUPPORT_ON_WEBSITE is off: mark that part.")
 
         path = about["path"]
         target = OUT / (path.lstrip("/") + "index.html" if path.endswith("/") else path.lstrip("/"))

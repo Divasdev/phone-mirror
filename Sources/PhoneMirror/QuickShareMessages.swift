@@ -49,8 +49,13 @@ struct EndpointInfo: Equatable {
         return nil
     }
 
+    /// The most bytes an announcement may have (Google's `kMaxEndpointInfoLength`).
+    static let longest = 131
+
     var encoded: Data {
-        var name = Array(self.name.utf8.prefix(255))
+        let extras = qrData.map { $0.count <= 255 ? $0.count + 2 : 0 } ?? 0
+        // Google's Quick Share ignores a device whose announcement is longer than this altogether.
+        var name = Array(self.name.utf8.prefix(max(0, Self.longest - 18 - extras)))
         // Don't cut a character in half.
         while String(bytes: name, encoding: .utf8) == nil, !name.isEmpty { name.removeLast() }
         var data = Data([UInt8(kind.rawValue << 1)])
@@ -191,6 +196,12 @@ enum SharingFrame {
     case cancel
     case other
 
+    /// The number of an attachment, next to the number of its data. Google's receiver looks the data up by this
+    /// number and finds nothing without it; it has to be above zero and different for each attachment.
+    static func attachmentID(_ payloadID: Int64) -> Int64 {
+        max(1, payloadID & .max)
+    }
+
     enum Answer: UInt64 {
         case accept = 1, reject, notEnoughSpace, unsupported, timedOut
     }
@@ -274,6 +285,7 @@ enum SharingFrame {
                                 meta.number(3, signed: file.payloadID)
                                 meta.number(4, signed: file.size)
                                 meta.string(5, file.mimeType)
+                                meta.number(6, signed: Self.attachmentID(file.payloadID))
                             }
                         }
                         for text in introduction.texts {
@@ -282,6 +294,7 @@ enum SharingFrame {
                                 meta.number(3, text.kind.rawValue)
                                 meta.number(4, signed: text.payloadID)
                                 meta.number(5, signed: text.size)
+                                meta.number(6, signed: Self.attachmentID(text.payloadID))
                             }
                         }
                     }

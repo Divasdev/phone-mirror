@@ -68,6 +68,27 @@ import Testing
     #expect(Array(name[5...]) == [0xFC, 0x9F, 0x5E, 0, 0])
 }
 
+/// Google's receiver looks for each file's data by the attachment's own number (field 6), and ignores a device
+/// whose announcement is longer than 131 bytes. Read from its public source on 2026-12-24.
+@Test func offersAndNamesAreWhatGooglesReceiverNeeds() throws {
+    let files = [Int64.min, -1, 5].map { SharingFrame.FileOffer(name: "a.txt", payloadID: $0, size: 1) }
+    let text = SharingFrame.TextOffer(title: "Hi", kind: .text, payloadID: 77, size: 2)
+    let frame = SharingFrame.introduction(.init(files: files, texts: [text]))
+    let offer = try #require(try ProtoMessage(frame.encoded).message(2)?.message(2))
+    let ids = try (offer.messages(1) + offer.messages(2)).map { $0.int64(6) ?? 0 }
+    #expect(ids.count == 4 && Set(ids).count == 4)
+    #expect(ids.allSatisfy { $0 > 0 })
+
+    let long = String(repeating: "Wohnzimmer-Büro ✨", count: 20)
+    for qr in [nil, Data(repeating: 7, count: 16)] {
+        let written = EndpointInfo(name: long, kind: .computer, qrData: qr)
+        #expect(written.encoded.count <= 131 && written.encoded.count > 120)
+        let back = try #require(EndpointInfo(written.encoded))
+        #expect(long.hasPrefix(back.name) && !back.name.isEmpty)
+        #expect(back.qrData == qr)
+    }
+}
+
 @Test func deviceDescriptionsAreReadAndWritten() throws {
     let mac = EndpointInfo(name: "Sam’s MacBook Air", kind: .computer)
     let bytes = mac.encoded
@@ -83,7 +104,7 @@ import Testing
     #expect(EndpointInfo(Data([2] + Array(repeating: UInt8(0), count: 16) + [9, 65])) == nil)
     // A very long name is cut without splitting a character.
     let long = EndpointInfo(name: String(repeating: "é", count: 200), kind: .computer)
-    #expect(EndpointInfo(long.encoded)?.name == String(repeating: "é", count: 127))
+    #expect(EndpointInfo(long.encoded)?.name == String(repeating: "é", count: 56))
 }
 
 @Test func keyNumbersAreWrittenLikeAndroidWritesThem() {
