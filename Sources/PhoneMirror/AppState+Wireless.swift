@@ -17,7 +17,7 @@ extension AppState {
         defer { busyMessage = nil }
 
         devices = await adb.devices()
-        guard let usb = devices.first(where: { $0.connection == .usb && $0.isReady }) else {
+        guard let usb = devices.first(where: { $0.isOnCable && $0.isReady }) else {
             return show(FriendlyError(title: "Plug in your phone first.",
                                       advice: "“Go Wireless” needs the USB cable connected once. Plug it in, unlock the phone, then try again."))
         }
@@ -122,7 +122,7 @@ extension AppState {
 
         // 2. Otherwise, if the cable is plugged in, switch wireless debugging on and retry.
         let current = await adb.devices()
-        let usb = current.first(where: { $0.connection == .usb && $0.isReady })
+        let usb = current.first(where: { $0.isOnCable && $0.isReady })
         if !attempt.ok, let usb {
             busyMessage = "Turning on wireless debugging…"
             _ = await adb.run(["-s", usb.serial, "tcpip", String(wirelessPort)])
@@ -242,7 +242,7 @@ extension AppState {
                 phone.append(WirelessOffStep(arguments: ["-s", device.serial, "usb"], counts: true))
             }
         }
-        if wifi.isEmpty, let usb = ready.first(where: { $0.connection == .usb }) {
+        if wifi.isEmpty, let usb = ready.first(where: \.isOnCable) {
             phone.append(WirelessOffStep(arguments: ["-s", usb.serial, "usb"], counts: true))
         }
 

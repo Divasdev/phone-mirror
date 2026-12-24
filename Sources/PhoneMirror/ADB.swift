@@ -10,6 +10,10 @@ struct Device: Equatable {
     let connection: Connection
 
     var isReady: Bool { state == "device" }
+    /// Android Studio's pretend phone, "emulator-5554": a program on this Mac. adb lists it like a phone on the cable.
+    var isEmulator: Bool { serial.hasPrefix("emulator-") }
+    /// A real phone on the cable.
+    var isOnCable: Bool { connection == .usb && !isEmulator }
 }
 
 /// One phone that adb found on the local network with mDNS (Android 11+ wireless debugging).
