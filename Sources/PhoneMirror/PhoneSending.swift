@@ -761,7 +761,7 @@ final class PhoneSending: ObservableObject {
 
     static func words(for result: SendResult, name: String, isText: Bool = false) -> (title: String, detail: String) {
         switch result {
-        case .opened:           return ("Opened on “\(name)”", "The link is open in the phone’s browser.")
+        case .opened:           return ("Opened on “\(name)”", "The link is in the phone’s browser. If the phone is locked, unlock it to see it.")
         case .onClipboard:      return ("On “\(name)”’s clipboard", "Touch and hold a text field on the phone, then tap Paste.")
         case .sent:             return ("Sent to “\(name)”", isText ? "The phone is showing it now." : "Look in the phone’s Downloads folder.")
         case .declined:         return ("“\(name)” declined", "Nothing was sent.")

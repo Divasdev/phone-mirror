@@ -101,7 +101,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     // While the phone is mirrored the text is pasted too, unless that is switched off.
     setup.copy("here")
     setup.clipboard.pasteToPhone(setup.pixel(mirrored: true))
-    #expect(try await setup.answer().title == "Pasted on Pixel 8")
+    #expect(try await setup.answer().title == "Sent to Pixel 8")
     #expect(setup.setOnPhone.last.map { $0.text == "here" && $0.pasted } == true)
     setup.said = []
     setup.clipboard.pastesAtCursor = false
@@ -288,6 +288,51 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     #expect(setup.macText == "from the Mac")
 }
 
+/// ⌘V in the mirror: scrcpy puts the Mac's text on the phone's clipboard, and the phone reports the change.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func whatComesBackFromThePhoneLeavesTheMacsClipboardAsItIs() async throws {
+    let setup = try Setup()
+    defer { setup.end() }
+    setup.clipboard.syncIsWanted = true
+    setup.clipboard.follow(setup.pixel(mirrored: true))
+    try await soon { setup.clipboard.isSyncing }
+    let link = try #require(setup.links.last)
+
+    setup.copy("hunter2", "org.nspasteboard.ConcealedType")
+    setup.clipboard.lookAtMac()
+    var change = setup.mac.changeCount
+    link.onClipboard?("hunter2")
+    #expect(setup.mac.changeCount == change && setup.mac.types?.contains(.init("org.nspasteboard.ConcealedType")) == true)
+
+    let file = try setup.phone.macFolder("mac").appendingPathComponent("a.txt")
+    try "a".write(to: file, atomically: true, encoding: .utf8)
+    setup.mac.clearContents()
+    setup.mac.writeObjects([file as NSURL])
+    setup.mac.setString("a.txt", forType: .string)
+    change = setup.mac.changeCount
+    link.onClipboard?("a.txt")
+    #expect(setup.mac.changeCount == change && setup.mac.types?.contains(.fileURL) == true)
+
+    // A text the app sends another way is expected, and something else from the phone still arrives.
+    setup.clipboard.expectEcho("from the mini mirror")
+    link.onClipboard?("from the mini mirror")
+    #expect(setup.mac.changeCount == change)
+    link.onClipboard?("news")
+    #expect(setup.macText == "news")
+    #expect(setup.setOnPhone.isEmpty)
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(1))) func whereMacOSForbidsReadingTheWordsSaySo() async throws {
+    let setup = try Setup()
+    defer { setup.end() }
+    setup.clipboard.access = .init { .never }
+    setup.clipboard.syncIsWanted = true
+    setup.clipboard.follow(setup.pixel(mirrored: true))
+    try await soon { setup.clipboard.isSyncing }
+    #expect(setup.said.count == 1 && !setup.said[0].title.contains("shared with") && setup.said[0].detail.contains("Paste from Other Apps"))
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(1))) func secretsFilesAndHugeTextsAreNeverShared() async throws {
     let setup = try Setup()
@@ -310,6 +355,7 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     setup.copy("read without asking")
     setup.clipboard.lookAtMac()
     #expect(!setup.clipboard.macMayBeRead && setup.clipboard.statusLine?.contains("Paste from Other Apps") == true)
+    #expect(setup.clipboard.panelLine?.contains("from Pixel 8 only") == true && setup.clipboard.panelLine?.contains("Paste from Other Apps") == true)
     setup.links[0].onClipboard?("still comes here")
     #expect(setup.macText == "still comes here")
 
@@ -406,7 +452,8 @@ private let texts = ["Hello", "Grüße, 你好, नमस्ते, שלום", "
     let long = "Samsung Galaxy S26 Ultra Enterprise Edition"
     let notices: [ActionNotice] = [
         .init(symbol: "", title: "Copying from Pixel 8…", isWorking: true),
-        .init(symbol: "doc.on.clipboard", title: "Copied from Pixel 8", detail: "1,204 characters. Press ⌘V where you want it."),
+        .init(symbol: "doc.on.clipboard", title: "Copied from Pixel 8", detail: "1,204 characters, from the selection or else the phone’s clipboard. Press ⌘V where you want it."),
+        .init(symbol: "arrow.right.doc.on.clipboard", title: "Sent to Pixel 8", detail: "If it didn’t appear, tap a text field on the phone and paste."),
         .init(symbol: "arrow.right.doc.on.clipboard", title: "On \(long)’s clipboard", detail: "Touch and hold a text field on the phone, then tap Paste."),
         .init(symbol: "hand.raised", title: "macOS didn’t let Phone Mirror read the clipboard",
               detail: "Allow it in System Settings → Privacy & Security → Paste from Other Apps.", isProblem: true),

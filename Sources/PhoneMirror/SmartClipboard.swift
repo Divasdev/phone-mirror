@@ -116,7 +116,8 @@ final class SmartClipboard: ObservableObject {
             }
             put(text, byItself: false)
             worked()
-            return ActionNotice(symbol: "doc.on.clipboard", title: "Copied from \(phone.name)", detail: Self.size(text) + ". Press ⌘V where you want it.")
+            return ActionNotice(symbol: "doc.on.clipboard", title: "Copied from \(phone.name)", detail: Self.size(text)
+                + ", from the selection or else the phone’s clipboard. Press ⌘V where you want it.")
         }
     }
 
@@ -191,7 +192,7 @@ final class SmartClipboard: ObservableObject {
                 return ActionNotice(symbol: "iphone.slash", title: "\(phone.name) didn’t take the text", detail: "Unlock the phone and try again.", isProblem: true)
             }
             worked()
-            return pastes ? ActionNotice(symbol: "arrow.right.doc.on.clipboard", title: "Pasted on \(phone.name)", detail: "It is on the phone’s clipboard, too.")
+            return pastes ? ActionNotice(symbol: "arrow.right.doc.on.clipboard", title: "Sent to \(phone.name)", detail: "If it didn’t appear, tap a text field on the phone and paste.")
                 : ActionNotice(symbol: "arrow.right.doc.on.clipboard", title: "On \(phone.name)’s clipboard", detail: "Touch and hold a text field on the phone, then tap Paste.")
         }
     }
@@ -332,7 +333,9 @@ final class SmartClipboard: ObservableObject {
         self.timer = timer
         sync = .on(phone.name)
         if announced.insert(phone.serial).inserted {
-            tell(ActionNotice(symbol: "arrow.left.arrow.right", title: "The clipboard is shared with \(phone.name)", detail: "Texts you copy on one are on the other, while the mirror runs."))
+            tell(macMayBeRead
+                ? ActionNotice(symbol: "arrow.left.arrow.right", title: "The clipboard is shared with \(phone.name)", detail: "Texts you copy on one are on the other, while the mirror runs.")
+                : ActionNotice(symbol: "arrow.left", title: "Texts from \(phone.name) come to this Mac", detail: "Not the other way: macOS doesn’t let Phone Mirror read the clipboard. " + Self.howToAllow, isProblem: true))
         }
         return true
     }
@@ -365,6 +368,9 @@ final class SmartClipboard: ObservableObject {
         Task { _ = await setText(text, on: link, pasting: false) }
     }
 
+    /// The app itself is about to put this text on the phone's clipboard some other way. It isn't news when the phone reports it.
+    func expectEcho(_ text: String) { onPhone = mark(text) }
+
     private func phoneCopied(_ text: String) {
         guard syncLink != nil, !text.isEmpty, text.utf8.count <= Self.longestSynced else { return }
         let new = mark(text)
@@ -372,6 +378,9 @@ final class SmartClipboard: ObservableObject {
         guard new != onPhone else { return }
         onPhone = new
         guard new != onMac else { return }
+        // ⌘V in the mirror puts the Mac's text on the phone, and then it comes back. Writing it here again would take the "secret"
+        // mark from a password and the look from a formatted text, and make a copied file into its name.
+        if access.answer() == .yes, pasteboard.string(forType: .string) == text { return onMac = new }
         put(text, byItself: true)
     }
 
@@ -398,15 +407,17 @@ final class SmartClipboard: ObservableObject {
         case .waiting:              return "On. It starts with the next mirror."
         case .connecting(let name): return "Connecting to \(name)…"
         case .on(let name):         return macMayBeRead ? "Shared with \(name) now."
-            : "From \(name) to this Mac only: macOS asks before an app reads the clipboard. Set Phone Mirror to Allow in System Settings → Privacy & Security → Paste from Other Apps."
+            : "From \(name) to this Mac only: macOS asks before an app reads the clipboard. " + Self.howToAllow
         case .lost(let name):       return "The clipboard connection to \(name) ended. It starts again with the next mirror."
         }
     }
 
+    static let howToAllow = "Set Phone Mirror to Allow in System Settings → Privacy & Security → Paste from Other Apps."
+
     /// The same for the panel, shorter: whoever shares the clipboard should always see that it is shared.
     var panelLine: String? {
         switch sync {
-        case .on(let name):   return "Clipboard shared with \(name)."
+        case .on(let name):   return macMayBeRead ? "Clipboard shared with \(name)." : "Clipboard shared from \(name) only. For both ways: " + Self.howToAllow
         case .lost(let name): return "Clipboard no longer shared with \(name)."
         default:              return nil
         }
