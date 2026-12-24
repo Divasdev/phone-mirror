@@ -233,7 +233,6 @@ private final class PocketTest {
     #expect(await waitFor { test.state.mirroringInPocketMode })
     test.state.macWillSleep()
     #expect(test.phone.events.contains("locked") && !test.state.mirroringInPocketMode) // before the Mac sleeps, not afterwards
-    test.state.macWokeUp()
     // Ended like with Stop: no message, and nothing connects to the phone again.
     #expect(await waitFor { !test.state.isMirroring })
     #expect(test.state.reconnecting == nil && !test.state.isBusy && test.problems.isEmpty && test.state.pocketMode)
@@ -246,7 +245,6 @@ private final class PocketTest {
     defer { test.end() }
     #expect(await test.mirror())
     test.state.macWillSleep()
-    test.state.macWokeUp()
     #expect(test.state.isMirroring && !test.isLocked)
 }
 

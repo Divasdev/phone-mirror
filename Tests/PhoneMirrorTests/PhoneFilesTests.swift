@@ -326,6 +326,8 @@ private struct Unchecked<Value>: @unchecked Sendable {
     #expect(basics.contains("--force-adb-forward"))
     // scrcpy would pass on every copied text, in both directions. That is a switch in the settings now.
     #expect(basics.contains("--no-clipboard-autosync"))
+    // scrcpy's own choice includes the left Option key, and then drops what is typed with it: @ [ ] { } | in German.
+    #expect(basics.contains("--shortcut-mod=lsuper,rsuper") && MirrorOptions.connection(serial: "abc123").contains("--shortcut-mod=lsuper,rsuper"))
 }
 
 @Test func usbPresetNamesItsSizeAndIsCappedAt60Frames() {
@@ -339,5 +341,3 @@ private struct Unchecked<Value>: @unchecked Sendable {
     let normal = MirrorOptions(stayAwake: true, realKeyboard: true, audio: false, showFPS: true).arguments
     #expect(normal == ["--stay-awake", "--keyboard=uhid", "--no-audio", "--print-fps"])
 }
-    // scrcpy's own choice includes the left Option key, and then drops what is typed with it: @ [ ] { } | in German.
-    #expect(basics.contains("--shortcut-mod=lsuper,rsuper") && MirrorOptions.connection(serial: "abc123").contains("--shortcut-mod=lsuper,rsuper"))

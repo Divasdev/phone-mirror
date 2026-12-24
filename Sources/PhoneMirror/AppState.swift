@@ -367,8 +367,8 @@ final class AppState: ObservableObject {
         guard toolsFound else { return "adb or scrcpy not found" }
         let ready = devices.filter(\.isReady)
         let wifi = ready.first { $0.connection == .wifi }
-        let name = (usb ?? wifi)?.model.map { " (\($0))" } ?? ""
         let usb = ready.first(where: \.isOnCable) ?? (wifi == nil ? ready.first : nil)
+        let name = (usb ?? wifi)?.model.map { " (\($0))" } ?? ""
         let wifiKind = wifi.map { isHotspot($0) ? "Hotspot" : "Wi-Fi" } ?? "Wi-Fi"
 
         if usb != nil && wifi != nil { return "Connected via USB + \(wifiKind)\(name)" }
@@ -403,10 +403,7 @@ final class AppState: ObservableObject {
 
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
                                                           object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                AppState.shared.expireVisibility()
-                AppState.shared.macWokeUp()
-            }
+            MainActor.assumeIsolated { AppState.shared.expireVisibility() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification,
                                                           object: nil, queue: .main) { _ in
@@ -581,7 +578,7 @@ final class AppState: ObservableObject {
         return ready.first { device in
             device.connection == .wifi &&
             (Validation.privateHostPort(device.serial) != nil || device.serial.contains("._adb-tls-connect._tcp"))
-        }
+        } ?? ready.first(where: \.isEmulator)
     }
 
     /// Turn the chosen preset into concrete settings. "Auto" looks at the connection:
@@ -597,7 +594,7 @@ final class AppState: ObservableObject {
             if target.connection == .usb { return .auto(usb: true, quality: nil) }
             busyMessage = "Checking Wi-Fi quality…"
             return .auto(usb: false, quality: await recentQuality(for: target))
-        } ?? ready.first(where: \.isEmulator)
+        }
     }
 
     /// Hardware encoders are looked up per phone model.

@@ -292,9 +292,6 @@ extension AppState {
         endPocketMode()
     }
 
-    /// Mini Mirror carries on by itself after a pause, and so does its Pocket mode.
-    func macWokeUp() { if !isMirroring { applyPocketMode() } }
-
     /// The line that keeps the phone dark is gone. Mostly the whole connection is, and the mirror ends within a
     /// moment, too. If it doesn't, Pocket mode is put in place again, twice a minute at most.
     private func pocketLineEnded() {

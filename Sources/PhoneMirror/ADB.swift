@@ -199,12 +199,12 @@ struct ADB {
     /// Saves a full-size picture of the phone's screen into `file` (which must already be open
     /// and empty). `adb exec-out screencap -p` sends the PNG straight to the Mac; nothing is
     /// saved on the phone. Returns nil when it worked, otherwise what went wrong.
+    /// The command is one fixed line for the phone's shell: a phone with two screens also prints a warning
+    /// (Android 14 and newer), and `exec-out` would put that into the picture.
     func screenshot(serial: String, into file: FileHandle) async -> String? {
         guard Validation.isSafeSerial(serial) else { return "Refused: that phone name doesn’t look right." }
         let result = await ProcessRunner.run(executable, ["-s", serial, "exec-out", "screencap -p 2>/dev/null"],
                                              environment: environment, timeout: 30, standardOutput: file)
-    /// The command is one fixed line for the phone's shell: a phone with two screens also prints a warning
-    /// (Android 14 and newer), and `exec-out` would put that into the picture.
         if result.timedOut { return "The phone took too long to send the picture." }
         return result.succeeded ? nil : (result.stderr.isEmpty ? "adb stopped with code \(result.exitCode)." : result.stderr)
     }
