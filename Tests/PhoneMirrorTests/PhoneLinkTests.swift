@@ -179,6 +179,24 @@ private func waitUntil(_ seconds: Double = 8, _ condition: () -> Bool) async -> 
     #expect(PhoneScreenView.pointInPicture(.zero, picture: .zero, bounds: bounds, clamped: true) == nil)
 }
 
+/// Like the mirror window: sideways Android counts the other way round, and a slow click of a wheel (0.1 for macOS) is a whole one.
+@MainActor
+@Test func scrollingGoesTheSameWayAsInTheMirror() throws {
+    func scroll(_ units: CGScrollEventUnit, x: Double, y: Double) throws -> CGVector {
+        let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: units, wheelCount: 2, wheel1: Int32(y), wheel2: Int32(x), wheel3: 0))
+        if units == .line {
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: y)
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: x)
+        }
+        return PhoneScreenView.scroll(try #require(NSEvent(cgEvent: event)))
+    }
+    #expect(try scroll(.pixel, x: 30, y: -20) == CGVector(dx: -3, dy: -2)) // two fingers on a trackpad
+    #expect(try scroll(.line, x: 0, y: 0.1) == CGVector(dx: 0, dy: 1))
+    #expect(try scroll(.line, x: 0, y: -0.1) == CGVector(dx: 0, dy: -1))
+    #expect(try scroll(.line, x: 0.1, y: 0) == CGVector(dx: -1, dy: 0))
+    #expect(try scroll(.line, x: 0, y: 3) == CGVector(dx: 0, dy: 3))
+}
+
 @Test func theServerIsToldTheRightVersion() {
     #expect(PhoneLink.Server.version("scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>\n\nDependencies") == "5.0.1")
     #expect(PhoneLink.Server.version("scrcpy 5.0.1;reboot") == nil)
