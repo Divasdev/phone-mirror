@@ -968,11 +968,11 @@ final class AppState: ObservableObject {
 
     // MARK: Quit
 
-    /// Called when the app quits: close the mirror window, and (if enabled)
-    /// switch wireless debugging off. Runs synchronously with short timeouts.
-    func cleanupForQuit() {
-        reconnectTask?.cancel()
-        alerts?.stop()                        // takes the phone's notifications off this Mac
+    /// The mirror and the phone's windows. All of them are asked first and waited for afterwards, so that five
+    /// windows don't take five times as long: a Mac that shuts down doesn't wait for ever.
+    func stopScrcpyForQuit() {
+        scrcpy.askToStop()
+        phoneWindowRunners.values.forEach { $0.askToStop() }
         scrcpy.stopAndWait(grace: recordingFile == nil ? 2 : 8)
         phoneScreen.endAndWait()              // a phone in Pocket mode locks itself
         finishRecording()
@@ -980,6 +980,14 @@ final class AppState: ObservableObject {
             phoneWindowRunners[window.id]?.stopAndWait(grace: window.recording == nil ? 2 : 8)
             if let file = window.recording { keepRecording(file) }
         }
+    }
+
+    /// Called when the app quits: close the mirror window, and (if enabled)
+    /// switch wireless debugging off. Runs synchronously with short timeouts.
+    func cleanupForQuit() {
+        reconnectTask?.cancel()
+        alerts?.stop()                        // takes the phone's notifications off this Mac
+        stopScrcpyForQuit()
         FileBrowser.shared.transfers.cancel() // don't leave a half-finished copy running
         quickShare.stopAndWait()              // stop listening; half-received files are removed
         PhoneSending.shared.stopAndWait()     // tell a phone that is receiving right now

@@ -5,6 +5,7 @@ final class ScrcpyRunner {
     private var process: Process?
     private var output = OutputBuffer()
     private var stoppedByUser = false
+    private var askedToStop: Date?
 
     var isRunning: Bool { process?.isRunning ?? false }
     var processID: pid_t? { isRunning ? process?.processIdentifier : nil }
@@ -75,6 +76,7 @@ final class ScrcpyRunner {
 
         output = buffer
         stoppedByUser = false
+        askedToStop = nil
         self.process = process
     }
 
@@ -91,12 +93,19 @@ final class ScrcpyRunner {
         }
     }
 
+    /// Only asks. `stopAndWait` has to follow.
+    func askToStop() {
+        guard let process, process.isRunning, askedToStop == nil else { return }
+        stoppedByUser = true
+        askedToStop = Date()
+        process.interrupt()
+    }
+
     /// Used when the app quits: stop and wait (briefly) until it's really gone.
     func stopAndWait(grace: TimeInterval = 2) {
         guard let process, process.isRunning else { return }
-        stoppedByUser = true
-        process.interrupt()
-        let deadline = Date().addingTimeInterval(grace)
+        askToStop()
+        let deadline = (askedToStop ?? Date()).addingTimeInterval(grace)
         while process.isRunning && Date() < deadline { usleep(50_000) }
         if process.isRunning {
             kill(process.processIdentifier, SIGKILL)

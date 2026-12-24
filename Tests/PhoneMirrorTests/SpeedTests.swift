@@ -94,3 +94,29 @@ private final class Tally: @unchecked Sendable {
     }
     #expect(announcements == 0)
 }
+
+/// Quitting (or logging out) with a mirror and app windows open: scrcpy needs a moment to end, and five of them
+/// may not need five times as long.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func quittingStopsAllWindowsAtTheSameTime() async throws {
+    let phone = try AppsPhone(apps: ["com.example.a", "com.example.b", "com.example.c"])
+    // This pretend scrcpy takes a second to say goodbye.
+    let script = AppsPhone.scrcpyScript.replacingOccurrences(of: "lambda *_: os._exit(0)", with: "lambda *_: (time.sleep(1), os._exit(0))")
+    try script.write(to: phone.scrcpy, atomically: true, encoding: .utf8)
+    let (state, end) = try phone.app()
+    defer { end() }
+    state.showToolbar = false
+    state.mirror()
+    #expect(await waitFor { state.isMirroring && !state.isBusy })
+    for name in ["a", "b", "c"] {
+        state.openInWindow(PhoneApp(name: name, package: "com.example.\(name)", builtIn: false))
+        #expect(await waitFor { !state.isBusy })
+    }
+    #expect(state.phoneWindows.count == 3)
+    let runners = [state.scrcpy] + state.phoneWindowRunners.values
+    let start = Date()
+    state.stopScrcpyForQuit()
+    let seconds = Date().timeIntervalSince(start)
+    #expect(runners.allSatisfy { !$0.isRunning })
+    #expect(seconds > 0.8 && seconds < 2.2, "\(seconds) s")
+}
