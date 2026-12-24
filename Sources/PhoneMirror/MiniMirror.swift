@@ -248,6 +248,7 @@ final class MiniMirror: NSObject, ObservableObject, NSWindowDelegate {
 
     private func gaveUp(_ words: String) {
         phase = .lost(words)
+        Announcement.say(words)
         if !withMirror { state?.endPocketMode() }
         updateStrip()
     }

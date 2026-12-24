@@ -73,6 +73,18 @@ final class WirelessPairing: ObservableObject {
             case .looking, .pairing, .connecting: return false
             }
         }
+
+        var words: String {
+            switch self {
+            case .looking:            return "Waiting for your phone…"
+            case .pairing(let ip):    return "Pairing with your phone (\(ip))…"
+            case .connecting:         return "Paired. Connecting…"
+            case .connected(let name): return "Connected to \(name)."
+            case .pairedNotConnected: return "Paired, but the Mac couldn’t find your phone. Enter the IP address and port shown on the Wireless debugging screen."
+            case .failed(let message): return message
+            case .gaveUp:             return "Nothing came from the phone. Check that it is on the same Wi-Fi as this Mac (not a guest network), then try again."
+            }
+        }
     }
 
     @Published private(set) var step = Step.looking
@@ -382,6 +394,9 @@ struct PairingView: View {
         .frame(width: 566)
         .fixedSize(horizontal: false, vertical: true)
         .mirrorBackground()
+        // The person is looking at the phone, or doesn't look at all.
+        .onChange(of: pairing.step) { _, step in Announcement.say(step.words) }
+        .onChange(of: pairing.codeProblem) { _, problem in if let problem { Announcement.say(problem) } }
     }
 
     private func success(_ name: String) -> some View {
@@ -392,7 +407,7 @@ struct PairingView: View {
                         .foregroundStyle(.white, .green).offset(x: 10, y: 4)
                 }
             Text("\(name) connected").font(.title.bold()).multilineTextAlignment(.center)
-            Text("This Mac remembers your phone. Next time, turn on Wireless debugging and choose Reconnect and Mirror from the menu bar.")
+            Text("This Mac remembers your phone. Next time, turn on Wireless debugging and choose Reconnect and Mirror in the panel.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 370)
             Button("Mirror Phone") {
                 PairingWindowController.shared.close()
@@ -423,16 +438,16 @@ struct PairingView: View {
     @ViewBuilder private var status: some View {
         switch pairing.step {
         case .looking:
-            line("Waiting for your phone…", busy: true)
-        case .pairing(let ip):
-            line("Pairing with your phone (\(ip))…", busy: true)
+            line(pairing.step.words, busy: true)
+        case .pairing:
+            line(pairing.step.words, busy: true)
         case .connecting:
-            line("Paired. Connecting…", busy: true)
+            line(pairing.step.words, busy: true)
         case .connected:
             EmptyView()
         case .pairedNotConnected:
             VStack(alignment: .leading, spacing: 8) {
-                line("Paired, but the Mac couldn’t find your phone. Enter the IP address and port shown on the Wireless debugging screen.", icon: "exclamationmark.triangle.fill")
+                line(pairing.step.words, icon: "exclamationmark.triangle.fill")
                 HStack {
                     TextField("192.168.1.23:37199", text: $pairing.typedAddress)
                         .textFieldStyle(.roundedBorder)
@@ -441,14 +456,14 @@ struct PairingView: View {
                 }
                 problemLine
             }
-        case .failed(let message):
+        case .failed:
             VStack(alignment: .leading, spacing: 8) {
-                line(message, icon: "exclamationmark.triangle.fill")
+                line(pairing.step.words, icon: "exclamationmark.triangle.fill")
                 buttonsAfterProblem
             }
         case .gaveUp:
             VStack(alignment: .leading, spacing: 8) {
-                line("Nothing came from the phone. Check that it is on the same Wi-Fi as this Mac (not a guest network), then try again.", icon: "exclamationmark.triangle.fill")
+                line(pairing.step.words, icon: "exclamationmark.triangle.fill")
                 buttonsAfterProblem
             }
         }

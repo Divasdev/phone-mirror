@@ -159,6 +159,10 @@ struct SetupView: View {
         .padding(26)
         .frame(width: 514, height: 490, alignment: .topLeading)
         .mirrorBackground()
+        .onChange(of: guide.phone) { _, phone in
+            if phone.isReady { Announcement.say("Phone connected") }
+            if phone == .waitingForAllow { Announcement.say("Your phone asks for permission. Unlock it and tap Allow.") }
+        }
     }
 
     private var choices: some View {
