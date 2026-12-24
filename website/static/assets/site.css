@@ -126,8 +126,10 @@ header.top { --p: 0; position: sticky; top: 14px; z-index: 20; padding: 0 14px; 
   .top .btn.small { padding: calc(10px - 2px * var(--p)) calc(17px - 2px * var(--p)); font-size: .92rem; }
   .brand img { width: calc(32px - 6px * var(--p)); height: calc(32px - 6px * var(--p)); }
   .top nav a[data-nav="home"], .brand span { display: none; }
+  /* support */
   .top nav a.support span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .top nav a.support { font-size: 1.15rem; padding: 6px 2px; }
+  /* /support */
 }
 
 /* ---------- Buttons ---------- */
@@ -250,6 +252,7 @@ a.chip:hover { transform: translateY(-1px); }
 .ph-embed { max-width: 500px; margin: 26px auto 0; }
 @media (max-width: 560px) { .letter { padding: 26px 22px; } }
 
+/* support */
 /* Supporting Phone Mirror: a link in the top bar and the footer, Razorpay's own button in the hero */
 a.support { display: inline-flex; align-items: center; gap: 6px; }
 a.support svg { width: .95em; height: .95em; flex: none; color: #d3245f; transition: transform .18s ease; }
@@ -262,6 +265,7 @@ a.support:hover svg { transform: scale(1.18); }
   height: 54px; width: 250px; justify-content: center; border-radius: 10px; color: var(--ink); font-weight: 600; text-decoration: none;
   background: rgba(255, 255, 255, .75); border: 1px solid var(--edge);
 }
+/* /support */
 
 /* Features: a grid of glass tiles, different sizes */
 .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; margin-top: 44px; }
