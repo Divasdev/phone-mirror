@@ -232,6 +232,8 @@ final class AppState: ObservableObject {
         }
     }
     private var refreshTimer: Timer?
+    /// See `prepareADB`.
+    private(set) var adbStart: Task<Void, Never>?
     /// Checks once an hour whether today's "opened" count still has to go (the app often runs for days).
     private var usageTimer: Timer?
 
@@ -390,8 +392,9 @@ final class AppState: ObservableObject {
             MainActor.assumeIsolated { AppState.shared.expireVisibility() }
         }
 
+        let adbStart = prepareADB()
         Task {
-            await adb?.ensureOwnServer() // not a leftover from an earlier run or version (see ADB.swift)
+            await adbStart.value
             await refresh()
         }
         // Runs scrcpy once, for its version. Ready here for the first Mini Mirror or clipboard line, without the
@@ -427,6 +430,15 @@ final class AppState: ObservableObject {
             try? await Task.sleep(for: .seconds(13))
             await checkForUpdateIfDue()
         }
+    }
+
+    /// adb's server must be one this app has started, not a leftover from an earlier run or version (see ADB.swift).
+    /// Mirrors and windows wait for this: one that opens while the old server is being stopped loses its phone.
+    @discardableResult
+    func prepareADB() -> Task<Void, Never> {
+        let task = Task { [adb] () -> Void in await adb?.ensureOwnServer() }
+        adbStart = task
+        return task
     }
 
     func menuOpened() {
@@ -482,6 +494,7 @@ final class AppState: ObservableObject {
         guard let adb, scrcpyURL != nil else { return show(.toolsMissing) }
         defer { busyMessage = nil }
 
+        await adbStart?.value
         var found = await adb.devices()
         macRouterIP = MacNetwork.wifiRouterIP()
         var target = pickDevice(from: found)

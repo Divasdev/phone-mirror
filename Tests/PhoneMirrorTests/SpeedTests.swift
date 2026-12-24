@@ -120,3 +120,39 @@ private final class Tally: @unchecked Sendable {
     #expect(runners.allSatisfy { !$0.isRunning })
     #expect(seconds > 0.8 && seconds < 2.2, "\(seconds) s")
 }
+
+/// adb's server outlives the app, so at nearly every start there is one from the last time, and it is started again.
+/// A phone app in the Dock starts Phone Mirror and wants its window in the same moment: it has to wait until that is
+/// done. A window that opens over the old server loses its phone at once.
+@MainActor
+@Test(.timeLimit(.minutes(1)), arguments: ["mirror", "window", "dock"]) func nothingOpensOverAServerThatIsBeingReplaced(_ way: String) async throws {
+    let phone = try FakePhone(), suite = "speed-tests-\(UUID())"
+    let scrcpy = phone.root.appendingPathComponent("scrcpy")
+    try AppsPhone.scrcpyScript.write(to: scrcpy, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scrcpy.path)
+    try phone.set("server-running", "")
+    try phone.set("server-path.txt", phone.adb.executable.path)
+    let state = AppState(defaults: try #require(UserDefaults(suiteName: suite)), shareOptions: { nil }, tools: (phone.adb, scrcpy))
+    defer {
+        state.closeAllPhoneWindows()
+        state.stopMirroring()
+        state.mac.quit(state)
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        phone.remove()
+    }
+    state.showToolbar = false
+    state.presentError = { _ in }
+    state.mac.dock.opening.showsCard = false
+    let app = PhoneApp(name: "Notes", package: "com.example.notes", builtIn: false)
+
+    state.prepareADB() // what the start of the app does first
+    switch way {
+    case "mirror": state.mirror()
+    case "window": state.openInWindow(app)
+    default:       state.mac.dock.opening.open(PhoneLauncher(id: PhoneLauncher.newID(), app: app, phone: ""), state)
+    }
+    #expect(await waitFor { (state.isMirroring || state.phoneWindows.count == 1) && !state.isBusy })
+    let calls = phone.calls
+    let restarted = try #require(calls.firstIndex(of: "start-server")), asked = try #require(calls.firstIndex { $0.hasPrefix("devices") })
+    #expect(calls.first == "server-status" && restarted < asked, "\(calls.prefix(6))")
+}

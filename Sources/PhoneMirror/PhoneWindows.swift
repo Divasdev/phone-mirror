@@ -142,6 +142,7 @@ extension AppState {
                                  advice: "Each window is another video for your phone to send. Close one first, then open “\(name)”.")
         }
         guard let adb, let scrcpyURL else { return .toolsMissing }
+        await adbStart?.value
         devices = await adb.devices()
         guard let phone = serial == nil ? currentPhone : devices.first(where: { $0.serial == serial }), phone.isReady else {
             return devices.contains { $0.state == "unauthorized" } ? .unauthorized() : .phoneNotFound()

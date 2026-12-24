@@ -376,6 +376,8 @@ final class AppOpening: ObservableObject {
             finish()
             return state.show(.toolsMissing)
         }
+        await state.adbStart?.value // the click may have started Phone Mirror
+        if Task.isCancelled { return }
         let start = Date(), profiles = PhoneProfiles(defaults: state.defaults)
         func isRight(_ phone: Device) -> Bool { launcher.phone.isEmpty || phone.model.map(profiles.id) == launcher.phone }
         var hasReconnected = false
