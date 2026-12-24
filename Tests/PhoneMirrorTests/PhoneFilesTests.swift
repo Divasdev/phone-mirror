@@ -148,6 +148,28 @@ import UniformTypeIdentifiers
                                                                   sent: [photo, album]))
 }
 
+@Test func twoWindowsSendingTheSameNameDontReplaceEachOther() throws {
+    let phone = try FakePhone()
+    defer { phone.remove() }
+    var photos: [URL] = []
+    for name in ["one", "two"] {
+        photos.append(try phone.macFolder(name).appendingPathComponent("photo.jpg"))
+        try name.write(to: photos[photos.count - 1], atomically: true, encoding: .utf8)
+    }
+    // Both look into the folder before either file has arrived there.
+    try phone.set("hold", "")
+    let files = FileTransfers(), sending = FileTransfers()
+    files.send([photos[0]], into: .downloads, using: phone.adb, serial: phone.serial)
+    sending.send([photos[1]], into: .downloads, using: phone.adb, serial: phone.serial)
+    let started = Date()
+    while phone.calls.filter({ $0.hasPrefix("push") }).count < 2, Date().timeIntervalSince(started) < 30 { usleep(20_000) }
+    try FileManager.default.removeItem(at: phone.root.appendingPathComponent("hold"))
+    for transfers in [files, sending] { transfers.queue.waitUntilAllOperationsAreFinished() }
+
+    #expect(phone.names(in: "Download") == ["photo (2).jpg", "photo.jpg"])
+    #expect(Set(phone.names(in: "Download").compactMap { phone.read("Download/" + $0) }) == ["one", "two"])
+}
+
 @Test func whatArrivedOnThePhoneIsShownInItsGallery() throws {
     let phone = try FakePhone()
     defer { phone.remove() }

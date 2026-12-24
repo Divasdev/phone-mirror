@@ -349,6 +349,10 @@ struct FakePhone {
             print("1 file pushed, 0 skipped.")
             sys.exit(0)
         source, target = rest[0], local(rest[1])
+        waited = 0
+        while flag("hold") and waited < 40:
+            time.sleep(0.02)
+            waited += 0.02
         if os.path.isdir(target):
             target = os.path.join(target, os.path.basename(source))
         if slow:
