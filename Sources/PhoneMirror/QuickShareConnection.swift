@@ -284,7 +284,8 @@ final class QuickShareInbound: @unchecked Sendable {
     /// Short messages arrive as one or more pieces; the last piece is marked.
     private func collect(_ piece: OfflineFrame.PayloadPiece) throws {
         var buffer = messages[piece.id] ?? Data()
-        guard piece.offset == Int64(buffer.count), buffer.count + piece.body.count <= Limits.frame,
+        // All unfinished messages together, not each: nobody has agreed to anything yet, and every device can do this.
+        guard piece.offset == Int64(buffer.count), messages.values.reduce(piece.body.count, { $0 + $1.count }) <= Limits.frame,
               messages.count < 16 || messages[piece.id] != nil else { throw Problem("a message arrived out of order") }
         buffer.append(piece.body)
         guard piece.isLast else {

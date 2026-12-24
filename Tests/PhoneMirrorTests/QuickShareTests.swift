@@ -659,6 +659,52 @@ func sampleData(_ count: Int) -> Data {
     #expect(mac.files.isEmpty)
 }
 
+/// Before anybody has clicked anything, a device can't fill this Mac's memory with messages that never end.
+@MainActor
+@Test(.timeLimit(.minutes(1))) func halfMessagesDoNotPileUp() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let port = mac.port
+    let wasDropped = try await Task.detached {
+        let phone = try PretendPhone(port: port)
+        for id in 1...3 {
+            try? phone.send(.payload(.init(id: Int64(id), kind: .bytes, totalSize: 4_000_000, offset: 0, isLast: false,
+                                           body: Data(count: 2_500_000))))
+        }
+        let start = Date()
+        while Date().timeIntervalSince(start) < 5 {
+            guard let frame = try? phone.readFrame() else { return Date().timeIntervalSince(start) < 5 }
+            if case .disconnection = frame { return true }
+        }
+        return false
+    }.value
+    #expect(wasDropped)
+    #expect(mac.asked.isEmpty)
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2))) func fiveHundredFilesArriveInOneShare() async throws {
+    let mac = try await TestMac()
+    defer { mac.close() }
+    let port = mac.port, names = (1...QuickShareInbound.Limits.files).map { "photo \($0).jpg" }
+    let answer = try await Task.detached {
+        let phone = try PretendPhone(port: port)
+        let answer = try phone.offer(files: names.map { ($0, Data($0.utf8)) })
+        guard answer == .accept else { return answer }
+        try phone.sendFiles()
+        try phone.waitForGoodbye()
+        return answer
+    }.value
+    #expect(answer == .accept)
+    try await waitUntil { !mac.results.isEmpty }
+    guard case .saved(let urls)? = mac.results.first else {
+        Issue.record("not saved: \(mac.results)")
+        return
+    }
+    #expect(urls.count == names.count && Set(mac.files) == Set(names))
+    #expect(mac.data(names[499]) == Data(names[499].utf8))
+}
+
 extension PretendPhone {
     /// Opens a plain connection, lets `talk` send whatever it wants, and waits for the Mac
     /// to close it.
