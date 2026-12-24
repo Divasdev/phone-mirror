@@ -169,17 +169,15 @@ struct KeyCombo: Equatable {
 final class Shortcuts: ObservableObject {
     @Published private(set) var isOn: Bool
     @Published private(set) var combos: [ShortcutAction: KeyCombo] = [:]
-    /// Keys that macOS wouldn't give us, because another app has them.
-    @Published private(set) var taken: Set<ShortcutAction> = []
     /// VoiceOver uses ⌃⌥⌘ and a letter to move around, and people who can't see the screen need those keys.
     @Published var voiceOverIsOn = false {
         didSet { if voiceOverIsOn != oldValue { register() } }
     }
     private var voiceOver: NSKeyValueObservation?
-    /// The phone is being looked for: the same keys pressed again do nothing more.
-    var isLooking = false
 
     var perform: (ShortcutAction) -> Void = { _ in }
+    /// The phone is being looked for: the same keys pressed again do nothing more.
+    var isLooking = false
     private let defaults: UserDefaults
     private var registered: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
@@ -252,14 +250,14 @@ final class Shortcuts: ObservableObject {
 
     private func register() {
         unregister()
-        taken = []
         guard started, isOn else { return }
         installHandler()
         for (action, combo) in active {
             var key: EventHotKeyRef?
             let id = EventHotKeyID(signature: 0x504D4952, id: action.rawValue) // "PMIR"
+            // Not exclusively: an app that uses the same keys gets them as well, and macOS doesn't say that there is one.
             let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &key)
-            if status == noErr, let key { registered.append(key) } else { taken.insert(action) }
+            if status == noErr, let key { registered.append(key) }
         }
     }
 
@@ -325,10 +323,6 @@ struct ShortcutsView: View {
                 }.disabled(!shortcuts.isOn)
             }
         }
-        if !shortcuts.taken.isEmpty {
-            Label("Another app already uses \(shortcuts.taken.compactMap { shortcuts.combos[$0]?.label }.sorted().joined(separator: ", ")). Choose different keys.",
-                  systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Color.caution)
-        }
         if shortcuts.voiceOverIsOn, shortcuts.isOn, shortcuts.active != shortcuts.combos {
             Label("VoiceOver is on and needs the standard keys, so they are paused here. Keys you choose yourself work.",
                   systemImage: "accessibility").font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -351,16 +345,16 @@ struct ShortcutField: View {
     @MainActor
     final class Recorder: ObservableObject {
         @Published var listening = false
-            // Whoever goes to another app has forgotten about it, and the shortcuts have to work there.
-            leaving = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stop(shortcuts) }
-            }
         private var monitor: Any?, leaving: NSObjectProtocol?
 
         func listen(for action: ShortcutAction, in shortcuts: Shortcuts) {
             guard !listening else { return stop(shortcuts) }
             shortcuts.pause()
             listening = true
+            // Whoever goes to another app has forgotten about it, and the shortcuts have to work there.
+            leaving = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop(shortcuts) }
+            }
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
                 guard let self else { return event }
                 guard event.type == .keyDown else { // a click anywhere else: never mind
@@ -372,14 +366,14 @@ struct ShortcutField: View {
                 if plain, Int(event.keyCode) == kVK_Delete { shortcuts.set(nil, for: action); self.stop(shortcuts); return nil }
                 if shortcuts.set(KeyCombo(event: event), for: action) { self.stop(shortcuts) } else { NSSound.beep() }
                 return nil
-            if let leaving { NotificationCenter.default.removeObserver(leaving) }
-            leaving = nil
             }
         }
 
         func stop(_ shortcuts: Shortcuts) {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+            if let leaving { NotificationCenter.default.removeObserver(leaving) }
+            leaving = nil
             guard listening else { return }
             listening = false
             shortcuts.resume()
